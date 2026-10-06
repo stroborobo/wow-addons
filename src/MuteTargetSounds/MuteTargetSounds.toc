@@ -1,0 +1,6 @@
+## Interface: 11509, 16001, 20506, 30405, 40402, 50504, 110207, 120000, 120001, 120100
+## Category-enUS: Bo's stuff
+## Title: MuteTargetSounds
+## Notes: Mute sound effect when changing or losing your target
+## Version: 0.1
+MuteTargetSounds.lua

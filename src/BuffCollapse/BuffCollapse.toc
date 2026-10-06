@@ -1,0 +1,6 @@
+## Interface: 110207, 120000, 120001
+## Category-enUS: Bo's stuff
+## Title: BuffCollapse
+## Notes: Collapse the buff frame by default
+## Version: 0.1
+BuffCollapse.lua
