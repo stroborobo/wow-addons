@@ -1,0 +1,6 @@
+## Interface: 11509, 16001, 20506, 30405, 40402, 50504, 110207, 120000, 120001, 120100
+## Category-enUS: Bo's stuff
+## Title: Hush
+## Notes: Mute annoying sounds (target change/loss, big cat yawn)
+## Version: 0.2
+Hush.lua

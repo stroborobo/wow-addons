@@ -1,4 +1,4 @@
-local frame = CreateFrame("frame", "BuffCollapse")
+local frame = CreateFrame("frame", "Bo_BuffCollapse")
 
 frame:SetScript("OnEvent", function(self, event, ...)
     if event == "PLAYER_ENTERING_WORLD" then
