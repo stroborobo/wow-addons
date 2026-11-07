@@ -27,15 +27,27 @@ Symlinks `src/*` into each client's `Interface/AddOns`, so edits show up after
 
 ## Development
 
-The dev shell (`flake.nix`, via direnv) has Lua 5.1 and lua-language-server
-with the WoW API annotations from
-[Ketho/vscode-wow-api](https://github.com/Ketho/vscode-wow-api), linked to
-`.wow-api` and loaded by `.luarc.json`.
+The dev shell (`flake.nix`, via direnv) has Lua 5.1, lua-language-server and
+three sources, linked into the repo (not checked in):
+
+- `.wow-ui-source`: Blizzard's UI code for Forever, the `forever` branch of
+  [Gethe/wow-ui-source](https://github.com/Gethe/wow-ui-source), one commit per
+  client build. Read this for how the Forever UI works.
+- `.wow-resources`: lists of every global function, event and CVar in
+  Forever, the `forever` branch of
+  [Ketho/BlizzardInterfaceResources](https://github.com/Ketho/BlizzardInterfaceResources).
+  `tools/api-check.lua` uses them.
+- `.wow-api`: type annotations from
+  [Ketho/vscode-wow-api](https://github.com/Ketho/vscode-wow-api), loaded by
+  `.luarc.json`. They follow Retail, so completion and types are only close
+  for Forever; trust the two sources above where they differ.
 
 ```sh
+direnv exec . lua tools/api-check.lua              # calls Forever doesn't have
 direnv exec . lua-language-server --check="$PWD" --checklevel=Warning
 direnv exec . lua tools/probe-smoke.lua            # Probe outside the game
 direnv exec . lua tools/probe-results.lua _forever_ 1   # newest Probe run
+nix flake update wow-ui-source wow-resources       # after a client patch
 ```
 
 Claude Code gets the language server from the local plugin marketplace in

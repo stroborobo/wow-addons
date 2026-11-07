@@ -19,7 +19,9 @@
     "root": {
       "inputs": {
         "nixpkgs": "nixpkgs",
-        "wow-api": "wow-api"
+        "wow-api": "wow-api",
+        "wow-resources": "wow-resources",
+        "wow-ui-source": "wow-ui-source"
       }
     },
     "wow-api": {
@@ -35,6 +37,40 @@
       "original": {
         "owner": "Ketho",
         "repo": "vscode-wow-api",
+        "type": "github"
+      }
+    },
+    "wow-resources": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1792622594,
+        "narHash": "sha256-QKcw9Q9Tg2YL2tPibG9Aom7xqLKLhnJxyu9yL7FJwoo=",
+        "owner": "Ketho",
+        "repo": "BlizzardInterfaceResources",
+        "rev": "d1ee569878094270c0ad8d8b00de0762158fd578",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Ketho",
+        "ref": "forever",
+        "repo": "BlizzardInterfaceResources",
+        "type": "github"
+      }
+    },
+    "wow-ui-source": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1794026773,
+        "narHash": "sha256-Ih5XD1PiqFkOFnkAi/H/Kr/mHeYYTmmvncu8AzS4Jeg=",
+        "owner": "Gethe",
+        "repo": "wow-ui-source",
+        "rev": "9dc84f0d3bbae1768ac3405b3716000bd93eda06",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Gethe",
+        "ref": "forever",
+        "repo": "wow-ui-source",
         "type": "github"
       }
     }

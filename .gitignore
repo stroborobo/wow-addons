@@ -1,3 +1,5 @@
 .DS_Store
 .direnv/
 .wow-api
+.wow-ui-source
+.wow-resources

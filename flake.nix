@@ -3,9 +3,21 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
-    # The WoW API annotations from the VS Code extension; not in nixpkgs.
+    # Type annotations for the language server. They follow Retail, not
+    # Forever; the two inputs below are the Forever sources.
     wow-api = {
       url = "github:Ketho/vscode-wow-api";
+      flake = false;
+    };
+    # Blizzard's UI code for Forever, mirrored per client build. To update:
+    # `nix flake update wow-ui-source wow-resources`.
+    wow-ui-source = {
+      url = "github:Gethe/wow-ui-source/forever";
+      flake = false;
+    };
+    # Lists of every global function, event and CVar in Forever.
+    wow-resources = {
+      url = "github:Ketho/BlizzardInterfaceResources/forever";
       flake = false;
     };
   };
@@ -20,9 +32,11 @@
         in {
           default = pkgs.mkShell {
             packages = [ pkgs.lua5_1 pkgs.lua-language-server ];
-            # .luarc.json can't name a store path, so it points at this link.
+            # .luarc.json and tools/ can't name a store path, so they use links.
             shellHook = ''
               ln -sfn ${inputs.wow-api} .wow-api
+              ln -sfn ${inputs.wow-ui-source} .wow-ui-source
+              ln -sfn ${inputs.wow-resources} .wow-resources
             '';
           };
         });
