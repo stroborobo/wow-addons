@@ -11,6 +11,7 @@ end)
 -- presses go while a ring is open? Starts only on /probe, records 30 s.
 local TRACE_SECONDS = 30
 local hooked = false
+local clickHooked = {}
 
 local function chord(button)
     return (IsAltKeyDown() and "ALT-" or "") .. (IsControlKeyDown() and "CTRL-" or "")
@@ -27,11 +28,13 @@ ns.add("ring", function(log, run)
     -- once per UI load, so a second /probe logs into the first run's lines.
     if not hooked then
         hooked = true
+        -- Run 4 showed OPie setting the yaw to 0 while GetCVar kept 1.75:
+        -- read the value right after the set to see whether it sticks.
         hooksecurefunc("SetCVar", function(name, value)
-            if tostring(name):find("GamePad") then log("SetCVar", name, value) end
+            if tostring(name):find("GamePad") then log("SetCVar", name, value, "now", GetCVar(name)) end
         end)
         hooksecurefunc(C_CVar, "SetCVar", function(name, value)
-            if tostring(name):find("GamePad") then log("C_CVar.SetCVar", name, value) end
+            if tostring(name):find("GamePad") then log("C_CVar.SetCVar", name, value, "now", GetCVar(name)) end
         end)
         for _, fn in ipairs({ "SetGamePadFreeLook", "SetGamePadCursorControl", "MouselookStop" }) do
             if _G[fn] then
@@ -40,6 +43,11 @@ ns.add("ring", function(log, run)
                 log("missing", fn)
             end
         end
+    end
+
+    for _, name in ipairs({ "GamePadCameraYawSpeed", "GamePadCameraPitchSpeed" }) do
+        log("info " .. name, "value,default,serverAccount,serverChar,locked,secure,readOnly",
+            C_CVar.GetCVarInfo(name))
     end
 
     ns.trace(log, { "CVAR_UPDATE", "MODIFIER_STATE_CHANGED", "GAME_PAD_ACTIVE_CHANGED", "UPDATE_BINDINGS" }, TRACE_SECONDS)
@@ -51,7 +59,19 @@ ns.add("ring", function(log, run)
     buttons:SetPropagateKeyboardInput(true)
     buttons:SetScript("OnGamePadButtonDown", function(_, button)
         local c = chord(button)
-        log("down", c, GetBindingAction(c, true))
+        local action = GetBindingAction(c, true)
+        log("down", c, action)
+        -- Does OPie's button get the click its binding names? OPie's button
+        -- names change per load, so hook each one on its first press.
+        local target = action and action:match("^CLICK ([^:]+):")
+        local frame = target and _G[target]
+        if frame and not clickHooked[frame] and frame.HookScript then
+            clickHooked[frame] = true
+            frame:HookScript("OnClick", function(_, mouseButton, isDown)
+                log("OnClick", target, mouseButton, isDown)
+            end)
+            log("hooked OnClick", target)
+        end
     end)
     buttons:SetScript("OnGamePadButtonUp", function(_, button)
         log("up", button)
