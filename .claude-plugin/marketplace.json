@@ -1,0 +1,26 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "wow-addons-local",
+  "description": "Local Claude Code plugins for the wow-addons repo; they rely on the dev shell from flake.nix via direnv",
+  "owner": {
+    "name": "Bo"
+  },
+  "plugins": [
+    {
+      "name": "lua-lsp-direnv",
+      "description": "lua-language-server started through direnv, with the WoW API annotations from the dev shell",
+      "version": "1.0.0",
+      "source": "./plugins/lua-lsp-direnv",
+      "strict": false,
+      "lspServers": {
+        "lua": {
+          "command": "direnv",
+          "args": ["exec", ".", "lua-language-server"],
+          "extensionToLanguage": {
+            ".lua": "lua"
+          }
+        }
+      }
+    }
+  ]
+}

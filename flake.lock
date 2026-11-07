@@ -1,0 +1,44 @@
+{
+  "nodes": {
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1793977579,
+        "narHash": "sha256-WrSODdZFVIs/Hh2NzC0bY+ROByi0bATg8WfePX8dPj8=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "4fe25e12eb9f4c744966dd3de5a05246cf098601",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixpkgs-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "nixpkgs": "nixpkgs",
+        "wow-api": "wow-api"
+      }
+    },
+    "wow-api": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1782307145,
+        "narHash": "sha256-moaTfFGbW35Pebyn0qKNO+T656dyhk+7yRhyk/p73T4=",
+        "owner": "Ketho",
+        "repo": "vscode-wow-api",
+        "rev": "d0b5b51fac4c52c493371b9b18e66ce604ea4326",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Ketho",
+        "repo": "vscode-wow-api",
+        "type": "github"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}

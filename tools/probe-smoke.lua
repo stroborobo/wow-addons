@@ -1,0 +1,38 @@
+-- Runs Bo_Probe outside the game with minimal WoW API stubs, to catch errors in
+-- Probe.lua or Probes.lua before a /reload. Usage: lua tools/probe-smoke.lua
+-- Stubs only what the framework itself calls; a probe that uses other API
+-- shows up as an ERROR line, which is expected here.
+local t = 0
+function GetTime() t = t + 0.5; return t end
+function GetBuildInfo() return "0.0.0", "0", "stub", 0 end
+time = os.time
+SlashCmdList = {}
+local onEvent
+function CreateFrame()
+    return {
+        RegisterEvent = function() end,
+        UnregisterAllEvents = function() end,
+        SetScript = function(_, _, f) onEvent = f end,
+    }
+end
+C_Timer = {
+    After = function(_, f) f() end,
+    NewTicker = function() return { Cancel = function() end } end,
+}
+
+local ns = {}
+assert(loadfile("src/Bo_Probe/Probe.lua"))("Bo_Probe", ns)
+assert(loadfile("src/Bo_Probe/Probes.lua"))("Bo_Probe", ns)
+local failed = false
+ns.add("smoke", function() error("expected failure") end)
+onEvent()
+local run = BoProbeDB.runs[1]
+for _, l in ipairs(run.lines) do
+    print(l)
+end
+local last = run.lines[#run.lines] or ""
+if not last:find("smoke: \"ERROR\"") then
+    print("FAIL: a failing probe was not caught and logged")
+    failed = true
+end
+os.exit(failed and 1 or 0)

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://raw.githubusercontent.com/LuaLS/vscode-lua/master/setting/schema.json",
+  "runtime.version": "Lua 5.1",
+  "runtime.builtin": {
+    "basic": "disable", "debug": "disable", "io": "disable", "math": "disable",
+    "os": "disable", "package": "disable", "string": "disable", "table": "disable",
+    "utf8": "disable"
+  },
+  "workspace.library": [".wow-api/Annotations/Core", ".wow-api/Annotations/FrameXML"],
+  "workspace.ignoreDir": [".wow-api", ".direnv", "tools"],
+  "workspace.checkThirdParty": false,
+  "diagnostics.globals": ["SlashCmdList"]
+}
