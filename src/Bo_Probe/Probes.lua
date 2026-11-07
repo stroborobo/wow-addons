@@ -6,3 +6,71 @@ ns.add("client", function(log)
     log("build", GetBuildInfo())
     log("project", WOW_PROJECT_ID, "gamepad", C_GamePad and C_GamePad.IsEnabled and C_GamePad.IsEnabled())
 end)
+
+-- OPie ring on Forever: does OPie's camera lock run, and where do gamepad
+-- presses go while a ring is open? Starts only on /probe, records 30 s.
+local TRACE_SECONDS = 30
+local hooked = false
+
+local function chord(button)
+    return (IsAltKeyDown() and "ALT-" or "") .. (IsControlKeyDown() and "CTRL-" or "")
+        .. (IsShiftKeyDown() and "SHIFT-" or "") .. button
+end
+
+ns.add("ring", function(log, run)
+    if run.trigger ~= "slash" then
+        return
+    end
+    log("tracing " .. TRACE_SECONDS .. " s: open the ring, move the camera stick, press D-pad down")
+
+    -- Post-hooks only observe; they run after the original call. Installed
+    -- once per UI load, so a second /probe logs into the first run's lines.
+    if not hooked then
+        hooked = true
+        hooksecurefunc("SetCVar", function(name, value)
+            if tostring(name):find("GamePad") then log("SetCVar", name, value) end
+        end)
+        hooksecurefunc(C_CVar, "SetCVar", function(name, value)
+            if tostring(name):find("GamePad") then log("C_CVar.SetCVar", name, value) end
+        end)
+        for _, fn in ipairs({ "SetGamePadFreeLook", "SetGamePadCursorControl", "MouselookStop" }) do
+            if _G[fn] then
+                hooksecurefunc(fn, function(...) log(fn, ...) end)
+            else
+                log("missing", fn)
+            end
+        end
+    end
+
+    ns.trace(log, { "CVAR_UPDATE", "MODIFIER_STATE_CHANGED", "GAME_PAD_ACTIVE_CHANGED", "UPDATE_BINDINGS" }, TRACE_SECONDS)
+
+    -- Sees each gamepad press and passes it on (propagate), so play keeps
+    -- working; logs the chord and what the binding system would run for it.
+    local buttons = CreateFrame("Frame")
+    buttons:EnableGamePadButton(true)
+    buttons:SetPropagateKeyboardInput(true)
+    buttons:SetScript("OnGamePadButtonDown", function(_, button)
+        local c = chord(button)
+        log("down", c, GetBindingAction(c, true))
+    end)
+    buttons:SetScript("OnGamePadButtonUp", function(_, button)
+        log("up", button)
+    end)
+    C_Timer.After(TRACE_SECONDS, function()
+        buttons:EnableGamePadButton(false)
+        buttons:SetScript("OnGamePadButtonDown", nil)
+        buttons:SetScript("OnGamePadButtonUp", nil)
+    end)
+
+    -- Logs camera speed and freelook only when they change.
+    local last
+    ns.sample(log, 0.25, TRACE_SECONDS, function(sampleLog)
+        local now = string.format("yaw=%s pitch=%s freelook=%s",
+            GetCVar("GamePadCameraYawSpeed"), GetCVar("GamePadCameraPitchSpeed"),
+            tostring(IsGamePadFreelookEnabled and IsGamePadFreelookEnabled()))
+        if now ~= last then
+            last = now
+            sampleLog(now)
+        end
+    end)
+end)
