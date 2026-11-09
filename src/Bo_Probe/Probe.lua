@@ -40,31 +40,15 @@ function ns.add(name, fn)
 end
 
 -- Setup steps prepare another addon's saved settings before a test, like the
--- setup step of an integration test. They must run after the addon's
--- SavedVariables load but before its own ADDON_LOADED handler copies them.
--- Handlers of one event run in no order we control (OPie's ran first on
--- Forever), so a step runs right away when its addon is already loaded: its
--- ADDON_LOADED is then still queued. Otherwise it runs on that event.
+-- setup step of an integration test. They run on that addon's ADDON_LOADED:
+-- its SavedVariables exist by then, and Probe loads earlier (alphabetical), so
+-- its handler should run before the addon copies them. Untested assumption;
+-- whether the change took effect shows in the test that needs it.
 local setups = {}
 local setupLines = {}
 
-local function runSetup(step, when)
-    local function log(...)
-        setupLines[#setupLines + 1] = string.format("0.00 setup %s: %s", step.name, line(when, ...))
-    end
-    local ok, err = pcall(step.fn, log)
-    if not ok then
-        log("ERROR", err)
-    end
-end
-
 function ns.setup(addon, name, fn)
-    local step = { addon = addon, name = name, fn = fn }
-    if C_AddOns and C_AddOns.IsAddOnLoaded(addon) then
-        runSetup(step, "at Probe load")
-    else
-        setups[#setups + 1] = step
-    end
+    setups[#setups + 1] = { addon = addon, name = name, fn = fn }
 end
 
 local setupFrame = CreateFrame("Frame")
@@ -72,7 +56,13 @@ setupFrame:RegisterEvent("ADDON_LOADED")
 setupFrame:SetScript("OnEvent", function(_, _, addon)
     for _, step in ipairs(setups) do
         if step.addon == addon then
-            runSetup(step, "on ADDON_LOADED")
+            local function log(...)
+                setupLines[#setupLines + 1] = string.format("0.00 setup %s: %s", step.name, line(...))
+            end
+            local ok, err = pcall(step.fn, log)
+            if not ok then
+                log("ERROR", err)
+            end
         end
     end
 end)
