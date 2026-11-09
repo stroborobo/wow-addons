@@ -42,11 +42,9 @@ end
 -- Setup steps prepare another addon's saved settings before a test, like the
 -- setup step of an integration test. They must run after the addon's
 -- SavedVariables load but before its own ADDON_LOADED handler copies them.
--- Handlers of one event run in no order we control: on Forever OPie's
--- ADDON_LOADED ran before Probe's, although Probe loads first. So each step
--- also runs on PLAYER_LOGOUT (also on /reload): if the addon's handler runs
--- first there too, it has put its live settings back into the global, and
--- the step's change gets saved. Steps must be idempotent.
+-- Handlers of one event run in no order we control (OPie's ran first on
+-- Forever), so a step runs right away when its addon is already loaded: its
+-- ADDON_LOADED is then still queued. Otherwise it runs on that event.
 local setups = {}
 local setupLines = {}
 
@@ -62,28 +60,20 @@ end
 
 function ns.setup(addon, name, fn)
     local step = { addon = addon, name = name, fn = fn }
-    setups[#setups + 1] = step
+    if C_AddOns and C_AddOns.IsAddOnLoaded(addon) then
+        runSetup(step, "at Probe load")
+    else
+        setups[#setups + 1] = step
+    end
 end
 
 local setupFrame = CreateFrame("Frame")
 setupFrame:RegisterEvent("ADDON_LOADED")
-setupFrame:RegisterEvent("PLAYER_LOGOUT")
-setupFrame:SetScript("OnEvent", function(_, event, addon)
+setupFrame:SetScript("OnEvent", function(_, _, addon)
     for _, step in ipairs(setups) do
-        if event == "PLAYER_LOGOUT" then
-            runSetup(step, "on PLAYER_LOGOUT")
-        elseif step.addon == addon then
+        if step.addon == addon then
             runSetup(step, "on ADDON_LOADED")
         end
-    end
-    -- Nothing runs after logout, so its lines go into the last run.
-    local runs = event == "PLAYER_LOGOUT" and BoProbeDB and BoProbeDB.runs
-    local last = runs and runs[#runs]
-    if last then
-        for _, l in ipairs(setupLines) do
-            last.lines[#last.lines + 1] = l
-        end
-        setupLines = {}
     end
 end)
 
