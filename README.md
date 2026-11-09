@@ -60,7 +60,12 @@ enabled in `.claude/settings.json`).
 the addon folder (`patch -p1 -d <AddOns>`). An addon manager update overwrites
 them, so the patched addon is taken out of it.
 
-- `opie-stick2-sink.patch`: OPie 8.10.2 on Forever. With a ring open the
-  camera stick still turned the camera, because Forever ignores OPie's
-  camera-speed CVar writes; the patch also swallows the stick's events, as
-  OPie already does for the left stick.
+- `opie-forever-gamepad.patch`: OPie 8.10.2 on Forever, two fixes for rings
+  on the gamepad camera stick:
+  - The camera stick still turned the camera, because Forever ignores OPie's
+    camera-speed CVar writes; OPie now also swallows the stick's events, as
+    it already does for the left stick.
+  - Releasing, rotating or opening a nested ring ignored the stick's choice:
+    OPie's secure code uses the stick only while the cursor sits exactly at
+    its centered position, and on Forever it sat at y=0.600386 instead of
+    0.6; the tolerance is now about one pixel.

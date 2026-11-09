@@ -88,9 +88,16 @@ ns.add("ring", function(log, run)
     -- Logs camera speed and freelook only when they change.
     local last
     ns.sample(log, 0.25, TRACE_SECONDS, function(sampleLog)
-        local now = string.format("yaw=%s pitch=%s freelook=%s",
+        -- OPie's secure slice pick uses the stick only while the cursor sits
+        -- exactly at (0.5, CursorCenteredYPos); otherwise it reads the mouse.
+        local cx, cy = GetCursorPosition()
+        local scale = UIParent:GetEffectiveScale()
+        local now = string.format("yaw=%s pitch=%s freelook=%s cursorctl=%s cursor=%.6f,%.6f centeredY=%s",
             GetCVar("GamePadCameraYawSpeed"), GetCVar("GamePadCameraPitchSpeed"),
-            tostring(IsGamePadFreelookEnabled and IsGamePadFreelookEnabled()))
+            tostring(IsGamePadFreelookEnabled and IsGamePadFreelookEnabled()),
+            tostring(IsGamePadCursorControlEnabled and IsGamePadCursorControlEnabled()),
+            cx / (UIParent:GetWidth() * scale), cy / (UIParent:GetHeight() * scale),
+            tostring(GetCVar("CursorCenteredYPos")))
         if now ~= last then
             last = now
             sampleLog(now)
