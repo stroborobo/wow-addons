@@ -12,6 +12,9 @@ end)
 local TRACE_SECONDS = 30
 local hooked = false
 local clickHooked = {}
+-- Hooks outlive the run that installed them (one install per UI load), so
+-- they write to the log of whichever run is current.
+local current = function() end
 
 local function chord(button)
     return (IsAltKeyDown() and "ALT-" or "") .. (IsControlKeyDown() and "CTRL-" or "")
@@ -22,23 +25,23 @@ ns.add("ring", function(log, run)
     if run.trigger ~= "slash" then
         return
     end
+    current = log
     log("tracing " .. TRACE_SECONDS .. " s: open the ring, move the camera stick, press D-pad down")
 
-    -- Post-hooks only observe; they run after the original call. Installed
-    -- once per UI load, so a second /probe logs into the first run's lines.
+    -- Post-hooks only observe; they run after the original call.
     if not hooked then
         hooked = true
         -- Run 4 showed OPie setting the yaw to 0 while GetCVar kept 1.75:
         -- read the value right after the set to see whether it sticks.
         hooksecurefunc("SetCVar", function(name, value)
-            if tostring(name):find("GamePad") then log("SetCVar", name, value, "now", GetCVar(name)) end
+            if tostring(name):find("GamePad") then current("SetCVar", name, value, "now", GetCVar(name)) end
         end)
         hooksecurefunc(C_CVar, "SetCVar", function(name, value)
-            if tostring(name):find("GamePad") then log("C_CVar.SetCVar", name, value, "now", GetCVar(name)) end
+            if tostring(name):find("GamePad") then current("C_CVar.SetCVar", name, value, "now", GetCVar(name)) end
         end)
         for _, fn in ipairs({ "SetGamePadFreeLook", "SetGamePadCursorControl", "MouselookStop" }) do
             if _G[fn] then
-                hooksecurefunc(fn, function(...) log(fn, ...) end)
+                hooksecurefunc(fn, function(...) current(fn, ...) end)
             else
                 log("missing", fn)
             end
@@ -68,7 +71,7 @@ ns.add("ring", function(log, run)
         if frame and not clickHooked[frame] and frame.HookScript then
             clickHooked[frame] = true
             frame:HookScript("OnClick", function(_, mouseButton, isDown)
-                log("OnClick", target, mouseButton, isDown)
+                current("OnClick", target, mouseButton, isDown)
             end)
             log("hooked OnClick", target)
         end
