@@ -39,6 +39,34 @@ function ns.add(name, fn)
     probes[#probes + 1] = { name = name, fn = fn }
 end
 
+-- Setup steps prepare another addon's saved settings before a test, like the
+-- setup step of an integration test. They run on that addon's ADDON_LOADED:
+-- its SavedVariables exist by then, and Probe loads earlier (alphabetical), so
+-- its handler should run before the addon copies them. Untested assumption;
+-- whether the change took effect shows in the test that needs it.
+local setups = {}
+local setupLines = {}
+
+function ns.setup(addon, name, fn)
+    setups[#setups + 1] = { addon = addon, name = name, fn = fn }
+end
+
+local setupFrame = CreateFrame("Frame")
+setupFrame:RegisterEvent("ADDON_LOADED")
+setupFrame:SetScript("OnEvent", function(_, _, addon)
+    for _, step in ipairs(setups) do
+        if step.addon == addon then
+            local function log(...)
+                setupLines[#setupLines + 1] = string.format("0.00 setup %s: %s", step.name, line(...))
+            end
+            local ok, err = pcall(step.fn, log)
+            if not ok then
+                log("ERROR", err)
+            end
+        end
+    end
+end)
+
 local function newRun(trigger)
     local version, build, _, interface = GetBuildInfo()
     local run = {
@@ -47,8 +75,9 @@ local function newRun(trigger)
         clock = GetTime(),
         build = string.format("%s (%s) %s", tostring(version), tostring(build), tostring(interface)),
         project = WOW_PROJECT_ID,
-        lines = {},
+        lines = setupLines,
     }
+    setupLines = {} -- setup lines go into the first run after they were logged
     local runs = BoProbeDB.runs
     runs[#runs + 1] = run
     while #runs > MAX_RUNS do

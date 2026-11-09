@@ -7,6 +7,29 @@ ns.add("client", function(log)
     log("project", WOW_PROJECT_ID, "gamepad", C_GamePad and C_GamePad.IsEnabled and C_GamePad.IsEnabled())
 end)
 
+-- Tessa, the test character, has her own OPie profile, created without the
+-- nested-ring keys; copy them from the default profile so the D-pad works
+-- inside the test ring. Keeps any value already set.
+local TEST_PROFILE = "Tessa"
+local NESTED_RING_KEYS = { "OpenNestedRingButton", "ScrollNestedRingUpButton", "ScrollNestedRingDownButton" }
+
+ns.setup("OPie", "opie nested-ring keys", function(log)
+    local store = type(_G.OPie_SavedData) == "table" and _G.OPie_SavedData.ProfileStorage
+    local from, to = store and store.default, store and store[TEST_PROFILE]
+    if type(from) ~= "table" or type(to) ~= "table" then
+        log("skipped, profile missing", TEST_PROFILE)
+        return
+    end
+    for _, key in ipairs(NESTED_RING_KEYS) do
+        if to[key] == nil and from[key] ~= nil then
+            to[key] = from[key]
+            log("set", key, from[key])
+        else
+            log("kept", key, to[key])
+        end
+    end
+end)
+
 -- OPie ring on Forever: does OPie's camera lock run, and where do gamepad
 -- presses go while a ring is open? Starts only on /probe, records 30 s.
 local TRACE_SECONDS = 30
