@@ -53,3 +53,14 @@ nix flake update wow-ui-source wow-resources       # after a client patch
 Claude Code gets the language server from the local plugin marketplace in
 `.claude-plugin/` (registered as `wow-addons-local` in the user settings,
 enabled in `.claude/settings.json`).
+
+## Patches to other addons
+
+`patches/` holds local fixes to third-party addons, as unified diffs against
+the addon folder (`patch -p1 -d <AddOns>`). An addon manager update overwrites
+them, so the patched addon is taken out of it.
+
+- `opie-stick2-sink.patch`: OPie 8.10.2 on Forever. With a ring open the
+  camera stick still turned the camera, because Forever ignores OPie's
+  camera-speed CVar writes; the patch also swallows the stick's events, as
+  OPie already does for the left stick.
