@@ -47,6 +47,10 @@ direnv exec . lua tools/api-check.lua              # calls Forever doesn't have
 direnv exec . lua-language-server --check="$PWD" --checklevel=Warning
 direnv exec . lua tools/probe-smoke.lua            # Probe outside the game
 direnv exec . lua tools/probe-results.lua _forever_ 1   # newest Probe run
+tools/wtf-backup.sh _forever_                       # archive WTF before a test session
+tools/pad.sh start                                 # virtual Xbox pad for end-to-end tests
+tools/pad.sh send frames.jsonl                     # play inputs (WoW must be in front)
+tools/pad.sh reload                                # reload macro, wait for Probe's save
 nix flake update wow-ui-source wow-resources       # after a client patch
 ```
 

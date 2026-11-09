@@ -1,0 +1,80 @@
+#!/bin/sh
+# The virtual Xbox pad for end-to-end tests in WoW (OpenJoystickDriver).
+# One pad stays connected and reads frames from a FIFO, so WoW doesn't see a
+# pad connect and disconnect for every test. Frames are JSON lines for
+# `ojd virtual feed`: {"buttons":[...],"dpad":[...],"axes":{...},
+# "holdMilliseconds":N}.
+#
+#   tools/pad.sh start | stop | status
+#   tools/pad.sh send FRAMES.jsonl   # plays them, returns when they're done
+#   tools/pad.sh reload [BUTTON]     # presses the reload macro (default North)
+#                                    # and waits until Probe's file is saved
+#
+# send and reload refuse unless WoW is the frontmost app: without focus WoW
+# drops the input and the test fails silently.
+set -eu
+
+dir=${PAD_DIR:-"${TMPDIR:-/tmp}/wow-pad"}
+fifo="$dir/pad.fifo"
+pidfile="$dir/pad.pid"
+wow_app=${WOW_APP:-"Wow"} # the name lsappinfo reports for the client
+probe_sv=${PROBE_SV:-"/Applications/World of Warcraft/_forever_/WTF/Account/ACCOUNT/SavedVariables/Bo_Probe.lua"}
+
+running() { [ -f "$pidfile" ] && kill -0 "$(cat "$pidfile")" 2>/dev/null; }
+
+need_running() { running || { echo "pad not running: tools/pad.sh start" >&2; exit 1; }; }
+
+need_focus() {
+    front=$(lsappinfo info -only name "$(lsappinfo front)" | sed -n 's/^"\(.*\)" ASN.*/\1/p')
+    [ "$front" = "$wow_app" ] || { echo "WoW is not in front (front: $front); click into WoW first" >&2; exit 1; }
+}
+
+# Sums holdMilliseconds over all frames, so send can wait until they're played.
+duration_ms() { grep -o '"holdMilliseconds":[0-9]*' "$1" | awk -F: '{s += $2} END {print s + 0}'; }
+
+case ${1:-} in
+start)
+    running && { echo "already running (pid $(cat "$pidfile"))"; exit 0; }
+    mkdir -p "$dir"
+    [ -p "$fifo" ] || mkfifo "$fifo"
+    # Opening the FIFO read-write keeps it open between writers, so the feed
+    # never sees end of input and the pad stays connected.
+    nohup sh -c 'exec 3<>"$1"; exec ojd virtual feed --as game-controller-compatible <&3' sh "$fifo" \
+        >"$dir/feed.log" 2>&1 &
+    echo $! >"$pidfile"
+    sleep 1
+    running || { cat "$dir/feed.log" >&2; exit 1; }
+    echo "pad started (pid $(cat "$pidfile"))"
+    ;;
+stop)
+    running && kill "$(cat "$pidfile")"
+    rm -f "$pidfile"
+    echo "pad stopped"
+    ;;
+status)
+    running && echo "running (pid $(cat "$pidfile"))" || { echo "not running"; exit 1; }
+    ;;
+send)
+    [ -f "${2:-}" ] || { echo "usage: tools/pad.sh send FRAMES.jsonl" >&2; exit 2; }
+    need_running; need_focus
+    cat "$2" >"$fifo"
+    sleep "$(awk -v ms="$(duration_ms "$2")" 'BEGIN {print ms / 1000}')"
+    ;;
+reload)
+    need_running; need_focus
+    before=$(stat -f %m "$probe_sv")
+    printf '{"buttons":["%s"],"holdMilliseconds":120}\n{"holdMilliseconds":100}\n' "${2:-North}" >"$fifo"
+    i=0
+    while [ "$(stat -f %m "$probe_sv")" = "$before" ]; do
+        i=$((i + 1))
+        [ $i -le 60 ] || { echo "no save within 60 s: did the reload macro run?" >&2; exit 1; }
+        sleep 1
+    done
+    sleep 8 # the UI keeps loading after the save; input before that is lost
+    echo "saved $(date -r "$(stat -f %m "$probe_sv")" +%T)"
+    ;;
+*)
+    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+    exit 2
+    ;;
+esac
