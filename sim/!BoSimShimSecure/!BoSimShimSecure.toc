@@ -1,0 +1,5 @@
+## Interface: 16001, 120105
+## UseSecureEnvironment: 1
+## Title: Bo SimShim Secure
+## Notes: Widget method wrappers for wow-ui-sim, in its secure environment. Simulator only, never install in the game.
+Secure.lua

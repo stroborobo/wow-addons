@@ -5,8 +5,9 @@
 #
 # Usage: tools/sim.sh ADDON...    e.g. tools/sim.sh OPie
 #   ADDON folders come from the Forever install (symlinks resolved), plus
-#   sim/!BoSimShim. Exit 0 when the named addons load without Lua errors,
-#   1 when they have errors (summary on stdout, full JSON in $OUT/errors.json).
+#   the shim addons sim/!BoSimShim and sim/!BoSimShimSecure. Exit 0 when
+#   the named addons load without Lua errors, 1 when they have errors
+#   (summary on stdout, full JSON in $OUT/errors.json).
 # Env: WOW (install root), SIM_CACHE, DOCKER_CONTEXT (default orbstack).
 set -eu
 [ $# -ge 1 ] || { sed -n 2,10p "$0"; exit 2; }
@@ -29,7 +30,7 @@ fi
 
 OUT=$(mktemp -d "${TMPDIR:-/tmp}/bo-wow-sim.XXXXXX")
 mkdir -p "$OUT/addons" "$OUT/wtf" "$cache/ui"
-cp -R "$repo/sim/!BoSimShim" "$OUT/addons/"
+cp -R "$repo/sim/!BoSimShim" "$repo/sim/!BoSimShimSecure" "$OUT/addons/"
 for a in "$@"; do
     src="$wow/_forever_/Interface/AddOns/$a"
     [ -d "$src" ] || { echo "no addon $a in $wow/_forever_" >&2; exit 2; }

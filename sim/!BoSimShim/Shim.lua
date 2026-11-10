@@ -80,3 +80,36 @@ fill(C_GamePad, "SetConfig", function() end)
 fill(C_GamePad, "DeleteConfig", function() end)
 fill(C_GamePad, "ApplyConfigs", function() end)
 
+
+-- The client gives every EditBox a cursor texture as its second region
+-- (Probe: "FontString(ARTWORK) Texture(OVERLAY)"); OPie's TextArea takes
+-- it from GetRegions(). Only frames made through CreateFrame get one.
+local createFrame = CreateFrame
+CreateFrame = function(kind, ...)
+    local frame = createFrame(kind, ...)
+    if type(kind) == "string" and kind:lower():find("editbox$") and frame:GetNumRegions() == 1 then
+        frame:CreateTexture(nil, "OVERLAY")
+    end
+    return frame
+end
+
+-- OPie's Mirage passes a breakpoint's components as one table
+-- ({div=60, step=1}); the simulator accepts only a list of them and
+-- otherwise errors "format/component count mismatch". The client accepts
+-- OPie's form (inferred: OPie loads in the game). Wrap it into a list.
+if C_StringUtil and C_StringUtil.CreateNumericRuleFormatter then
+    local mt = getmetatable(C_StringUtil.CreateNumericRuleFormatter())
+    local index = type(mt) == "table" and mt.__index
+    local add = type(index) == "table" and index.AddBreakpoint
+    if add then
+        index.AddBreakpoint = function(self, rule, ...)
+            if type(rule) == "table" and type(rule.components) == "table" and rule.components[1] == nil then
+                local copy = {}
+                for k, v in pairs(rule) do copy[k] = v end
+                copy.components = { rule.components }
+                rule = copy
+            end
+            return add(self, rule, ...)
+        end
+    end
+end
