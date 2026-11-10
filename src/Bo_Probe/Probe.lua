@@ -2,9 +2,10 @@
 -- at login and on /probe; what they log lands in BoProbeDB, which the client
 -- writes to SavedVariables only on /reload or logout. So the loop is: agent
 -- edits Probes.lua, player types /reload, agent reads the SavedVariables file.
+-- Trimming to MAX_RUNS happens when a run starts, so it needs no restart.
 local ADDON, ns = ...
 
-local MAX_RUNS = 20 -- older runs are dropped so the file stays small
+local MAX_RUNS = 5 -- older runs are dropped so the file stays small
 local MAX_DEPTH = 3 -- tables are flattened this deep; deeper ones show as "{...}"
 
 local function describe(value, depth)
@@ -114,6 +115,8 @@ frame:SetScript("OnEvent", function()
 end)
 
 SLASH_BOPROBE1 = "/probe"
-SlashCmdList.BOPROBE = function()
-    runAll("slash")
+-- "/probe" runs the default probes, "/probe NAME" also the on-demand one.
+SlashCmdList.BOPROBE = function(msg)
+    local name = msg and msg:match("^%s*(%S+)")
+    runAll(name or "slash")
 end
