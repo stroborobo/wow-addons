@@ -52,8 +52,13 @@ tools/pad.sh start                                 # virtual Xbox pad for end-to
 tools/pad.sh send frames.jsonl                     # play inputs (WoW must be in front)
 tools/pad.sh reload                                # reload macro, wait for Probe's save
 tools/macro-rename.py plan.json                    # rename macros, keeping IDs (dry run; --write)
+tools/sim.sh OPie                                  # load addons offline in wow-ui-sim, list Lua errors
 nix flake update wow-ui-source wow-resources       # after a client patch
 ```
+
+`tools/sim.sh` runs [wow-ui-sim](https://github.com/Osso/wow-ui-sim) in Docker
+with the install mounted read-only; `sim/!BoSimShim` fills client APIs the
+simulator lacks and is never linked into the game.
 
 Claude Code gets the language server from the local plugin marketplace in
 `.claude-plugin/` (registered as `wow-addons-local` in the user settings,
@@ -74,7 +79,3 @@ them, so the patched addon is taken out of it.
     OPie's secure code uses the stick only while the cursor sits exactly at
     its centered position, and on Forever it sat at y=0.600386 instead of
     0.6; the tolerance is now about one pixel.
-- `tools/sim.sh ADDON...`: loads addons from the Forever install in
-  [wow-ui-sim](https://github.com/Osso/wow-ui-sim), an offline UI simulator, in
-  Docker, and lists their Lua errors; `sim/!BoSimShim` fills client APIs the
-  simulator lacks (simulator only, never linked into the game).
