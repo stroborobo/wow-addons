@@ -1,0 +1,48 @@
+{
+  "_retail_": {
+    "0A All Trinkets": "0B Trinkets",
+    "0D Extra Action": "0B Extra Action",
+    "2Pet Attack": "0B Pet Attack",
+    "2Pet Follow": "0B Pet Follow",
+    "1E Mystery Open": "2E Mystery Open",
+    "1R Ability": "2R Ability",
+    "1R Open Box": "2R Open Box",
+    "1R Remix Time": "2R Remix Time",
+    "1R Scrap": "2R Scrap",
+    "1ATT Target": "1A ATT Target",
+    "DK 0 Grip": "DK Grip",
+    "DK 0B HS": "DK HS",
+    "WA 0B RagBlow": "WA RagBlow",
+    "WA 0B ShBlock": "WA ShBlock",
+    "WA 0B ShieldSlam": "WA ShieldSlam",
+    "Misdirection": null,
+    "Tricks of the Trade": null,
+    "RO Tricks of Trade": null
+  },
+  "_anniversary_": {
+    "0Tpl Weapon Swap": "0T Weapon Swap"
+  },
+  "_forever_": {
+    "0Tpl Weapon Swap": "0T Weapon Swap",
+    "2E Chicken": "2Q Chicken"
+  },
+  "_classic_era_": {
+    "0D Pet Attack": "0B Pet Attack",
+    "0D Pet Follow": "0B Pet Follow",
+    "0D Pet Passive": "0B Pet Passive",
+    "0D Shootaz": "0B Shootaz",
+    "1E Chicken": "2Q Chicken",
+    "2X Target": "2Q Target"
+  },
+  "_classic_": {
+    "Heyo": "0C Heyo",
+    "reload": "0S Reload",
+    "Charge Attack": "WA Charge Attack",
+    "Shadow Attack": "WL Shadow Attack",
+    "#0000000000000006": "SH Lightning Atk",
+    "#000000000000000E": "SH Totems",
+    "Salute": null,
+    "Spit": null,
+    "Whistle": null
+  }
+}

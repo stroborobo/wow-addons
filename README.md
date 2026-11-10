@@ -51,6 +51,7 @@ tools/wtf-backup.sh _forever_                       # archive WTF before a test 
 tools/pad.sh start                                 # virtual Xbox pad for end-to-end tests
 tools/pad.sh send frames.jsonl                     # play inputs (WoW must be in front)
 tools/pad.sh reload                                # reload macro, wait for Probe's save
+tools/macro-rename.py plan.json                    # rename macros, keeping IDs (dry run; --write)
 nix flake update wow-ui-source wow-resources       # after a client patch
 ```
 
