@@ -104,3 +104,23 @@ ns.add("ring", function(log, run)
         end
     end)
 end)
+
+-- Which gamepads does the client see, and what does it know about each? Used
+-- to compare the virtual pad with a real one before changing GamePadBackend.
+ns.add("devices", function(log)
+    log("GamePadBackend", GetCVar("GamePadBackend"), "active", C_GamePad.GetActiveDeviceID(),
+        "combined", C_GamePad.GetCombinedDeviceID())
+    for _, id in ipairs(C_GamePad.GetAllDeviceIDs()) do
+        local raw = C_GamePad.GetDeviceRawState(id)
+        if raw then
+            local fields = {}
+            for k, v in pairs(raw) do
+                fields[#fields + 1] = k .. "=" .. (type(v) == "table" and ("#" .. #v) or tostring(v))
+            end
+            table.sort(fields)
+            log("device", id, table.concat(fields, " "))
+        else
+            log("device", id, "no raw state")
+        end
+    end
+end)
