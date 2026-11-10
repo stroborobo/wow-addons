@@ -1,0 +1,4 @@
+## Interface: 16001, 120105
+## Title: Bo SimShim
+## Notes: Fills client APIs wow-ui-sim lacks. Simulator only, never install in the game.
+Shim.lua
