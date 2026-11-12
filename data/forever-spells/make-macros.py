@@ -59,6 +59,8 @@ def camel(words):
 
 def short(spell):
     """The name scheme, decided with Bo on 2026-11-12: first step that fits."""
+    if spell.startswith("Seal of "):  # all seals as SoX, like Bo's (PA SoFury)
+        return "So" + camel(spell[8:].replace("the ", "").split())[:SPELL_CHARS - 2]
     if len(spell) <= SPELL_CHARS:
         return spell
     t = re.sub(r"'|\s*\(.*\)|\bthe ", "", spell)
