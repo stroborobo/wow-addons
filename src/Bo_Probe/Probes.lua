@@ -353,7 +353,8 @@ local function spellRow(log, index, bank)
     local function safe(fn, ...)
         if type(fn) ~= "function" then return "missing" end
         local ok, value = pcall(fn, ...)
-        return ok and value or "ERR"
+        if not ok then return "ERR" end
+        return value
     end
     log("spell", id, info.name, info.subName,
         "harm", safe(C_Spell.IsSpellHarmful, id), "help", safe(C_Spell.IsSpellHelpful, id),
@@ -444,4 +445,47 @@ ns.add("melee", function(log, run)
         log("melee log ended")
     end)
     log("melee log started", "30 min")
+end)
+
+-- Talents (Forever uses the retail trait tree): every node with its spell,
+-- so the rules see talent attacks the spellbook doesn't have yet.
+ns.add("talents", function(log)
+    local configID = C_ClassTalents.GetActiveConfigID()
+    local config = configID and C_Traits.GetConfigInfo(configID)
+    if not config then
+        log("no talent config")
+        return
+    end
+    for _, treeID in ipairs(config.treeIDs or {}) do
+        for _, nodeID in ipairs(C_Traits.GetTreeNodes(treeID)) do
+            local node = C_Traits.GetNodeInfo(configID, nodeID)
+            for _, entryID in ipairs(node and node.entryIDs or {}) do
+                local entry = C_Traits.GetEntryInfo(configID, entryID)
+                local def = entry and entry.definitionID and C_Traits.GetDefinitionInfo(entry.definitionID)
+                local id = def and def.spellID
+                if id then
+                    log("talent", id, C_Spell.GetSpellName(id), "ranks", node.ranksPurchased, node.maxRanks,
+                        "passive", C_Spell.IsSpellPassive(id), "harm", C_Spell.IsSpellHarmful(id),
+                        "help", C_Spell.IsSpellHelpful(id), "override", def.overriddenSpellID)
+                end
+            end
+        end
+    end
+end)
+
+-- Trainer: everything the trainer offers, also what needs a higher level
+-- and what is already learned; logged each time a trainer window opens.
+ns.add("trainer", function(log)
+    local frame = CreateFrame("Frame")
+    frame:RegisterEvent("TRAINER_SHOW")
+    frame:SetScript("OnEvent", function()
+        for _, filter in ipairs({ "available", "unavailable", "used" }) do
+            SetTrainerServiceTypeFilter(filter, true)
+        end
+        log("trainer", UnitName("npc"), GetNumTrainerServices())
+        for i = 1, GetNumTrainerServices() do
+            local name, kind, _, reqLevel, subText = GetTrainerServiceInfo(i)
+            log("service", i, name, subText, kind, "level", reqLevel, "cost", (GetTrainerServiceCost(i)))
+        end
+    end)
 end)
