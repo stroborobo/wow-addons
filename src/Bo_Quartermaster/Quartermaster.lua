@@ -157,6 +157,76 @@ local function minimapButton()
     place()
 end
 
+-- Weapons macro: the character's weapons as one macro, Bo's template style
+-- (/equip lines, no conditions), e.g. to switch back after fishing. Taken
+-- from what is equipped when Bo clicks the button in the character frame.
+local WEAPONS_MACRO = "0B Weapons"
+
+-- Account macros come first and GetMacroIndexByName returns the first
+-- match, so look among the character macros only.
+local function characterMacroIndex(name)
+    local _, character = GetNumMacros()
+    local base = Constants.MacroConsts.MAX_ACCOUNT_MACROS
+    for index = base + 1, base + character do
+        if GetMacroInfo(index) == name then return index end
+    end
+end
+
+local function equippedName(slot)
+    local link = GetInventoryItemLink("player", slot)
+    return link and link:match("%[(.-)%]")
+end
+
+local function rememberWeapons()
+    if InCombatLockdown() then
+        print(PREFIX .. "not in combat; try again after the fight")
+        return
+    end
+    local main, off = equippedName(16), equippedName(17)
+    if not main and not off then
+        print(PREFIX .. "no weapon equipped, " .. WEAPONS_MACRO .. " unchanged")
+        return
+    end
+    local lines = { "#showtooltip" }
+    if main then lines[#lines + 1] = "/equip " .. main end
+    -- equipslot: a second one-hand weapon would otherwise go to the main hand
+    if off then lines[#lines + 1] = "/equipslot 17 " .. off end
+    local body = table.concat(lines, "\n")
+    local index = characterMacroIndex(WEAPONS_MACRO)
+    if index then
+        EditMacro(index, nil, nil, body)
+    else
+        local _, character = GetNumMacros()
+        if character >= Constants.MacroConsts.MAX_CHARACTER_MACROS then
+            print(PREFIX .. "|cffff6666no room for|r " .. WEAPONS_MACRO)
+            return
+        end
+        CreateMacro(WEAPONS_MACRO, ICON, body, true)
+    end
+    print(PREFIX .. WEAPONS_MACRO .. " = " .. table.concat({ main, off }, " + "))
+end
+
+-- Left of the main hand slot at the bottom of the character frame.
+local function weaponsButton()
+    local slot = CharacterMainHandSlot
+    if not slot then return end
+    local button = CreateFrame("Button", "BoQuartermasterWeaponsButton", slot:GetParent())
+    button:SetSize(27, 27)
+    button:SetPoint("RIGHT", slot, "LEFT", -12, 0)
+    button:SetNormalTexture("Interface\\Icons\\INV_Sword_04")
+    button:SetPushedTexture("Interface\\Icons\\INV_Sword_04")
+    button:GetPushedTexture():SetVertexColor(0.6, 0.6, 0.6)
+    button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    button:SetScript("OnClick", rememberWeapons)
+    button:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("Remember weapons")
+        GameTooltip:AddLine("Writes the equipped weapons into the macro " .. WEAPONS_MACRO, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
@@ -164,7 +234,10 @@ frame:RegisterEvent("SPELLS_CHANGED")
 frame:RegisterEvent("PLAYER_REGEN_ENABLED")
 frame:SetScript("OnEvent", function(_, event, isLogin, isReload)
     if event == "ADDON_LOADED" then
-        if isLogin == ADDON then minimapButton() end -- first arg: the addon's name
+        if isLogin == ADDON then -- first arg: the addon's name
+            minimapButton()
+            weaponsButton()
+        end
     elseif event == "PLAYER_ENTERING_WORLD" then
         if not (isLogin or isReload) then return end
         C_Timer.After(2, function()
