@@ -334,3 +334,83 @@ ns.add("record", function(log, run)
         log(part[1], ok and "done" or ("ERROR " .. tostring(err)))
     end
 end)
+
+-- Class macros: which spell data the rules can rely on. Every spellbook
+-- entry with what the rules would ask: helpful/harmful (attack or cast on
+-- others), self buff, passive, rank, low rank, power cost (mana = spell,
+-- rage/energy = ability), override (self-replacing), talent, level.
+local function spellRow(log, index, bank)
+    local info = C_SpellBook.GetSpellBookItemInfo(index, bank)
+    if not info or not info.spellID then
+        log("item", index, info and info.itemType, info and info.name)
+        return
+    end
+    local id = info.spellID
+    local costs = {}
+    for _, cost in ipairs(C_Spell.GetSpellPowerCost(id) or {}) do
+        costs[#costs + 1] = tostring(cost.name or cost.type) .. "=" .. tostring(cost.cost or cost.minCost)
+    end
+    local function safe(fn, ...)
+        if type(fn) ~= "function" then return "missing" end
+        local ok, value = pcall(fn, ...)
+        return ok and value or "ERR"
+    end
+    log("spell", id, info.name, info.subName,
+        "harm", safe(C_Spell.IsSpellHarmful, id), "help", safe(C_Spell.IsSpellHelpful, id),
+        "self", safe(C_Spell.IsSelfBuff, id), "passive", info.isPassive,
+        "rank", safe(C_Spell.GetSpellSkillLineAbilityRank, id),
+        "low", safe(C_SpellBook.IsSpellBookItemLowRank, index, bank),
+        "cost", table.concat(costs, ","),
+        "override", safe(C_Spell.GetOverrideSpell, id),
+        "talent", safe(C_Spell.IsClassTalentSpell, id),
+        "level", safe(C_Spell.GetSpellLevelLearned, id))
+end
+
+ns.add("spells", function(log)
+    local _, class = UnitClass("player")
+    log("player", class, UnitLevel("player"))
+    local bank = Enum.SpellBookSpellBank.Player
+    for line = 1, C_SpellBook.GetNumSpellBookSkillLines() do
+        local skill = C_SpellBook.GetSpellBookSkillLineInfo(line)
+        log("skillline", line, skill.name, skill.numSpellBookItems)
+        for index = skill.itemIndexOffset + 1, skill.itemIndexOffset + skill.numSpellBookItems do
+            spellRow(log, index, bank)
+        end
+    end
+end)
+
+-- Which attacks start auto attack on their own (then /startattack is
+-- redundant). On "/probe melee": for 30 minutes, every successful cast logs
+-- whether auto attack ran before it was sent and 0.5 s after it landed. Only
+-- casts with before=false say anything.
+local AUTO_ATTACK = 6603
+
+ns.add("melee", function(log, run)
+    if run.trigger ~= "melee" then
+        return
+    end
+    local before = {}
+    local frame = CreateFrame("Frame")
+    frame:RegisterUnitEvent("UNIT_SPELLCAST_SENT", "player")
+    frame:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+    frame:SetScript("OnEvent", function(_, event, _, a, b, c)
+        if event == "UNIT_SPELLCAST_SENT" then
+            before[c] = C_Spell.IsCurrentSpell(AUTO_ATTACK) -- a target, b castGUID, c spellID
+        else
+            local spellID = b -- a castGUID, b spellID
+            if spellID == AUTO_ATTACK then return end
+            local was = before[spellID]
+            C_Timer.After(0.5, function()
+                local now = C_Spell.IsCurrentSpell(AUTO_ATTACK)
+                log("cast", spellID, C_Spell.GetSpellName(spellID), "before", was, "after", now)
+                print(string.format("|cff88ccffProbe|r: %s  before=%s after=%s",
+                    tostring(C_Spell.GetSpellName(spellID)), tostring(was), tostring(now)))
+            end)
+        end
+    end)
+    C_Timer.After(1800, function()
+        frame:UnregisterAllEvents()
+        log("melee log ended")
+    end)
+    log("melee log started", "30 min")
+end)
