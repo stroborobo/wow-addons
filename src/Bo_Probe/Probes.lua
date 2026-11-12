@@ -406,20 +406,23 @@ ns.add("melee", function(log, run)
     local function say(text)
         print("|cff88ccffProbe|r: " .. text)
     end
-    -- Aura fields may be secret values in combat; a name that can't be
-    -- used as a key is logged as "?" instead of breaking the whole cast.
+    -- In combat, auras are secret and GetBuffDataByIndex raises for an
+    -- addon; then the buff list is nil and the cast logs "n/a". Buff
+    -- replacement (aspects, armors) has to be tested out of combat.
     local function buffs()
-        local names = {}
-        for i = 1, 40 do
-            local aura = C_UnitAuras.GetBuffDataByIndex("player", i)
-            if not aura then break end
-            if not pcall(function() names[aura.name] = true end) then
-                names["?" .. i] = true
+        local ok, names = pcall(function()
+            local names = {}
+            for i = 1, 40 do
+                local aura = C_UnitAuras.GetBuffDataByIndex("player", i)
+                if not aura then break end
+                names[aura.name] = true
             end
-        end
-        return names
+            return names
+        end)
+        return ok and names or nil
     end
     local function diff(a, b)
+        if not a or not b then return "n/a" end
         local out = {}
         for name in pairs(a) do
             if not b[name] then out[#out + 1] = name end
@@ -437,7 +440,7 @@ ns.add("melee", function(log, run)
         else
             local spellID = b -- a castGUID, b spellID
             if spellID == AUTO_ATTACK then return end
-            local was, had = before[spellID], buffsBefore[spellID] or {}
+            local was, had = before[spellID], buffsBefore[spellID]
             C_Timer.After(0.5, function()
                 local ok, err = pcall(function()
                     local now, has = C_Spell.IsCurrentSpell(AUTO_ATTACK), buffs()
