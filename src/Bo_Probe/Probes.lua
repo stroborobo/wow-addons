@@ -444,10 +444,14 @@ ns.add("melee", function(log, run)
             C_Timer.After(0.5, function()
                 local ok, err = pcall(function()
                     local now, has = C_Spell.IsCurrentSpell(AUTO_ATTACK), buffs()
+                    -- A target that died or vanished ends auto attack, so
+                    -- after=false then says nothing about the ability.
+                    local target = not UnitExists("target") and "none"
+                        or UnitIsDead("target") and "dead" or "alive"
                     log("cast", spellID, C_Spell.GetSpellName(spellID), "before", was, "after", now,
-                        "removed", diff(had, has), "added", diff(has, had))
-                    say(string.format("%s: auto attack before=%s after=%s",
-                        tostring(C_Spell.GetSpellName(spellID)), tostring(was), tostring(now)))
+                        "target", target, "removed", diff(had, has), "added", diff(has, had))
+                    say(string.format("%s: auto attack before=%s after=%s, target %s",
+                        tostring(C_Spell.GetSpellName(spellID)), tostring(was), tostring(now), target))
                 end)
                 if not ok then
                     log("cast ERROR", spellID, err)
