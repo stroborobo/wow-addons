@@ -478,14 +478,27 @@ end)
 ns.add("trainer", function(log)
     local frame = CreateFrame("Frame")
     frame:RegisterEvent("TRAINER_SHOW")
-    frame:SetScript("OnEvent", function()
-        for _, filter in ipairs({ "available", "unavailable", "used" }) do
-            SetTrainerServiceTypeFilter(filter, true)
-        end
+    frame:RegisterEvent("TRAINER_UPDATE")
+    local pending = false
+    -- At TRAINER_SHOW the list is still empty (first run: 0 services), so
+    -- dump a second after the last show or update.
+    local function dump()
+        pending = false
         log("trainer", UnitName("npc"), GetNumTrainerServices())
         for i = 1, GetNumTrainerServices() do
             local name, kind, _, reqLevel, subText = GetTrainerServiceInfo(i)
             log("service", i, name, subText, kind, "level", reqLevel, "cost", (GetTrainerServiceCost(i)))
+        end
+    end
+    frame:SetScript("OnEvent", function(_, event)
+        if event == "TRAINER_SHOW" then
+            for _, filter in ipairs({ "available", "unavailable", "used" }) do
+                SetTrainerServiceTypeFilter(filter, true)
+            end
+        end
+        if not pending then
+            pending = true
+            C_Timer.After(1, dump)
         end
     end)
 end)
