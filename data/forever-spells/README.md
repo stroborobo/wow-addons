@@ -19,6 +19,23 @@ spells get a macro, and which of them need `/startattack`. Collected on
 - The addon walks the spellbook and applies these rules through the API;
   the files here are only for what the API can't tell.
 
+## `/startattack` rules (decided 2026-11-12)
+
+- With `/startattack`: every attack that doesn't start auto attack itself,
+  casters included (Mage, Warlock, Priest, Shaman, Druid spells): when a
+  mob reaches a caster, melee is already on instead of being switched on
+  by hand. Paladin seals too, on purpose (Paladin playstyle).
+- Without:
+  - spells that start auto attack themselves (the flags below);
+  - crowd control that breaks on damage (Gouge, Sap, Blind, Polymorph,
+    Hibernate, Repentance, Shackle Undead, Seduction, Scatter Shot,
+    Distract, Confounding Flash; Fear, Psychic Scream, Howl of Terror,
+    Scare Beast, Entangling Roots break at a damage threshold instead);
+  - ground AoE that doesn't hit the target (Blizzard, Flamestrike, Rain of
+    Fire, Hurricane, Volley).
+- Hunter: left out for now. Melee `/startattack` on shots probably stops
+  Auto Shot (unverified).
+
 ## Files
 
 - `class-spells.tsv`: candidate spells per class from Wowhead's Forever
@@ -33,9 +50,9 @@ spells get a macro, and which of them need `/startattack`. Collected on
     rune spells and book ranks (one more rank than the trainer, e.g. Holy
     Light 9). Runes, passives and pet skills were removed by hand.
 - `auto-attack.tsv`: for each attack spell of `class-spells.tsv`, how many
-  of its spell IDs carry each auto attack flag, and the verdict
-  `startattack_needed` (`yes`, `no`, `check` where a next-swing flag is
-  also set).
+  of its spell IDs carry each auto attack flag, the verdict from the flags
+  alone (`startattack_needed`: `yes`, `no`, `check` where a next-swing flag
+  is also set) and the `decision` after the rules below, with `why`.
 - `fetch-flags.js`: recomputes `auto-attack.tsv` (see the file).
 
 ## Sources
@@ -54,6 +71,10 @@ spells get a macro, and which of them need `/startattack`. Collected on
   - `Attributes_2 & 0x100000`: "Initiate Combat Post-Cast (Enables
     Auto-Attack)"; it starts after the cast.
   - `Attributes_0 & 0x4` or `0x400`: on next swing (Heroic Strike, Maul).
+- **Breaks on damage:** table `SpellInterrupts`,
+  `AuraInterruptFlags_0 & 0x2` (set on Polymorph, Gouge, Sap, Blind, not on
+  Hammer of Justice or Frost Nova). Fear and Entangling Roots don't carry
+  it; they break at a damage threshold.
 - **Checked in game** with the Probe (`src/Bo_Probe`, melee log, Paladin
   level 10, spell buttons without `/startattack`): Holy Strike and Judgement
   start auto attack themselves (Holy Strike already at the send event,

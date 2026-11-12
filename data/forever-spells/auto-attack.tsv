@@ -1,144 +1,144 @@
-class	spell	spell_ids	initiates_combat	post_cast	next_swing	startattack_needed
-WA	Heroic Strike	9	0	0	9	yes
-WA	Rend	7	7	0	0	no
-WA	Charge	15	0	0	0	yes
-WA	Thunder Clap	6	0	0	0	yes
-WA	Hamstring	3	3	0	0	no
-WA	Sunder Armor	5	5	0	0	no
-WA	Shield Bash	3	3	0	0	no
-WA	Overpower	4	4	0	0	no
-WA	Revenge	6	6	0	0	no
-WA	Mocking Blow	5	5	0	0	no
-WA	Disarm	1	1	0	0	no
-WA	Victory Rush	1	1	0	0	no
-WA	Cleave	6	6	0	5	check
-WA	Slam	5	5	0	0	no
-WA	Execute	6	6	0	0	no
-WA	Intercept	4	0	1	0	no
-WA	Whirlwind	1	0	0	0	yes
-WA	Pummel	2	2	0	0	no
-WA	Shield Slam	4	4	0	0	no
-WA	Mortal Strike	4	4	0	0	no
-WA	Bloodthirst	4	4	0	0	no
-PA	Seal of Righteousness	9	0	0	0	yes
-PA	Judgement	1	0	1	0	no
-PA	Holy Strike	8	8	0	0	no
-PA	Seal of the Crusader	6	0	0	0	yes
-PA	Hammer of Justice	4	0	0	0	yes
-PA	Seal of Fury	7	0	0	0	yes
-PA	Consecration	5	0	0	0	yes
-PA	Exorcism	12	0	0	0	yes
-PA	Seal of Justice	1	0	0	0	yes
-PA	Seal of Command	5	0	0	0	yes
-PA	Seal of Light	4	0	0	0	yes
-PA	Seal of Wisdom	3	0	0	0	yes
-PA	Holy Shock	10	0	0	0	yes
-PA	Holy Shield	4	0	0	0	yes
-PA	Hammer of Wrath	3	0	0	0	yes
-PA	Holy Wrath	2	0	0	0	yes
-HU	Raptor Strike	24	8	0	8	check
-HU	Serpent Sting	18	0	0	0	yes
-HU	Arcane Shot	8	0	0	0	yes
-HU	Concussive Shot	1	0	0	0	yes
-HU	Distracting Shot	6	0	0	0	yes
-HU	Wing Clip	3	3	0	0	no
-HU	Mongoose Bite	4	4	0	0	no
-HU	Multi-Shot	1	0	0	0	yes
-HU	Aimed Shot	6	0	0	0	yes
-HU	Scorpid Sting	1	0	0	0	yes
-HU	Counterattack	4	4	0	0	no
-HU	Viper Sting	3	0	0	0	yes
-HU	Volley	3	0	0	0	yes
-HU	Sniper Shot	3	0	0	0	yes
-RO	Sinister Strike	8	8	0	0	no
-RO	Eviscerate	9	9	0	0	no
-RO	Backstab	9	9	9	0	no
-RO	Gouge	5	0	0	0	yes
-RO	Kick	4	4	0	0	no
-RO	Garrote	6	6	6	0	no
-RO	Expose Armor	5	5	0	0	no
-RO	Ambush	6	6	6	0	no
-RO	Rupture	6	6	0	0	no
-RO	Shank	2	0	2	0	no
-RO	Cheap Shot	1	0	1	0	no
-RO	Kidney Shot	2	2	0	0	no
-RO	Mutilate	9	3	3	0	no
-RO	Death Mark	4	0	0	0	yes
-PR	Shadow Word: Death	5	0	0	0	yes
-PR	Smite	8	0	0	0	yes
-PR	Shadow Word: Pain	8	0	0	0	yes
-PR	Starshards	7	0	0	0	yes
-PR	Mind Blast	9	0	0	0	yes
-PR	Hex of Weakness	6	0	0	0	yes
-PR	Devouring Plague	6	0	0	0	yes
-PR	Holy Fire	8	0	0	0	yes
-PR	Chastise	5	0	0	0	yes
-PR	Mana Burn	5	0	0	0	yes
-PR	Holy Nova	12	0	0	0	yes
-PR	Mind Flay	6	0	0	0	yes
-PR	Penance	12	0	0	0	yes
-SH	Lightning Bolt	20	0	0	0	yes
-SH	Earth Shock	7	0	0	0	yes
-SH	Flame Shock	6	0	0	0	yes
-SH	Fire Nova	5	0	0	0	yes
-SH	Frost Shock	4	0	0	0	yes
-SH	Chain Lightning	8	0	0	0	yes
-MA	Fireball	12	0	0	0	yes
-MA	Frostbolt	11	0	0	0	yes
-MA	Fire Blast	14	0	0	0	yes
-MA	Arcane Missiles	8	0	0	0	yes
-MA	Arcane Explosion	6	0	0	0	yes
-MA	Flamestrike	6	0	0	0	yes
-MA	Blizzard	6	0	0	0	yes
-MA	Scorch	7	0	0	0	yes
-MA	Pyroblast	8	0	0	0	yes
-MA	Cone of Cold	5	0	0	0	yes
-MA	Ice Lance	6	0	0	0	yes
-MA	Arcane Blast	5	0	0	0	yes
-MA	Arcane Wrath	4	0	0	0	yes
-MA	Blast Wave	5	0	0	0	yes
-MA	Frostfire Bolt	3	0	0	0	yes
-WL	Shadow Bolt	10	0	0	0	yes
-WL	Immolate	8	0	0	0	yes
-WL	Corruption	8	0	0	0	yes
-WL	Curse of Weakness	6	0	0	0	yes
-WL	Bane of Agony	6	0	0	0	yes
-WL	Drain Soul	4	0	0	0	yes
-WL	Drain Life	12	0	0	0	yes
-WL	Curse of Recklessness	4	0	0	0	yes
-WL	Searing Pain	6	0	0	0	yes
-WL	Curse of the Elements	4	0	0	0	yes
-WL	Rain of Fire	4	0	0	0	yes
-WL	Shadowburn	6	0	0	0	yes
-WL	Drain Mana	4	0	0	0	yes
-WL	Curse of Tongues	2	0	0	0	yes
-WL	Hellfire	3	0	0	0	yes
-WL	Conflagrate	6	0	0	0	yes
-WL	Siphon Life	4	0	0	0	yes
-WL	Death Coil	3	0	0	0	yes
-WL	Soul Fire	2	0	0	0	yes
-WL	Incinerate	3	0	0	0	yes
-WL	Bane of Doom	1	0	0	0	yes
-DR	Swipe	16	6	0	0	no
-DR	Lacerate	10	9	0	0	no
-DR	Wrath	8	0	0	0	yes
-DR	Moonfire	10	0	0	0	yes
-DR	Entangling Roots	6	0	0	0	yes
-DR	Maul	7	7	0	7	check
-DR	Demoralizing Roar	5	0	0	0	yes
-DR	Bash	3	3	0	0	no
-DR	Faerie Fire	4	0	0	0	yes
-DR	Starfire	7	0	0	0	yes
-DR	Claw	21	13	0	0	no
-DR	Shred	5	5	5	0	no
-DR	Rip	6	6	0	0	no
-DR	Ferocious Bite	6	6	0	0	no
-DR	Rake	4	4	0	0	no
-DR	Insect Swarm	5	0	0	0	yes
-DR	Ravage	4	4	4	0	no
-DR	Pounce	3	3	3	0	no
-DR	Hurricane	3	0	0	0	yes
-DR	Primal Bite	3	3	0	0	no
-WA	Taunt	1	0	0	0	yes
-DR	Feral Charge (Bear)	1	0	0	0	yes
-DR	Growl	15	7	0	0	no
+class	spell	spell_ids	initiates_combat	post_cast	next_swing	startattack_needed	decision	why
+WA	Heroic Strike	9	0	0	9	yes	yes	
+WA	Rend	7	7	0	0	no	no	starts auto attack itself
+WA	Charge	15	0	0	0	yes	yes	
+WA	Thunder Clap	6	0	0	0	yes	yes	
+WA	Hamstring	3	3	0	0	no	no	starts auto attack itself
+WA	Sunder Armor	5	5	0	0	no	no	starts auto attack itself
+WA	Shield Bash	3	3	0	0	no	no	starts auto attack itself
+WA	Overpower	4	4	0	0	no	no	starts auto attack itself
+WA	Revenge	6	6	0	0	no	no	starts auto attack itself
+WA	Mocking Blow	5	5	0	0	no	no	starts auto attack itself
+WA	Disarm	1	1	0	0	no	no	starts auto attack itself
+WA	Victory Rush	1	1	0	0	no	no	starts auto attack itself
+WA	Cleave	6	6	0	5	check	yes	next swing; the initiates-combat flag on some ranks is unverified
+WA	Slam	5	5	0	0	no	no	starts auto attack itself
+WA	Execute	6	6	0	0	no	no	starts auto attack itself
+WA	Intercept	4	0	1	0	no	no	starts auto attack itself
+WA	Whirlwind	1	0	0	0	yes	yes	
+WA	Pummel	2	2	0	0	no	no	starts auto attack itself
+WA	Shield Slam	4	4	0	0	no	no	starts auto attack itself
+WA	Mortal Strike	4	4	0	0	no	no	starts auto attack itself
+WA	Bloodthirst	4	4	0	0	no	no	starts auto attack itself
+PA	Seal of Righteousness	9	0	0	0	yes	yes	
+PA	Judgement	1	0	1	0	no	no	starts auto attack itself
+PA	Holy Strike	8	8	0	0	no	no	starts auto attack itself
+PA	Seal of the Crusader	6	0	0	0	yes	yes	
+PA	Hammer of Justice	4	0	0	0	yes	yes	
+PA	Seal of Fury	7	0	0	0	yes	yes	
+PA	Consecration	5	0	0	0	yes	yes	
+PA	Exorcism	12	0	0	0	yes	yes	
+PA	Seal of Justice	1	0	0	0	yes	yes	
+PA	Seal of Command	5	0	0	0	yes	yes	
+PA	Seal of Light	4	0	0	0	yes	yes	
+PA	Seal of Wisdom	3	0	0	0	yes	yes	
+PA	Holy Shock	10	0	0	0	yes	yes	
+PA	Holy Shield	4	0	0	0	yes	yes	
+PA	Hammer of Wrath	3	0	0	0	yes	yes	
+PA	Holy Wrath	2	0	0	0	yes	yes	
+HU	Raptor Strike	24	8	0	8	check	skip	Hunter left out for now
+HU	Serpent Sting	18	0	0	0	yes	skip	Hunter left out for now
+HU	Arcane Shot	8	0	0	0	yes	skip	Hunter left out for now
+HU	Concussive Shot	1	0	0	0	yes	skip	Hunter left out for now
+HU	Distracting Shot	6	0	0	0	yes	skip	Hunter left out for now
+HU	Wing Clip	3	3	0	0	no	skip	Hunter left out for now
+HU	Mongoose Bite	4	4	0	0	no	skip	Hunter left out for now
+HU	Multi-Shot	1	0	0	0	yes	skip	Hunter left out for now
+HU	Aimed Shot	6	0	0	0	yes	skip	Hunter left out for now
+HU	Scorpid Sting	1	0	0	0	yes	skip	Hunter left out for now
+HU	Counterattack	4	4	0	0	no	skip	Hunter left out for now
+HU	Viper Sting	3	0	0	0	yes	skip	Hunter left out for now
+HU	Volley	3	0	0	0	yes	skip	Hunter left out for now
+HU	Sniper Shot	3	0	0	0	yes	skip	Hunter left out for now
+RO	Sinister Strike	8	8	0	0	no	no	starts auto attack itself
+RO	Eviscerate	9	9	0	0	no	no	starts auto attack itself
+RO	Backstab	9	9	9	0	no	no	starts auto attack itself
+RO	Gouge	5	0	0	0	yes	no	breakable CC
+RO	Kick	4	4	0	0	no	no	starts auto attack itself
+RO	Garrote	6	6	6	0	no	no	starts auto attack itself
+RO	Expose Armor	5	5	0	0	no	no	starts auto attack itself
+RO	Ambush	6	6	6	0	no	no	starts auto attack itself
+RO	Rupture	6	6	0	0	no	no	starts auto attack itself
+RO	Shank	2	0	2	0	no	no	starts auto attack itself
+RO	Cheap Shot	1	0	1	0	no	no	starts auto attack itself
+RO	Kidney Shot	2	2	0	0	no	no	starts auto attack itself
+RO	Mutilate	9	3	3	0	no	no	starts auto attack itself
+RO	Death Mark	4	0	0	0	yes	yes	
+PR	Shadow Word: Death	5	0	0	0	yes	yes	
+PR	Smite	8	0	0	0	yes	yes	
+PR	Shadow Word: Pain	8	0	0	0	yes	yes	
+PR	Starshards	7	0	0	0	yes	yes	
+PR	Mind Blast	9	0	0	0	yes	yes	
+PR	Hex of Weakness	6	0	0	0	yes	yes	
+PR	Devouring Plague	6	0	0	0	yes	yes	
+PR	Holy Fire	8	0	0	0	yes	yes	
+PR	Chastise	5	0	0	0	yes	yes	
+PR	Mana Burn	5	0	0	0	yes	yes	
+PR	Holy Nova	12	0	0	0	yes	yes	
+PR	Mind Flay	6	0	0	0	yes	yes	
+PR	Penance	12	0	0	0	yes	yes	
+SH	Lightning Bolt	20	0	0	0	yes	yes	
+SH	Earth Shock	7	0	0	0	yes	yes	
+SH	Flame Shock	6	0	0	0	yes	yes	
+SH	Fire Nova	5	0	0	0	yes	yes	
+SH	Frost Shock	4	0	0	0	yes	yes	
+SH	Chain Lightning	8	0	0	0	yes	yes	
+MA	Fireball	12	0	0	0	yes	yes	
+MA	Frostbolt	11	0	0	0	yes	yes	
+MA	Fire Blast	14	0	0	0	yes	yes	
+MA	Arcane Missiles	8	0	0	0	yes	yes	
+MA	Arcane Explosion	6	0	0	0	yes	yes	
+MA	Flamestrike	6	0	0	0	yes	no	ground AoE, doesn't hit the target
+MA	Blizzard	6	0	0	0	yes	no	ground AoE, doesn't hit the target
+MA	Scorch	7	0	0	0	yes	yes	
+MA	Pyroblast	8	0	0	0	yes	yes	
+MA	Cone of Cold	5	0	0	0	yes	yes	
+MA	Ice Lance	6	0	0	0	yes	yes	
+MA	Arcane Blast	5	0	0	0	yes	yes	
+MA	Arcane Wrath	4	0	0	0	yes	yes	
+MA	Blast Wave	5	0	0	0	yes	yes	
+MA	Frostfire Bolt	3	0	0	0	yes	yes	
+WL	Shadow Bolt	10	0	0	0	yes	yes	
+WL	Immolate	8	0	0	0	yes	yes	
+WL	Corruption	8	0	0	0	yes	yes	
+WL	Curse of Weakness	6	0	0	0	yes	yes	
+WL	Bane of Agony	6	0	0	0	yes	yes	
+WL	Drain Soul	4	0	0	0	yes	yes	
+WL	Drain Life	12	0	0	0	yes	yes	
+WL	Curse of Recklessness	4	0	0	0	yes	yes	
+WL	Searing Pain	6	0	0	0	yes	yes	
+WL	Curse of the Elements	4	0	0	0	yes	yes	
+WL	Rain of Fire	4	0	0	0	yes	no	ground AoE, doesn't hit the target
+WL	Shadowburn	6	0	0	0	yes	yes	
+WL	Drain Mana	4	0	0	0	yes	yes	
+WL	Curse of Tongues	2	0	0	0	yes	yes	
+WL	Hellfire	3	0	0	0	yes	yes	
+WL	Conflagrate	6	0	0	0	yes	yes	
+WL	Siphon Life	4	0	0	0	yes	yes	
+WL	Death Coil	3	0	0	0	yes	yes	
+WL	Soul Fire	2	0	0	0	yes	yes	
+WL	Incinerate	3	0	0	0	yes	yes	
+WL	Bane of Doom	1	0	0	0	yes	yes	
+DR	Swipe	16	6	0	0	no	no	starts auto attack itself
+DR	Lacerate	10	9	0	0	no	no	starts auto attack itself
+DR	Wrath	8	0	0	0	yes	yes	
+DR	Moonfire	10	0	0	0	yes	yes	
+DR	Entangling Roots	6	0	0	0	yes	no	breakable CC
+DR	Maul	7	7	0	7	check	yes	next swing; the initiates-combat flag on some ranks is unverified
+DR	Demoralizing Roar	5	0	0	0	yes	yes	
+DR	Bash	3	3	0	0	no	no	starts auto attack itself
+DR	Faerie Fire	4	0	0	0	yes	yes	
+DR	Starfire	7	0	0	0	yes	yes	
+DR	Claw	21	13	0	0	no	no	starts auto attack itself
+DR	Shred	5	5	5	0	no	no	starts auto attack itself
+DR	Rip	6	6	0	0	no	no	starts auto attack itself
+DR	Ferocious Bite	6	6	0	0	no	no	starts auto attack itself
+DR	Rake	4	4	0	0	no	no	starts auto attack itself
+DR	Insect Swarm	5	0	0	0	yes	yes	
+DR	Ravage	4	4	4	0	no	no	starts auto attack itself
+DR	Pounce	3	3	3	0	no	no	starts auto attack itself
+DR	Hurricane	3	0	0	0	yes	no	ground AoE, doesn't hit the target
+DR	Primal Bite	3	3	0	0	no	no	starts auto attack itself
+WA	Taunt	1	0	0	0	yes	yes	
+DR	Feral Charge (Bear)	1	0	0	0	yes	yes	
+DR	Growl	15	7	0	0	no	no	starts auto attack itself
