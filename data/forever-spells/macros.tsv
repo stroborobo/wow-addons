@@ -1,0 +1,152 @@
+class	spell	level	startattack
+WA	Heroic Strike	1	yes
+WA	Charge	4	yes
+WA	Thunder Clap	6	yes
+WA	Cleave	20	yes
+WA	Whirlwind	36	yes
+PA	Seal of Righteousness	1	yes
+PA	Holy Strike	6	no
+PA	Seal of the Crusader	6	yes
+PA	Divine Protection	6	no
+PA	Hammer of Justice	8	yes
+PA	Seal of Fury	10	yes
+PA	Consecration	20	yes
+PA	Exorcism	20	yes
+PA	Seal of Justice	22	yes
+PA	Turn Undead	24	no
+PA	Seal of Command	30	yes
+PA	Seal of Light	30	yes
+PA	Divine Shield	34	no
+PA	Seal of Wisdom	38	yes
+PA	Holy Shock	40	yes
+PA	Holy Shield	40	yes
+PA	Hammer of Wrath	44	yes
+PA	Holy Wrath	50	yes
+PA	Light's Vigil	50	no
+RO	Death Mark	48	yes
+PR	Shadow Word: Death	1	yes
+PR	Smite	1	yes
+PR	Shadow Word: Pain	4	yes
+PR	Fade	8	no
+PR	Starshards	10	yes
+PR	Divine Grace	10	no
+PR	Mind Blast	10	yes
+PR	Touch of Weakness	10	no
+PR	Hex of Weakness	10	yes
+PR	Desperate Prayer	10	no
+PR	Inner Fire	12	no
+PR	Psychic Scream	14	no
+PR	Devouring Plague	20	yes
+PR	Contingency Plan	20	no
+PR	Dark Sacrifice	20	no
+PR	Shadowguard	20	no
+PR	Feedback	20	no
+PR	Holy Fire	20	yes
+PR	Chastise	20	yes
+PR	Mind Soothe	20	no
+PR	Shackle Undead	20	no
+PR	Mind Vision	22	no
+PR	Mana Burn	24	yes
+PR	Holy Nova	28	yes
+PR	Mind Flay	28	yes
+PR	Penance	30	yes
+PR	Mind Control	30	no
+PR	Prayer of Healing	30	no
+PR	Lightwell	40	no
+SH	Lightning Bolt	1	yes
+SH	Rockbiter Weapon	1	no
+SH	Earth Shock	4	yes
+SH	Stoneskin Totem	4	no
+SH	Lightning Shield	8	no
+SH	Stoneclaw Totem	8	no
+SH	Flame Shock	10	yes
+SH	Flametongue Weapon	10	no
+SH	Searing Totem	10	no
+SH	Strength of Earth Totem	10	no
+SH	Fire Nova	12	yes
+SH	Purge	12	no
+SH	Frost Shock	20	yes
+SH	Frostbrand Weapon	20	no
+SH	Healing Stream Totem	20	no
+SH	Frost Resistance Totem	24	no
+SH	Magma Totem	26	no
+SH	Mana Spring Totem	26	no
+SH	Fire Resistance Totem	28	no
+SH	Flametongue Totem	28	no
+SH	Windfury Weapon	30	no
+SH	Nature Resistance Totem	30	no
+SH	Windfury Totem	32	no
+SH	Chain Lightning	32	yes
+SH	Windwall Totem	36	no
+SH	Mana Tide Totem	38	no
+SH	Grace of Air Totem	42	no
+MA	Fireball	1	yes
+MA	Conjure Water	4	no
+MA	Frostbolt	4	yes
+MA	Fire Blast	6	yes
+MA	Conjure Food	6	no
+MA	Arcane Missiles	8	yes
+MA	Polymorph	8	no
+MA	Frost Nova	10	no
+MA	Arcane Explosion	14	yes
+MA	Flamestrike	16	no
+MA	Blizzard	20	no
+MA	Mana Shield	20	no
+MA	Scorch	22	yes
+MA	Pyroblast	24	yes
+MA	Cone of Cold	26	yes
+MA	Ice Lance	28	yes
+MA	Arcane Blast	30	yes
+MA	Arcane Wrath	36	yes
+MA	Blast Wave	36	yes
+MA	Frostfire Bolt	40	yes
+MA	Ice Barrier	46	no
+WL	Shadow Bolt	1	yes
+WL	Immolate	1	yes
+WL	Demon Skin	1	no
+WL	Corruption	4	yes
+WL	Curse of Weakness	4	yes
+WL	Life Tap	6	no
+WL	Bane of Agony	8	yes
+WL	Fear	8	no
+WL	Drain Soul	10	yes
+WL	Create Healthstone	10	no
+WL	Health Funnel	12	no
+WL	Drain Life	14	yes
+WL	Curse of Recklessness	14	yes
+WL	Searing Pain	18	yes
+WL	Create Soulstone	18	no
+WL	Curse of the Elements	20	yes
+WL	Rain of Fire	20	no
+WL	Demon Armor	20	no
+WL	Shadowburn	24	yes
+WL	Drain Mana	24	yes
+WL	Curse of Tongues	26	yes
+WL	Create Firestone	28	no
+WL	Banish	28	no
+WL	Hellfire	30	yes
+WL	Subjugate Demon	30	no
+WL	Conflagrate	32	yes
+WL	Shadow Ward	32	no
+WL	Create Spellstone	36	no
+WL	Siphon Life	38	yes
+WL	Howl of Terror	40	no
+WL	Death Coil	42	yes
+WL	Soul Fire	48	yes
+WL	Incinerate	50	yes
+WL	Bane of Doom	60	yes
+DR	Wrath	1	yes
+DR	Moonfire	4	yes
+DR	Entangling Roots	8	no
+DR	Maul	10	yes
+DR	Demoralizing Roar	10	yes
+DR	Nature's Grasp	10	no
+DR	Faerie Fire	18	yes
+DR	Hibernate	18	no
+DR	Starfire	20	yes
+DR	Soothe Animal	22	no
+DR	Insect Swarm	30	yes
+DR	Tranquility	30	no
+DR	Hurricane	40	no
+WA	Taunt	10	yes
+DR	Feral Charge (Bear)	20	yes

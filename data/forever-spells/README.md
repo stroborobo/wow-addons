@@ -54,6 +54,16 @@ spells get a macro, and which of them need `/startattack`. Collected on
   alone (`startattack_needed`: `yes`, `no`, `check` where a next-swing flag
   is also set) and the `decision` after the rules below, with `why`.
 - `fetch-flags.js`: recomputes `auto-attack.tsv` (see the file).
+- `macros.tsv`: the decided macro set: `class spell level startattack`
+  (Hunter left out).
+- `make-macros.py`: turns `macros.tsv` into `src/Bo_ClassMacros/Data.lua`.
+  It holds what the rules derive per spell, each with its source: the name
+  scheme (`<CL> <Spell>`, 13 characters for the spell, steps in `short()`),
+  Warrior stances (`SpellShapeshift.ShapeshiftMask`), channels
+  (`SpellMisc Attributes_1 & 0x44`, cast with `[nochanneling:]`), ground spells
+  (`[@cursor]`, no `/startattack`), `/petattack` only on Shadow Bolt and
+  Immolate (Affliction switches targets), and the hand-made macros it leaves
+  alone (Demon Skin/Armor: `WL Demon Armor` upgrades by `[known:]`).
 
 ## Sources
 
@@ -84,6 +94,14 @@ spells get a macro, and which of them need `/startattack`. Collected on
   documentation in `.wow-ui-source`). The spellbook API does answer the
   other rules: `C_Spell.IsSpellHarmful`, `IsSpellHelpful`, `IsSelfBuff`,
   `C_SpellBook.IsSpellBookItemLowRank`, `C_Spell.GetSpellPowerCost`.
+
+## Decided 2026-11-12/13 (with Bo)
+
+- Spells that replace themselves (auras, stances) get no macro; toggles
+  live in hand-made macros or OPie.
+- No pet stance commands in spell macros (`/petdefensive` does nothing in
+  this client anyway).
+- Holy Shield gets `/startattack`, like the seals.
 
 ## Open
 
