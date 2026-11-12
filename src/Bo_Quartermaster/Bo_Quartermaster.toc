@@ -3,6 +3,7 @@
 ## Title: Quartermaster
 ## Notes: One macro per class spell (highest rank, /startattack by rule), created once the character knows the spell; /qm
 ## Version: 0.1
+## IconTexture: 986485
 ## SavedVariables: BoQuartermasterDB
 
 Data.lua

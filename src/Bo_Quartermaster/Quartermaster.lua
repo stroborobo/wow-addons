@@ -123,7 +123,7 @@ local function minimapButton()
     background:SetPoint("CENTER")
     local icon = button:CreateTexture(nil, "ARTWORK")
     icon:SetSize(18, 18)
-    icon:SetTexture("Interface\\Icons\\INV_Misc_Note_01")
+    icon:SetTexture(986485) -- INV_Eng_Crate2
     icon:SetPoint("CENTER")
     local border = button:CreateTexture(nil, "OVERLAY")
     border:SetSize(50, 50)
