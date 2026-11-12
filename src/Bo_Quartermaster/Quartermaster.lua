@@ -99,12 +99,73 @@ local function queue()
     end)
 end
 
+local function runByHand()
+    ready = true
+    sync(true)
+end
+
+-- Minimap button, so a controller needs no typing: click does what /qm
+-- does, drag moves it along the rim (angle saved per account). Textures
+-- are the ones LibDBIcon uses for the round look.
+local function minimapButton()
+    BoQuartermasterDB = BoQuartermasterDB or {}
+    local db = BoQuartermasterDB
+    local button = CreateFrame("Button", "BoQuartermasterMinimapButton", Minimap)
+    button:SetSize(31, 31)
+    button:SetFrameStrata("MEDIUM")
+    button:SetFrameLevel(8)
+    button:RegisterForClicks("LeftButtonUp")
+    button:RegisterForDrag("LeftButton")
+    button:SetHighlightTexture(136477)
+    local background = button:CreateTexture(nil, "BACKGROUND")
+    background:SetSize(24, 24)
+    background:SetTexture(136467)
+    background:SetPoint("CENTER")
+    local icon = button:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(18, 18)
+    icon:SetTexture("Interface\\Icons\\INV_Misc_Note_01")
+    icon:SetPoint("CENTER")
+    local border = button:CreateTexture(nil, "OVERLAY")
+    border:SetSize(50, 50)
+    border:SetTexture(136430)
+    border:SetPoint("TOPLEFT")
+    local function place()
+        local angle = math.rad(db.angle or 225)
+        local radius = Minimap:GetWidth() / 2 + 5
+        button:ClearAllPoints()
+        button:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * radius, math.sin(angle) * radius)
+    end
+    button:SetScript("OnDragStart", function(self)
+        self:SetScript("OnUpdate", function()
+            local mx, my = Minimap:GetCenter()
+            local scale = Minimap:GetEffectiveScale()
+            local cx, cy = GetCursorPosition()
+            db.angle = math.deg(math.atan2(cy / scale - my, cx / scale - mx))
+            place()
+        end)
+    end)
+    button:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
+    button:SetScript("OnClick", runByHand)
+    button:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:AddLine("Quartermaster")
+        GameTooltip:AddLine("Click: update class macros and list the rest", 1, 1, 1)
+        GameTooltip:AddLine("Drag: move", 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    place()
+end
+
 local frame = CreateFrame("Frame")
+frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:RegisterEvent("SPELLS_CHANGED")
 frame:RegisterEvent("PLAYER_REGEN_ENABLED")
 frame:SetScript("OnEvent", function(_, event, isLogin, isReload)
-    if event == "PLAYER_ENTERING_WORLD" then
+    if event == "ADDON_LOADED" then
+        if isLogin == ADDON then minimapButton() end -- first arg: the addon's name
+    elseif event == "PLAYER_ENTERING_WORLD" then
         if not (isLogin or isReload) then return end
         C_Timer.After(2, function()
             ready = true
@@ -119,7 +180,4 @@ end)
 
 SLASH_BOQUARTERMASTER1 = "/qm"
 SLASH_BOQUARTERMASTER2 = "/quartermaster"
-SlashCmdList.BOQUARTERMASTER = function()
-    ready = true
-    sync(true)
-end
+SlashCmdList.BOQUARTERMASTER = runByHand
