@@ -1,0 +1,382 @@
+class	spell	type	note	ranks	first_level	attack	macro
+WA	Battle Shout	ability		7	1		
+WA	Heroic Strike	ability		9	1	attack	startattack
+WA	Rend	ability		7	4	attack	startattack
+WA	Charge	ability		3	4	attack	startattack
+WA	Thunder Clap	ability		6	6	attack	startattack
+WA	Hamstring	ability		3	8	attack	startattack
+WA	Sunder Armor	ability		5	10	attack	startattack
+WA	Bloodrage	ability		0	10		
+WA	Shield Bash	ability		3	12	attack	startattack
+WA	Overpower	ability		4	12	attack	startattack
+WA	Revenge	ability		6	14	attack	startattack
+WA	Demoralizing Shout	ability		5	14		
+WA	Tactical Mastery	ability		0	14		
+WA	Shield Block	ability		0	16		
+WA	Mocking Blow	ability		5	16	attack	startattack
+WA	Disarm	ability		0	18	attack	startattack
+WA	Victory Rush	ability		0	20	attack	startattack
+WA	Retaliation	ability		0	20		
+WA	Cleave	ability		5	20	attack	startattack
+WA	Slam	ability		5	20	attack	startattack
+WA	Intimidating Shout	ability		0	22		
+WA	Execute	ability		5	24	attack	startattack
+WA	Challenging Shout	ability		0	26		
+WA	Shield Wall	ability		0	28		
+WA	Berserker Rage	ability		0	30		
+WA	Intercept	ability		3	30	attack	startattack
+WA	Whirlwind	ability		0	36	attack	startattack
+WA	Pummel	ability		2	38	attack	startattack
+WA	Shield Slam	ability		3	48	attack	startattack
+WA	Mortal Strike	ability		3	48	attack	startattack
+WA	Bloodthirst	ability		3	48	attack	startattack
+WA	Recklessness	ability		0	50		
+PA	Righteous Fury	spell		0	1		
+PA	Seal of Righteousness	spell		8	1	attack	startattack
+PA	Flash of Light	spell	friendly	6	1		
+PA	Holy Light	spell	friendly	9	1		
+PA	Devotion Aura	spell	self-replacing	7	1		
+PA	Judgement	spell		0	4	attack	startattack
+PA	Blessing of Might	spell	friendly	7	4		
+PA	Holy Strike	spell		8	6	attack	startattack
+PA	Seal of the Crusader	spell		6	6	attack	startattack
+PA	Divine Protection	spell		2	6		rank
+PA	Purify	spell	friendly	0	8		
+PA	Hammer of Justice	spell		4	8	attack	startattack
+PA	Seal of Fury	spell		7	10	attack	startattack
+PA	Blessing of Protection	spell	friendly	3	10		
+PA	Lay on Hands	spell	friendly	3	10		
+PA	Redemption	spell	friendly	5	12		
+PA	Blessing of Wisdom	spell	friendly	6	14		
+PA	Retribution Aura	spell	self-replacing	5	16		
+PA	Blessing of Freedom	spell	friendly	0	18		
+PA	Consecration	spell		5	20	attack	startattack
+PA	Blessing of Kings	spell	friendly	0	20		
+PA	Exorcism	spell		6	20	attack	startattack
+PA	Seal of Justice	spell		0	22	attack	startattack
+PA	Concentration Aura	spell	self-replacing	0	22		
+PA	Turn Undead	spell		3	24		rank
+PA	Shadow Resistance Aura	spell	self-replacing	3	28		
+PA	Seal of Command	spell		4	30	attack	startattack
+PA	Seal of Light	spell		4	30	attack	startattack
+PA	Divine Intervention	spell		0	30		
+PA	Frost Resistance Aura	spell	self-replacing	3	32		
+PA	Divine Shield	spell		2	34		rank
+PA	Fire Resistance Aura	spell	self-replacing	3	36		
+PA	Seal of Wisdom	spell		3	38	attack	startattack
+PA	Holy Shock	spell		3	40	attack	startattack
+PA	Holy Shield	spell		3	40	attack	startattack
+PA	Cleanse	spell	friendly	0	42		
+PA	Hammer of Wrath	spell		3	44	attack	startattack
+PA	Blessing of Sacrifice	spell	friendly	2	46		
+PA	Holy Wrath	spell		2	50	attack	startattack
+PA	Light's Vigil	spell		2	50		rank
+PA	Greater Blessing of Might	spell	friendly	2	52		
+PA	Greater Blessing of Wisdom	spell	friendly	2	54		
+PA	Greater Blessing of Kings	spell	friendly	0	60		
+HU	Raptor Strike	spell		8	1	attack	startattack
+HU	Track Beasts	spell		0	1		
+HU	Aspect of the Monkey	spell	self-replacing?	0	4		
+HU	Serpent Sting	spell		9	4	attack	startattack
+HU	Arcane Shot	spell		8	6	attack	startattack
+HU	Hunter's Mark	spell		4	6		rank
+HU	Concussive Shot	spell		0	8	attack	startattack
+HU	Aspect of the Hawk	spell	self-replacing?	7	10		rank
+HU	Track Humanoids	spell		0	10		
+HU	Mend Pet	spell		7	12		rank
+HU	Distracting Shot	spell		6	12	attack	startattack
+HU	Wing Clip	spell		3	12	attack	startattack
+HU	Eagle Eye	spell		0	14		
+HU	Eyes of the Beast	spell		0	14		
+HU	Scare Beast	spell		3	14		rank
+HU	Mongoose Bite	spell		4	16	attack	startattack
+HU	Immolation Trap	spell		5	16		rank
+HU	Multi-Shot	spell		0	18	attack	startattack
+HU	Track Undead	spell		0	18		
+HU	Aspect of the Cheetah	spell	self-replacing?	0	20		
+HU	Aimed Shot	spell		6	20	attack	startattack
+HU	Disengage	spell		3	20		rank
+HU	Freezing Trap	spell		3	20		rank
+HU	Scorpid Sting	spell		0	22	attack	startattack
+HU	Beast Lore	spell		0	24		
+HU	Track Hidden	spell		0	24		
+HU	Rapid Fire	spell		0	26		
+HU	Track Elementals	spell		0	26		
+HU	Frost Trap	spell		0	28		
+HU	Feign Death	spell		0	30		
+HU	Aspect of the Beast	spell	self-replacing?	4	30		rank
+HU	Counterattack	spell		3	30	attack	startattack
+HU	Trueshot Aura	spell		4	32		rank
+HU	Flare	spell		0	32		
+HU	Track Demons	spell		0	32		
+HU	Explosive Trap	spell		3	34		rank
+HU	Summon Hawk	spell		3	36		rank
+HU	Viper Sting	spell		3	36	attack	startattack
+HU	Aspect of the Pack	spell	self-replacing?	0	40		
+HU	Volley	spell		3	40	attack	startattack
+HU	Track Giants	spell		0	40		
+HU	Aspect of the Wild	spell	self-replacing?	2	46		rank
+HU	Sniper Shot	spell		2	48	attack	startattack
+HU	Track Dragonkin	spell		0	50		
+RO	Stealth	ability		4	1		
+RO	Sinister Strike	ability		8	1	attack	startattack
+RO	Eviscerate	ability		9	1	attack	startattack
+RO	Pick Pocket	ability		0	4		
+RO	Backstab	ability		9	4	attack	startattack
+RO	Gouge	ability		5	6	attack	startattack
+RO	Evasion	ability		0	8		
+RO	Slice and Dice	ability		2	10		
+RO	Sap	ability		3	10		
+RO	Sprint	ability		3	10		
+RO	Kick	ability		4	12	attack	startattack
+RO	Garrote	ability		6	14	attack	startattack
+RO	Expose Armor	ability		5	14	attack	startattack
+RO	Feint	ability		5	16		
+RO	Poised	ability		0	18		
+RO	Ambush	ability		6	18	attack	startattack
+RO	Rupture	ability		6	20	attack	startattack
+RO	Vanish	ability		2	22		
+RO	Distract	ability		0	22		
+RO	Shank	ability		2	24	attack	startattack
+RO	Detect Traps	ability		0	24		
+RO	Cheap Shot	ability		0	26	attack	startattack
+RO	Kidney Shot	ability		2	30	attack	startattack
+RO	Disarm Trap	ability		0	30		
+RO	Blind	ability		0	34		
+RO	Mutilate	ability		3	40	attack	startattack
+RO	Safe Fall	ability		0	40		
+RO	Death Mark	ability		3	48	attack	startattack
+PR	Shadow Word: Death	spell		4	1	attack	startattack
+PR	Lesser Heal	spell	friendly	3	1		
+PR	Power Word: Fortitude	spell	friendly	6	1		
+PR	Smite	spell		8	1	attack	startattack
+PR	Shadow Word: Pain	spell		8	4	attack	startattack
+PR	Power Word: Shield	spell	friendly	10	6		
+PR	Fade	spell		6	8		rank
+PR	Renew	spell	friendly	10	8		
+PR	Starshards	spell		7	10	attack	startattack
+PR	Divine Grace	spell		7	10		rank
+PR	Mind Blast	spell		9	10	attack	startattack
+PR	Touch of Weakness	spell		6	10		rank
+PR	Hex of Weakness	spell		6	10	attack	startattack
+PR	Desperate Prayer	spell		7	10		rank
+PR	Resurrection	spell	friendly	5	10		
+PR	Inner Fire	spell		6	12		rank
+PR	Cure Disease	spell	friendly	0	14		
+PR	Psychic Scream	spell		4	14		rank
+PR	Heal	spell	friendly	4	16		
+PR	Dispel Magic	spell	friendly	2	18		
+PR	Devouring Plague	spell		6	20	attack	startattack
+PR	Contingency Plan	spell		5	20		rank
+PR	Dark Sacrifice	spell		5	20		rank
+PR	Shadowguard	spell		6	20		rank
+PR	Fear Ward	spell	friendly	0	20		
+PR	Feedback	spell		5	20		rank
+PR	Holy Fire	spell		8	20	attack	startattack
+PR	Chastise	spell		5	20	attack	startattack
+PR	Flash Heal	spell	friendly	7	20		
+PR	Mind Soothe	spell		3	20		rank
+PR	Shackle Undead	spell		3	20		rank
+PR	Mind Vision	spell		2	22		rank
+PR	Mana Burn	spell		5	24	attack	startattack
+PR	Holy Nova	spell		5	28	attack	startattack
+PR	Mind Flay	spell		5	28	attack	startattack
+PR	Divine Spirit	spell	friendly	4	30		
+PR	Penance	spell		4	30	attack	startattack
+PR	Mind Control	spell		3	30		rank
+PR	Prayer of Healing	spell		5	30		rank
+PR	Shadow Protection	spell	friendly	3	30		
+PR	Abolish Disease	spell	friendly	0	32		
+PR	Levitate	spell	friendly	0	34		
+PR	Lightwell	spell		3	40		rank
+PR	Greater Heal	spell	friendly	5	40		
+PR	Prayer of Mending	spell	friendly	2	40		
+PR	Prayer of Spirit	spell	friendly	1	60		
+SH	Healing Wave	spell	friendly	10	1		
+SH	Lightning Bolt	spell		10	1	attack	startattack
+SH	Rockbiter Weapon	spell		7	1		rank
+SH	Earth Shock	spell		7	4	attack	startattack
+SH	Stoneskin Totem	spell		6	4		rank
+SH	Earthbind Totem	spell		0	6		
+SH	Lightning Shield	spell		7	8		rank
+SH	Stoneclaw Totem	spell		6	8		rank
+SH	Flame Shock	spell		6	10	attack	startattack
+SH	Flametongue Weapon	spell		6	10		rank
+SH	Searing Totem	spell		6	10		rank
+SH	Strength of Earth Totem	spell		5	10		rank
+SH	Ancestral Spirit	spell	friendly	5	12		
+SH	Fire Nova	spell		5	12	attack	startattack
+SH	Purge	spell		2	12		rank
+SH	Cure Poison	spell	friendly	0	16		
+SH	Tremor Totem	spell		0	18		
+SH	Ghost Wolf	spell		0	20		
+SH	Call of the Elements	spell		0	20		
+SH	Totemic Recall	spell		0	20		
+SH	Frost Shock	spell		4	20	attack	startattack
+SH	Frostbrand Weapon	spell		5	20		rank
+SH	Healing Stream Totem	spell		5	20		rank
+SH	Lesser Healing Wave	spell	friendly	6	20		
+SH	Water Breathing	spell	friendly	0	22		
+SH	Totemic Call	spell		0	22		
+SH	Cure Disease	spell	friendly	0	22		
+SH	Poison Cleansing Totem	spell		0	22		
+SH	Frost Resistance Totem	spell		3	24		rank
+SH	Magma Totem	spell		4	26		rank
+SH	Mana Spring Totem	spell		4	26		rank
+SH	Far Sight	spell		0	26		
+SH	Water Walking	spell	friendly	0	28		
+SH	Fire Resistance Totem	spell		3	28		rank
+SH	Flametongue Totem	spell		4	28		rank
+SH	Windfury Weapon	spell		4	30		rank
+SH	Reincarnation	spell		0	30		
+SH	Astral Recall	spell		0	30		
+SH	Call of the Ancestors	spell		0	30		
+SH	Grounding Totem	spell		0	30		
+SH	Nature Resistance Totem	spell		3	30		rank
+SH	Windfury Totem	spell		3	32		rank
+SH	Chain Lightning	spell		4	32	attack	startattack
+SH	Sentry Totem	spell		0	34		
+SH	Windwall Totem	spell		3	36		rank
+SH	Mana Tide Totem	spell		3	38		rank
+SH	Disease Cleansing Totem	spell		0	38		
+SH	Chain Heal	spell	friendly	3	40		
+SH	Call of the Spirits	spell		0	40		
+SH	Grace of Air Totem	spell		3	42		rank
+SH	Riptide	spell	friendly	2	50		
+MA	Arcane Intellect	spell	friendly	5	1		
+MA	Fireball	spell		12	1	attack	startattack
+MA	Frost Armor	spell	self-replacing?	3	1		rank
+MA	Conjure Water	spell		8	4		rank
+MA	Frostbolt	spell		11	4	attack	startattack
+MA	Fire Blast	spell		7	6	attack	startattack
+MA	Conjure Food	spell		7	6		rank
+MA	Arcane Missiles	spell		8	8	attack	startattack
+MA	Polymorph	spell		4	8		rank
+MA	Frost Nova	spell		4	10		rank
+MA	Slow Fall	spell	friendly	0	12		
+MA	Dampen Magic	spell	friendly	5	12		
+MA	Arcane Explosion	spell		6	14	attack	startattack
+MA	Flamestrike	spell		6	16	attack	startattack
+MA	Remove Lesser Curse	spell	friendly	0	18		
+MA	Amplify Magic	spell	friendly	4	18		
+MA	Blink	spell		0	20		
+MA	Evocation	spell		0	20		
+MA	Blizzard	spell		6	20	attack	startattack
+MA	Mana Shield	spell		6	20		rank
+MA	Fire Ward	spell	self-replacing?	5	20		rank
+MA	Scorch	spell		7	22	attack	startattack
+MA	Frost Ward	spell	self-replacing?	5	22		rank
+MA	Counterspell	spell		0	24		
+MA	Pyroblast	spell		7	24	attack	startattack
+MA	Cone of Cold	spell		5	26	attack	startattack
+MA	Ice Lance	spell		5	28	attack	startattack
+MA	Conjure Mana Agate	spell		0	28		
+MA	Arcane Blast	spell		4	30	attack	startattack
+MA	Ice Armor	spell	self-replacing?	4	30		rank
+MA	Mage Armor	spell	self-replacing?	3	34		rank
+MA	Arcane Wrath	spell		3	36	attack	startattack
+MA	Blast Wave	spell		4	36	attack	startattack
+MA	Conjure Mana Jade	spell		0	38		
+MA	Frostfire Bolt	spell		3	40	attack	startattack
+MA	Ice Barrier	spell		3	46		rank
+MA	Conjure Mana Citrine	spell		0	48		
+MA	Conjure Mana Ruby	spell		0	58		
+WL	Shadow Bolt	spell		10	1	attack	startattack
+WL	Immolate	spell		8	1	attack	startattack
+WL	Demon Skin	spell		2	1		rank
+WL	Corruption	spell		7	4	attack	startattack
+WL	Curse of Weakness	spell		6	4	attack	startattack
+WL	Life Tap	spell		6	6		rank
+WL	Bane of Agony	spell		6	8	attack	startattack
+WL	Fear	spell		3	8		rank
+WL	Drain Soul	spell		4	10	attack	startattack
+WL	Create Healthstone	spell		5	10		rank
+WL	Health Funnel	spell		7	12		rank
+WL	Drain Life	spell		6	14	attack	startattack
+WL	Curse of Recklessness	spell		4	14	attack	startattack
+WL	Unending Breath	spell	friendly	0	16		
+WL	Searing Pain	spell		6	18	attack	startattack
+WL	Create Soulstone	spell		5	18		rank
+WL	Ritual of Summoning	spell		0	20		
+WL	Curse of the Elements	spell		4	20	attack	startattack
+WL	Rain of Fire	spell		4	20	attack	startattack
+WL	Demon Armor	spell		5	20		rank
+WL	Eye of Kilrogg	spell		0	22		
+WL	Shadowburn	spell		5	24	attack	startattack
+WL	Drain Mana	spell		4	24	attack	startattack
+WL	Sense Demons	spell		0	24		
+WL	Curse of Tongues	spell		2	26	attack	startattack
+WL	Detect Invisibility	spell	friendly	3	26		
+WL	Create Firestone	spell		4	28		rank
+WL	Banish	spell		2	28		rank
+WL	Hellfire	spell		3	30	attack	startattack
+WL	Subjugate Demon	spell		3	30		rank
+WL	Conflagrate	spell		5	32	attack	startattack
+WL	Shadow Ward	spell		4	32		rank
+WL	Create Spellstone	spell		3	36		rank
+WL	Siphon Life	spell		3	38	attack	startattack
+WL	Howl of Terror	spell		2	40		rank
+WL	Death Coil	spell		3	42	attack	startattack
+WL	Soul Fire	spell		2	48	attack	startattack
+WL	Incinerate	spell		2	50	attack	startattack
+WL	Bane of Doom	spell		0	60	attack	startattack
+DR	Tiger's Fury	ability		0	1		
+DR	Swipe	ability		5	1	attack	startattack
+DR	Lacerate	ability		4	1	attack	startattack
+DR	Wrath	spell		8	1	attack	startattack
+DR	Mark of the Wild	spell	friendly	7	1		
+DR	Healing Touch	spell	friendly	11	1		
+DR	Moonfire	spell		10	4	attack	startattack
+DR	Rejuvenation	spell	friendly	11	4		
+DR	Thorns	spell	friendly	6	6		
+DR	Entangling Roots	spell		6	8	attack	startattack
+DR	Maul	ability		7	10	attack	startattack
+DR	Demoralizing Roar	ability		5	10	attack	startattack
+DR	Nature's Grasp	spell		6	10		rank
+DR	Enrage	ability		0	12		
+DR	Revive	spell	friendly	5	12		
+DR	Regrowth	spell	friendly	9	12		
+DR	Bash	ability		3	14	attack	startattack
+DR	Faerie Fire	spell		4	18	attack	startattack
+DR	Hibernate	spell		3	18		rank
+DR	Cat Form	spell		0	20		
+DR	Omen of Clarity	spell		0	20		
+DR	Prowl	ability		3	20		
+DR	Starfire	spell		7	20	attack	startattack
+DR	Claw	ability		5	20	attack	startattack
+DR	Shred	ability		5	20	attack	startattack
+DR	Rebirth	spell	friendly	5	20		
+DR	Rip	ability		6	20	attack	startattack
+DR	Soothe Animal	spell		3	22		rank
+DR	Remove Curse	spell	friendly	0	24		
+DR	Ferocious Bite	ability		6	24	attack	startattack
+DR	Rake	ability		4	24	attack	startattack
+DR	Abolish Poison	spell	friendly	0	26		
+DR	Dash	ability		2	26		
+DR	Challenging Roar	ability		0	28		
+DR	Cower	ability		3	28		
+DR	Travel Form	spell		0	30		
+DR	Insect Swarm	spell		4	30	attack	startattack
+DR	Tranquility	spell		4	30		rank
+DR	Poised	spell		0	32		
+DR	Ravage	ability		4	32	attack	startattack
+DR	Track Humanoids	spell		0	32		
+DR	Frenzied Regeneration	ability		0	36		
+DR	Pounce	ability		3	36	attack	startattack
+DR	Dire Bear Form	spell		0	40		
+DR	Innervate	spell	friendly	0	40		
+DR	Hurricane	spell		3	40	attack	startattack
+DR	Feline Grace	spell		0	40		
+DR	Barkskin	spell		0	44		
+DR	Primal Bite	ability		2	50	attack	startattack
+DR	Wild Growth	spell	friendly	2	50		
+WA	Taunt	ability		0	10	attack	startattack
+WA	Battle Stance	ability	stance	0	1		
+WA	Defensive Stance	ability	stance	0	10		
+WA	Berserker Stance	ability	stance	0	30		
+DR	Feral Charge (Bear)	ability		0	20	attack	startattack
+DR	Growl	ability		0	10	attack	startattack
+DR	Gift of the Wild	spell	friendly	2	50		
+PR	Prayer of Fortitude	spell	friendly	2	48		
+PR	Prayer of Shadow Protection	spell	friendly	0	56		
+MA	Arcane Brilliance	spell	friendly	0	56		

@@ -5,6 +5,8 @@ name clashes, grouped under "Bo's stuff" in the addon list.
 
 - `src/`: addons that work and get installed
 - `wip/`: experiments or broken stuff, not installed
+- `data/`: game data the addons and macros build on (`data/forever-spells/`:
+  class spells and auto attack flags for Forever, with sources)
 
 ## Install
 
