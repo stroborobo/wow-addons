@@ -393,14 +393,19 @@ end)
 
 -- Which attacks start auto attack on their own (then /startattack is
 -- redundant), and which buffs replace each other (aspects, armors, shields).
--- On "/probe melee": for 30 minutes, every successful cast logs whether auto
--- attack ran before it was sent and 0.5 s after it landed (only casts with
--- before=false say anything), and which player buffs it removed or added.
+-- From login on, every successful cast logs whether auto attack ran before
+-- it was sent and 0.5 s after it landed (only casts with before=false say
+-- anything), and which player buffs it removed or added.
 local AUTO_ATTACK = 6603
 
-ns.add("melee", function(log, run)
-    if run.trigger ~= "melee" then
-        return
+-- One listener for the whole session. Every probe run points it at its own
+-- run record, so casts land in the newest run; "/probe melee" also prints
+-- each cast in chat.
+local melee = { log = nil, verbose = false, started = false }
+
+local function startMeleeLog()
+    local function log(...)
+        melee.log(...)
     end
     local before, buffsBefore = {}, {}
     local function say(text)
@@ -450,8 +455,8 @@ ns.add("melee", function(log, run)
                         or UnitIsDead("target") and "dead" or "alive"
                     log("cast", spellID, C_Spell.GetSpellName(spellID), "before", was, "after", now,
                         "target", target, "removed", diff(had, has), "added", diff(has, had))
-                    say(string.format("%s: auto attack before=%s after=%s, target %s",
-                        tostring(C_Spell.GetSpellName(spellID)), tostring(was), tostring(now), target))
+                    if melee.verbose then say(string.format("%s: auto attack before=%s after=%s, target %s",
+                        tostring(C_Spell.GetSpellName(spellID)), tostring(was), tostring(now), target)) end
                 end)
                 if not ok then
                     log("cast ERROR", spellID, err)
@@ -467,12 +472,22 @@ ns.add("melee", function(log, run)
             say("error in " .. event .. ": " .. tostring(err))
         end
     end)
-    C_Timer.After(1800, function()
-        frame:UnregisterAllEvents()
-        log("melee log ended")
-    end)
-    log("melee log started", "30 min")
-    say("melee log runs 30 min; each cast prints a line here, /reload saves")
+end
+
+ns.add("melee", function(log, run)
+    melee.log = log
+    if not melee.started then
+        melee.started = true
+        startMeleeLog()
+    end
+    if run.trigger == "melee" then
+        melee.verbose = true
+        log("melee log verbose")
+        print("|cff88ccffProbe|r: each cast now prints a line here; /reload saves")
+    elseif not melee.verbose then
+        log("melee log quiet")
+        print("|cff88ccffProbe|r: melee log on (quiet); /probe melee prints each cast")
+    end
 end)
 
 -- Talents (Forever uses the retail trait tree): every node with its spell,
