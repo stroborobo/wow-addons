@@ -403,12 +403,19 @@ ns.add("melee", function(log, run)
         return
     end
     local before, buffsBefore = {}, {}
+    local function say(text)
+        print("|cff88ccffProbe|r: " .. text)
+    end
+    -- Aura fields may be secret values in combat; a name that can't be
+    -- used as a key is logged as "?" instead of breaking the whole cast.
     local function buffs()
         local names = {}
         for i = 1, 40 do
             local aura = C_UnitAuras.GetBuffDataByIndex("player", i)
             if not aura then break end
-            names[aura.name] = true
+            if not pcall(function() names[aura.name] = true end) then
+                names["?" .. i] = true
+            end
         end
         return names
     end
@@ -423,7 +430,7 @@ ns.add("melee", function(log, run)
     local frame = CreateFrame("Frame")
     frame:RegisterUnitEvent("UNIT_SPELLCAST_SENT", "player")
     frame:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
-    frame:SetScript("OnEvent", function(_, event, _, a, b, c)
+    local function onEvent(event, a, b, c)
         if event == "UNIT_SPELLCAST_SENT" then
             before[c] = C_Spell.IsCurrentSpell(AUTO_ATTACK) -- a target, b castGUID, c spellID
             buffsBefore[c] = buffs()
@@ -432,12 +439,25 @@ ns.add("melee", function(log, run)
             if spellID == AUTO_ATTACK then return end
             local was, had = before[spellID], buffsBefore[spellID] or {}
             C_Timer.After(0.5, function()
-                local now, has = C_Spell.IsCurrentSpell(AUTO_ATTACK), buffs()
-                log("cast", spellID, C_Spell.GetSpellName(spellID), "before", was, "after", now,
-                    "removed", diff(had, has), "added", diff(has, had))
-                print(string.format("|cff88ccffProbe|r: %s  before=%s after=%s",
-                    tostring(C_Spell.GetSpellName(spellID)), tostring(was), tostring(now)))
+                local ok, err = pcall(function()
+                    local now, has = C_Spell.IsCurrentSpell(AUTO_ATTACK), buffs()
+                    log("cast", spellID, C_Spell.GetSpellName(spellID), "before", was, "after", now,
+                        "removed", diff(had, has), "added", diff(has, had))
+                    say(string.format("%s: auto attack before=%s after=%s",
+                        tostring(C_Spell.GetSpellName(spellID)), tostring(was), tostring(now)))
+                end)
+                if not ok then
+                    log("cast ERROR", spellID, err)
+                    say("error after cast " .. tostring(spellID) .. ": " .. tostring(err))
+                end
             end)
+        end
+    end
+    frame:SetScript("OnEvent", function(_, event, _, a, b, c)
+        local ok, err = pcall(onEvent, event, a, b, c)
+        if not ok then
+            log("event ERROR", event, err)
+            say("error in " .. event .. ": " .. tostring(err))
         end
     end)
     C_Timer.After(1800, function()
@@ -445,6 +465,7 @@ ns.add("melee", function(log, run)
         log("melee log ended")
     end)
     log("melee log started", "30 min")
+    say("melee log runs 30 min; each cast prints a line here, /reload saves")
 end)
 
 -- Talents (Forever uses the retail trait tree): every node with its spell,
