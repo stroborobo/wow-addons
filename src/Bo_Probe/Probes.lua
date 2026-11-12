@@ -435,6 +435,25 @@ local function startMeleeLog()
         table.sort(out)
         return table.concat(out, ",")
     end
+    -- Where a cast came from: the last action button used (spell or macro,
+    -- via the secure UseAction) and whether /startattack or the attack
+    -- binding ran just before. Casts without a button (typed /cast, rings)
+    -- show "other".
+    local lastAction, lastStartAttack = nil, -1
+    hooksecurefunc("UseAction", function(slot)
+        local kind, id = GetActionInfo(slot)
+        local name = kind == "macro" and GetMacroInfo(id) or kind == "spell" and C_Spell.GetSpellName(id) or id
+        lastAction = { time = GetTime(), text = tostring(kind) .. ":" .. tostring(name) }
+    end)
+    hooksecurefunc("StartAttack", function()
+        lastStartAttack = GetTime()
+    end)
+    local source = {}
+    local function sourceOf()
+        local now = GetTime()
+        local action = lastAction and now - lastAction.time < 0.5 and lastAction.text or "other"
+        return action, now - lastStartAttack < 0.5
+    end
     local frame = CreateFrame("Frame")
     frame:RegisterUnitEvent("UNIT_SPELLCAST_SENT", "player")
     frame:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
@@ -442,6 +461,7 @@ local function startMeleeLog()
         if event == "UNIT_SPELLCAST_SENT" then
             before[c] = C_Spell.IsCurrentSpell(AUTO_ATTACK) -- a target, b castGUID, c spellID
             buffsBefore[c] = buffs()
+            source[c] = { sourceOf() }
         else
             local spellID = b -- a castGUID, b spellID
             if spellID == AUTO_ATTACK then return end
@@ -453,10 +473,12 @@ local function startMeleeLog()
                     -- after=false then says nothing about the ability.
                     local target = not UnitExists("target") and "none"
                         or UnitIsDead("target") and "dead" or "alive"
+                    local from = source[spellID] or {}
                     log("cast", spellID, C_Spell.GetSpellName(spellID), "before", was, "after", now,
-                        "target", target, "removed", diff(had, has), "added", diff(has, had))
-                    if melee.verbose then say(string.format("%s: auto attack before=%s after=%s, target %s",
-                        tostring(C_Spell.GetSpellName(spellID)), tostring(was), tostring(now), target)) end
+                        "target", target, "from", from[1], "startattack", from[2], "removed", diff(had, has), "added", diff(has, had))
+                    if melee.verbose then say(string.format("%s via %s%s: auto attack before=%s after=%s, target %s",
+                        tostring(C_Spell.GetSpellName(spellID)), tostring(from[1]),
+                        from[2] and " +startattack" or "", tostring(was), tostring(now), target)) end
                 end)
                 if not ok then
                     log("cast ERROR", spellID, err)
