@@ -56,7 +56,7 @@ spells get a macro, and which of them need `/startattack`. Collected on
 - `fetch-flags.js`: recomputes `auto-attack.tsv` (see the file).
 - `macros.tsv`: the decided macro set: `class spell level startattack`
   (Hunter left out).
-- `make-macros.py`: turns `macros.tsv` into `src/Bo_ClassMacros/Data.lua`.
+- `make-macros.py`: turns `macros.tsv` into `src/Bo_Quartermaster/Data.lua`.
   It holds what the rules derive per spell, each with its source: the name
   scheme (`<CL> <Spell>`, 13 characters for the spell, steps in `short()`),
   Warrior stances (`SpellShapeshift.ShapeshiftMask`), channels

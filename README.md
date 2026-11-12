@@ -21,11 +21,11 @@ Symlinks `src/*` into each client's `Interface/AddOns`, so edits show up after
 ## Addons
 
 - **Hush**: mutes target change/loss sounds and the big cat idle yawn.
-- **ClassMacros** (Forever): one macro per class spell, created as soon as the
+- **Quartermaster** (Forever, working title): one macro per class spell, created as soon as the
   character knows it (up to level 10 as account macros, above as character
   macros) and rewritten when its text drifts from the rules. Manages only
   macros whose name is in its generated `Data.lua`
-  (`data/forever-spells/make-macros.py`); `/classmacros` reruns it and lists
+  (`data/forever-spells/make-macros.py`); `/qm` reruns it and lists
   class spells it doesn't handle.
 - **Probe**: a remote eye for an agent. It runs the snippets in
   `src/Bo_Probe/Probes.lua` at login and on `/probe` and saves what they log

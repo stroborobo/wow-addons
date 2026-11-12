@@ -1,8 +1,0 @@
-## Interface: 16001
-## Category-enUS: Bo's stuff
-## Title: Class Macros
-## Notes: One macro per class spell (highest rank, /startattack by rule), created once the character knows the spell; /classmacros
-## Version: 0.1
-
-Data.lua
-ClassMacros.lua

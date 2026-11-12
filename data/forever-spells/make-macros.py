@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates src/Bo_ClassMacros/Data.lua from macros.tsv.
+"""Generates src/Bo_Quartermaster/Data.lua from macros.tsv.
 
 macros.tsv holds the decided macro set (which spells get a macro, the level
 they are learned at, whether they get /startattack; rules in README.md). This
@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-OUT = HERE.parent.parent / "src" / "Bo_ClassMacros" / "Data.lua"
+OUT = HERE.parent.parent / "src" / "Bo_Quartermaster" / "Data.lua"
 SPELL_CHARS = 13  # 16 (macro name limit) minus "CL "
 
 # Hand-made macros cover these; the addon must not create or touch a macro

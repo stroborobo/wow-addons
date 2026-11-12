@@ -6,7 +6,7 @@ local ADDON, ns = ...
 
 local ACCOUNT_UP_TO_LEVEL = 10 -- spells learned up to here: account macros
 local ICON = 134400 -- question mark: #showtooltip then shows the spell
-local PREFIX = "|cff88ccffClassMacros:|r "
+local PREFIX = "|cff88ccffQuartermaster:|r "
 
 local _, class = UnitClass("player")
 local CLASS = ({ WARRIOR = "WA", PALADIN = "PA", ROGUE = "RO", PRIEST = "PR", SHAMAN = "SH",
@@ -46,7 +46,7 @@ local function sync(verbose)
     -- Before the client has loaded the macros, every lookup misses and we
     -- would create duplicates. The account always has macros.
     if account == 0 then
-        print(PREFIX .. "macros not loaded yet, nothing done; /classmacros retries")
+        print(PREFIX .. "macros not loaded yet, nothing done; /qm retries")
         return
     end
     local known = knownSpells()
@@ -117,8 +117,9 @@ frame:SetScript("OnEvent", function(_, event, isLogin, isReload)
     end
 end)
 
-SLASH_BOCLASSMACROS1 = "/classmacros"
-SlashCmdList.BOCLASSMACROS = function()
+SLASH_BOQUARTERMASTER1 = "/qm"
+SLASH_BOQUARTERMASTER2 = "/quartermaster"
+SlashCmdList.BOQUARTERMASTER = function()
     ready = true
     sync(true)
 end

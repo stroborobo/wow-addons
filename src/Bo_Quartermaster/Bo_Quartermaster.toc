@@ -1,0 +1,8 @@
+## Interface: 16001
+## Category-enUS: Bo's stuff
+## Title: Quartermaster
+## Notes: One macro per class spell (highest rank, /startattack by rule), created once the character knows the spell; /qm
+## Version: 0.1
+
+Data.lua
+Quartermaster.lua
