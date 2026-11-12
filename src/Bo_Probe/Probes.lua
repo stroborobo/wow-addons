@@ -364,6 +364,17 @@ local function spellRow(log, index, bank)
         "override", safe(C_Spell.GetOverrideSpell, id),
         "talent", safe(C_Spell.IsClassTalentSpell, id),
         "level", safe(C_Spell.GetSpellLevelLearned, id))
+    local spell = C_Spell.GetSpellInfo(id)
+    log("info", id, "cast", spell and spell.castTime, "range", spell and spell.minRange, spell and spell.maxRange,
+        "cc", safe(C_Spell.IsSpellCrowdControl, id), "autoattack", safe(C_Spell.IsAutoAttackSpell, id))
+    -- The tooltip carries what no API answers: required form or stance,
+    -- "Melee Range", reagents, the rank's effect text.
+    local tooltip = C_TooltipInfo and C_TooltipInfo.GetSpellByID(id)
+    local texts = {}
+    for _, row in ipairs(tooltip and tooltip.lines or {}) do
+        texts[#texts + 1] = (row.leftText or "") .. (row.rightText and (" | " .. row.rightText) or "")
+    end
+    log("tooltip", id, table.concat(texts, " // "))
 end
 
 ns.add("spells", function(log)
@@ -380,29 +391,49 @@ ns.add("spells", function(log)
 end)
 
 -- Which attacks start auto attack on their own (then /startattack is
--- redundant). On "/probe melee": for 30 minutes, every successful cast logs
--- whether auto attack ran before it was sent and 0.5 s after it landed. Only
--- casts with before=false say anything.
+-- redundant), and which buffs replace each other (aspects, armors, shields).
+-- On "/probe melee": for 30 minutes, every successful cast logs whether auto
+-- attack ran before it was sent and 0.5 s after it landed (only casts with
+-- before=false say anything), and which player buffs it removed or added.
 local AUTO_ATTACK = 6603
 
 ns.add("melee", function(log, run)
     if run.trigger ~= "melee" then
         return
     end
-    local before = {}
+    local before, buffsBefore = {}, {}
+    local function buffs()
+        local names = {}
+        for i = 1, 40 do
+            local aura = C_UnitAuras.GetBuffDataByIndex("player", i)
+            if not aura then break end
+            names[aura.name] = true
+        end
+        return names
+    end
+    local function diff(a, b)
+        local out = {}
+        for name in pairs(a) do
+            if not b[name] then out[#out + 1] = name end
+        end
+        table.sort(out)
+        return table.concat(out, ",")
+    end
     local frame = CreateFrame("Frame")
     frame:RegisterUnitEvent("UNIT_SPELLCAST_SENT", "player")
     frame:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
     frame:SetScript("OnEvent", function(_, event, _, a, b, c)
         if event == "UNIT_SPELLCAST_SENT" then
             before[c] = C_Spell.IsCurrentSpell(AUTO_ATTACK) -- a target, b castGUID, c spellID
+            buffsBefore[c] = buffs()
         else
             local spellID = b -- a castGUID, b spellID
             if spellID == AUTO_ATTACK then return end
-            local was = before[spellID]
+            local was, had = before[spellID], buffsBefore[spellID] or {}
             C_Timer.After(0.5, function()
-                local now = C_Spell.IsCurrentSpell(AUTO_ATTACK)
-                log("cast", spellID, C_Spell.GetSpellName(spellID), "before", was, "after", now)
+                local now, has = C_Spell.IsCurrentSpell(AUTO_ATTACK), buffs()
+                log("cast", spellID, C_Spell.GetSpellName(spellID), "before", was, "after", now,
+                    "removed", diff(had, has), "added", diff(has, had))
                 print(string.format("|cff88ccffProbe|r: %s  before=%s after=%s",
                     tostring(C_Spell.GetSpellName(spellID)), tostring(was), tostring(now)))
             end)
