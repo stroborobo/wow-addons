@@ -538,32 +538,48 @@ ns.add("talents", function(log)
     end
 end)
 
--- Trainer: everything the trainer offers, also what needs a higher level
--- and what is already learned; logged each time a trainer window opens.
+-- Trainer: everything a class trainer offers, also what needs a higher level
+-- and what is already learned. Logged once per class (BoProbeDB is per
+-- account), and only from a full trainer: starting-zone trainers lack the
+-- higher spells. Profession trainers are skipped. Showing all filters is
+-- needed for the dump but gets in the way when playing, so it happens only
+-- until the class is done, and the filters go back a second later.
 ns.add("trainer", function(log)
     local frame = CreateFrame("Frame")
     frame:RegisterEvent("TRAINER_SHOW")
-    frame:RegisterEvent("TRAINER_UPDATE")
     -- Blizzard's defaults; restoring them, not the state found, also undoes
     -- earlier probe versions that left "used" switched on.
     local DEFAULTS = { available = true, unavailable = true, used = false }
+    -- A trainer offering spells up to this level is a full one.
+    -- TODO(fix): assumes Forever's level cap is 60; raise if the cap rises.
+    local FULL_LEVEL = 60
+    local _, class = UnitClass("player")
+    BoProbeDB.trainerDone = type(BoProbeDB.trainerDone) == "table" and BoProbeDB.trainerDone or {}
+    local done = BoProbeDB.trainerDone
     local busy = false
     -- At TRAINER_SHOW the list is still empty (first run: 0 services), so
-    -- dump a second after the show, then set the filters back: showing
-    -- learned spells in the trainer gets in the way when playing.
+    -- look a second after the show.
     local function dump()
-        log("trainer", UnitName("npc"), GetNumTrainerServices())
-        for i = 1, GetNumTrainerServices() do
-            local name, kind, _, reqLevel, subText = GetTrainerServiceInfo(i)
-            log("service", i, name, subText, kind, "level", reqLevel, "cost", (GetTrainerServiceCost(i)))
+        local count, top = GetNumTrainerServices(), 0
+        for i = 1, count do
+            local _, _, _, reqLevel = GetTrainerServiceInfo(i)
+            top = math.max(top, reqLevel or 0)
+        end
+        if top >= FULL_LEVEL then
+            log("trainer", UnitName("npc"), class, count)
+            for i = 1, count do
+                local name, kind, _, reqLevel, subText = GetTrainerServiceInfo(i)
+                log("service", i, name, subText, kind, "level", reqLevel, "cost", (GetTrainerServiceCost(i)))
+            end
+            done[class] = true
         end
         for filter, on in pairs(DEFAULTS) do
             SetTrainerServiceTypeFilter(filter, on)
         end
         busy = false
     end
-    frame:SetScript("OnEvent", function(_, event)
-        if event ~= "TRAINER_SHOW" or busy then return end
+    frame:SetScript("OnEvent", function()
+        if busy or done[class] or IsTradeskillTrainer() then return end
         busy = true
         for filter in pairs(DEFAULTS) do
             SetTrainerServiceTypeFilter(filter, true)
