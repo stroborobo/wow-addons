@@ -1,0 +1,53 @@
+-- Checks the consumable choice of Bo_Quartermaster outside the game: stubs
+-- the WoW API, fills the bags with known items and asserts the macro bodies.
+-- Usage: direnv exec . lua tools/test-consumables.lua   (from the repo root; exit 1 on failure)
+local dir = "src/Bo_Quartermaster"
+local bags = { [0] = {
+  {itemID=13935,stackCount=5}, -- Baked Salmon, buff food 2065
+  {itemID=8932,stackCount=3},  -- Alterac Swiss 2065
+  {itemID=1113,stackCount=10}, -- Conjured Bread 234
+  {itemID=8079,stackCount=4},  -- Conjured Crystal Water
+  {itemID=19300,stackCount=2}, -- Bottled Winterspring Water
+  {itemID=9421,stackCount=1},  -- Major Healthstone
+  {itemID=13446,stackCount=2}, {itemID=929,stackCount=4}, {itemID=858,stackCount=1}, {itemID=118,stackCount=9},
+  {itemID=13444,stackCount=1}, {itemID=8008,stackCount=1},
+} }
+local fed = false
+local macros, created = {}, {}
+_G.NUM_BAG_SLOTS = 0
+C_Container = { GetContainerNumSlots=function(b) return bags[b] and #bags[b] or 0 end,
+  GetContainerItemInfo=function(b,s) return bags[b][s] end }
+C_UnitAuras = { GetAuraDataByIndex=function(_,i) if fed and i==1 then return {spellId=18191} end end }
+C_Item = { GetItemInfo=function(id) return nil,nil,nil,nil,1 end }
+UnitLevel=function() return 60 end
+GetNumSkillLines=function() return 0 end
+InCombatLockdown=function() return false end
+GetNumMacros=function() return 50,0 end
+GetMacroIndexByName=function(n) return macros[n] and 1 or 0 end
+CreateMacro=function(n,_,b) macros[n]=b end
+Constants={MacroConsts={MAX_ACCOUNT_MACROS=120}}
+print=function() end
+C_Timer={After=function() end}
+CreateFrame=function() return setmetatable({}, {__index=function() return function() end end}) end
+EventUtil={ContinueOnAddOnLoaded=function() end}
+local ns = {}
+for _, f in ipairs{"Connoisseur/Food-and-Water.lua","Connoisseur/Potions.lua","Connoisseur/Healthstones.lua","Connoisseur/Mana-Gems.lua","Connoisseur/Bandages.lua","Connoisseur/Well-Fed-Buffs.lua","Consumables.lua"} do
+  assert(loadfile(dir.."/"..f))("Bo_Quartermaster", ns)
+end
+local function check(name, want)
+  local got = macros[name]
+  if got ~= want then
+    io.stderr:write(name .. ": expected\n" .. want .. "\ngot\n" .. tostring(got) .. "\n")
+    os.exit(1)
+  end
+end
+ns.updateConsumables()
+check("0C Food", "#showtooltip\n/use item:13935")           -- buff food first
+check("0C Water", "#showtooltip\n/use item:8079")           -- conjured first
+check("0C Health", "#showtooltip\n/use item:9421\n/use item:13446\n/use item:929\n/use item:858")
+check("0C Mana", "#showtooltip\n/use item:8008\n/use item:13444")
+check("0C Bandage", '#showtooltip\n/run print("Quartermaster: no bandage in the bags")')
+fed = true; macros = {}
+ns.updateConsumables()
+check("0C Food", "#showtooltip\n/use item:1113")            -- Well Fed: no buff food, conjured next
+io.write("ok\n")

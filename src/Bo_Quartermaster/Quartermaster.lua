@@ -102,6 +102,7 @@ end
 local function runByHand()
     ready = true
     sync(true)
+    ns.updateConsumables()
 end
 
 -- Minimap button, so a controller needs no typing: click does what /qm
@@ -149,7 +150,7 @@ local function minimapButton()
     button:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         GameTooltip:AddLine("Quartermaster")
-        GameTooltip:AddLine("Click: update class macros and list the rest", 1, 1, 1)
+        GameTooltip:AddLine("Click: update class and consumable macros, list the rest", 1, 1, 1)
         GameTooltip:AddLine("Drag: move", 1, 1, 1)
         GameTooltip:Show()
     end)
