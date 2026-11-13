@@ -107,6 +107,10 @@ spells get a macro, and which of them need `/startattack`. Collected on
 
 - Hunter shots: melee `/startattack` is likely the wrong thing there; Auto
   Shot is a separate question.
-- Which buffs replace each other (aspects, armors): the Probe's melee log
-  records buffs removed and added per cast, out of combat only (auras are
-  secret in combat).
+- Which buffs replace each other: the spell descriptions in table `Spell`
+  (`Description_lang`) say it, e.g. "Only one Aspect can be active at a
+  time". Exclusive groups among self buffs: Paladin auras and seals, Hunter
+  aspects, Mage armors (Frost, Ice, Mage Armor), Warlock Fel Armor, tracking.
+  Mage armors and aspects have no macro in `macros.tsv` anyway (Hunter left
+  out). Whether a higher rank replaces its spellbook entry the data doesn't
+  say; the melee log can still measure it.
