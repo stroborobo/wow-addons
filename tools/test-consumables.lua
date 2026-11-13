@@ -28,7 +28,8 @@ GetInventoryItemLink=function(_, slot) return ({ [16] = "sword", [17] = "mace" }
 Enum={ItemClass={Weapon=2}}
 C_Item.GetItemInfoInstant=function(link) return 0,nil,nil,nil,nil,2,({sword=7,mace=4})[link] end
 C_PaperDollInfo={GetTemporaryEnchantmentInfo=function(slot) return enchanted[slot] end}
-GetNumSkillLines=function() return 0 end
+C_SkillInfo={GetNumSkillLines=function() return 0 end}
+geterrorhandler=function() return function(e) io.stderr:write(e, "\n"); os.exit(1) end end
 InCombatLockdown=function() return false end
 GetNumMacros=function() return 50,0 end
 GetMacroIndexByName=function(n) return macros[n] and 1 or 0 end

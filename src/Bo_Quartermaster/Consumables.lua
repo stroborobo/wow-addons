@@ -75,10 +75,12 @@ local function wellFed()
     return false
 end
 
+local FIRST_AID = 129 -- skill line id
+
 local function firstAidSkill()
-    for i = 1, GetNumSkillLines() do
-        local name, _, _, rank = GetSkillLineInfo(i)
-        if name == PROFESSIONS_FIRST_AID then return rank end
+    for i = 1, C_SkillInfo.GetNumSkillLines() do
+        local skill = C_SkillInfo.GetSkillLineInfo(i)
+        if skill and skill.skillID == FIRST_AID then return skill.rank end
     end
     return 0
 end
@@ -238,7 +240,10 @@ local function update()
     if account == 0 then return end -- macros not loaded yet
     local counts, fed = bagContents(), wellFed()
     for _, m in ipairs(MACROS) do
-        local text = body(m.kind, pick(m.kind, counts, fed))
+        -- One kind failing must not stop the others; the error still
+        -- reaches the error handler (BugGrabber).
+        local ok, ids = xpcall(function() return pick(m.kind, counts, fed) end, geterrorhandler())
+        local text = body(m.kind, ok and ids or {})
         local index = GetMacroIndexByName(m.name)
         if index and index > 0 then
             if trim(GetMacroBody(index)) ~= text then EditMacro(index, nil, nil, text) end
