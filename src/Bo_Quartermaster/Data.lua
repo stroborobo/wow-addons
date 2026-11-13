@@ -8,6 +8,7 @@ ns.macros = {
         { name = "DR Maul", spell = "Maul", level = 10, body = "#showtooltip\n/startattack\n/cast Maul" },
         { name = "DR DemRoar", spell = "Demoralizing Roar", level = 10, body = "#showtooltip\n/startattack\n/cast Demoralizing Roar" },
         { name = "DR Natures Grasp", spell = "Nature's Grasp", level = 10, body = "#showtooltip\n/cast Nature's Grasp" },
+        { name = "DR Growl", spell = "Growl", level = 10, body = "#showtooltip\n/startattack\n/cast Growl" },
         { name = "DR Faerie Fire", spell = "Faerie Fire", level = 18, body = "#showtooltip\n/startattack\n/cast Faerie Fire" },
         { name = "DR Hibernate", spell = "Hibernate", level = 18, body = "#showtooltip\n/cast Hibernate" },
         { name = "DR Starfire", spell = "Starfire", level = 20, body = "#showtooltip\n/startattack\n/cast Starfire" },

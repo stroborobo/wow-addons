@@ -105,9 +105,6 @@ spells get a macro, and which of them need `/startattack`. Collected on
 
 ## Open
 
-- Partial counts (Claw 13 of 21, Swipe 6 of 16, Growl 7 of 15): probably
-  pet or NPC spells with the same name that some skill line teaches; check
-  by spell ID before relying on them.
 - Hunter shots: melee `/startattack` is likely the wrong thing there; Auto
   Shot is a separate question.
 - Which buffs replace each other (aspects, armors): the Probe's melee log

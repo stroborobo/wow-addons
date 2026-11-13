@@ -119,7 +119,7 @@ WL	Death Coil	3	0	0	0	yes	yes
 WL	Soul Fire	2	0	0	0	yes	yes	
 WL	Incinerate	3	0	0	0	yes	yes	
 WL	Bane of Doom	1	0	0	0	yes	yes	
-DR	Swipe	16	6	0	0	no	no	starts auto attack itself
+DR	Swipe	16	6	0	0	no	no	starts auto attack itself (all Feral Combat IDs; the rest are pet Swipe)
 DR	Lacerate	10	9	0	0	no	no	starts auto attack itself
 DR	Wrath	8	0	0	0	yes	yes	
 DR	Moonfire	10	0	0	0	yes	yes	
@@ -129,7 +129,7 @@ DR	Demoralizing Roar	5	0	0	0	yes	yes
 DR	Bash	3	3	0	0	no	no	starts auto attack itself
 DR	Faerie Fire	4	0	0	0	yes	yes	
 DR	Starfire	7	0	0	0	yes	yes	
-DR	Claw	21	13	0	0	no	no	starts auto attack itself
+DR	Claw	21	13	0	0	no	no	starts auto attack itself (all Feral Combat IDs; the rest are pet Claw)
 DR	Shred	5	5	5	0	no	no	starts auto attack itself
 DR	Rip	6	6	0	0	no	no	starts auto attack itself
 DR	Ferocious Bite	6	6	0	0	no	no	starts auto attack itself
@@ -141,4 +141,4 @@ DR	Hurricane	3	0	0	0	yes	no	ground AoE, doesn't hit the target
 DR	Primal Bite	3	3	0	0	no	no	starts auto attack itself
 WA	Taunt	1	0	0	0	yes	yes	
 DR	Feral Charge (Bear)	1	0	0	0	yes	yes	
-DR	Growl	15	7	0	0	no	no	starts auto attack itself
+DR	Growl	15	7	0	0	yes	yes	druid Growl (6795) has no flag; the flagged IDs are pet Growl
