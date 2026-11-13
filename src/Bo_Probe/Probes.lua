@@ -619,3 +619,111 @@ ns.add("trainer", function(log)
         end)
     end)
 end)
+
+-- Consumables and weapon enhancements (Quartermaster's 0C macros): measures
+-- what Quartermaster only assumes. One listener for the session, like melee.
+--   * Does a temporary enchant running out fire UNIT_INVENTORY_CHANGED? A
+--     10 s ticker compares too; "seen by ticker" means no event came.
+--   * Does a stone or oil ever change the permanent enchant? Logged per slot
+--     from the item link; "PERMANENT CHANGED" marks it.
+--   * When does the game ask to replace an enchant (REPLACE_ENCHANT args)?
+--   * Does one press use healthstone and potion (mana gem and potion)
+--     together? Item casts logged with their time to the hundredth.
+--   * Which Well Fed aura ids occur (compare with Quartermaster's table).
+local consumables = { log = nil, started = false }
+
+local function startConsumablesLog()
+    local function log(...)
+        consumables.log(...)
+    end
+    local function weaponState(slot)
+        local link = GetInventoryItemLink("player", slot)
+        if not link then return { item = "-" } end
+        local permanent = tonumber(link:match("item:%d+:(%d*)")) or 0
+        local temp = C_PaperDollInfo.GetTemporaryEnchantmentInfo(slot)
+        local _, _, _, _, _, _, subclass = C_Item.GetItemInfoInstant(link)
+        return { item = link:match("%[(.-)%]"), subclass = subclass, permanent = permanent,
+            temp = temp and temp.enchantID or 0, left = temp and math.floor(temp.remainingTimeMs / 1000) or 0 }
+    end
+    local last = {}
+    local function compare(source)
+        for _, slot in ipairs({ 16, 17 }) do
+            local now, before = weaponState(slot), last[slot]
+            if before and now.item == before.item then
+                if now.permanent ~= before.permanent then
+                    log("PERMANENT CHANGED", slot, now.item, before.permanent, "->", now.permanent, "via", source)
+                end
+                if now.temp ~= before.temp then
+                    log("temp enchant", slot, now.item, before.temp, "->", now.temp, "left", now.left,
+                        "was left", before.left, "seen by", source)
+                end
+            elseif not before or now.item ~= before.item then
+                log("weapon", slot, now.item, "subclass", now.subclass, "permanent", now.permanent,
+                    "temp", now.temp, "left", now.left)
+            end
+            last[slot] = now
+        end
+    end
+    -- spell id -> item name for the items in the bags, so a cast can be
+    -- matched to the item that made it
+    local itemSpells = {}
+    local function mapItemSpells()
+        for bag = 0, NUM_BAG_SLOTS do
+            for slot = 1, C_Container.GetContainerNumSlots(bag) do
+                local info = C_Container.GetContainerItemInfo(bag, slot)
+                if info and info.itemID then
+                    local _, spellID = C_Item.GetItemSpell(info.itemID)
+                    if spellID then itemSpells[spellID] = info.itemName or info.hyperlink end
+                end
+            end
+        end
+    end
+    local fedIds = {}
+    local function wellFed()
+        local ok, err = pcall(function()
+            for i = 1, 40 do
+                local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
+                if not aura then break end
+                if aura.name == "Well Fed" and not fedIds[aura.spellId] then
+                    fedIds[aura.spellId] = true
+                    log("well fed aura", aura.spellId, aura.icon)
+                end
+            end
+        end)
+        if not ok then return end -- auras are secret in combat
+    end
+    local frame = CreateFrame("Frame")
+    frame:RegisterUnitEvent("UNIT_INVENTORY_CHANGED", "player")
+    frame:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
+    frame:RegisterEvent("REPLACE_ENCHANT")
+    frame:RegisterEvent("BAG_UPDATE_DELAYED")
+    frame:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+    frame:RegisterUnitEvent("UNIT_AURA", "player")
+    frame:SetScript("OnEvent", function(_, event, ...)
+        if event == "REPLACE_ENCHANT" then
+            log("REPLACE_ENCHANT", ...)
+        elseif event == "BAG_UPDATE_DELAYED" then
+            mapItemSpells()
+        elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
+            local _, _, spellID = ...
+            if itemSpells[spellID] then
+                log("item cast", string.format("%.2f", GetTime()), itemSpells[spellID], spellID)
+            end
+        elseif event == "UNIT_AURA" then
+            wellFed()
+        else
+            compare(event)
+        end
+    end)
+    mapItemSpells()
+    compare("start")
+    C_Timer.NewTicker(10, function() compare("ticker") end)
+end
+
+ns.add("consumables", function(log)
+    consumables.log = log
+    if not consumables.started then
+        consumables.started = true
+        startConsumablesLog()
+    end
+end)
