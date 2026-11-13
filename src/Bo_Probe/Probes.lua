@@ -5,11 +5,6 @@
 -- "/probe <name>" (run.trigger is that name).
 local _, ns = ...
 
-ns.add("client", function(log)
-    log("build", GetBuildInfo())
-    log("project", WOW_PROJECT_ID, "gamepad", C_GamePad and C_GamePad.IsEnabled and C_GamePad.IsEnabled())
-end)
-
 -- Real-client answers for the simulator shim (sim/!BoSimShim) and for
 -- comparing wow-ui-sim with the client: gamepad mappings and configs, the
 -- APIs the shim fakes, widget methods and script types, and an inventory of
@@ -335,62 +330,6 @@ ns.add("record", function(log, run)
     end
 end)
 
--- Class macros: which spell data the rules can rely on. Every spellbook
--- entry with what the rules would ask: helpful/harmful (attack or cast on
--- others), self buff, passive, rank, low rank, power cost (mana = spell,
--- rage/energy = ability), override (self-replacing), talent, level.
-local function spellRow(log, index, bank)
-    local info = C_SpellBook.GetSpellBookItemInfo(index, bank)
-    if not info or not info.spellID then
-        log("item", index, info and info.itemType, info and info.name)
-        return
-    end
-    local id = info.spellID
-    local costs = {}
-    for _, cost in ipairs(C_Spell.GetSpellPowerCost(id) or {}) do
-        costs[#costs + 1] = tostring(cost.name or cost.type) .. "=" .. tostring(cost.cost or cost.minCost)
-    end
-    local function safe(fn, ...)
-        if type(fn) ~= "function" then return "missing" end
-        local ok, value = pcall(fn, ...)
-        if not ok then return "ERR" end
-        return value
-    end
-    log("spell", id, info.name, info.subName,
-        "harm", safe(C_Spell.IsSpellHarmful, id), "help", safe(C_Spell.IsSpellHelpful, id),
-        "self", safe(C_Spell.IsSelfBuff, id), "passive", info.isPassive,
-        "rank", safe(C_Spell.GetSpellSkillLineAbilityRank, id),
-        "low", safe(C_SpellBook.IsSpellBookItemLowRank, index, bank),
-        "cost", table.concat(costs, ","),
-        "override", safe(C_Spell.GetOverrideSpell, id),
-        "talent", safe(C_Spell.IsClassTalentSpell, id),
-        "level", safe(C_Spell.GetSpellLevelLearned, id))
-    local spell = C_Spell.GetSpellInfo(id)
-    log("info", id, "cast", spell and spell.castTime, "range", spell and spell.minRange, spell and spell.maxRange,
-        "cc", safe(C_Spell.IsSpellCrowdControl, id), "autoattack", safe(C_Spell.IsAutoAttackSpell, id))
-    -- The tooltip carries what no API answers: required form or stance,
-    -- "Melee Range", reagents, the rank's effect text.
-    local tooltip = C_TooltipInfo and C_TooltipInfo.GetSpellByID(id)
-    local texts = {}
-    for _, row in ipairs(tooltip and tooltip.lines or {}) do
-        texts[#texts + 1] = (row.leftText or "") .. (row.rightText and (" | " .. row.rightText) or "")
-    end
-    log("tooltip", id, table.concat(texts, " // "))
-end
-
-ns.add("spells", function(log)
-    local _, class = UnitClass("player")
-    log("player", class, UnitLevel("player"))
-    local bank = Enum.SpellBookSpellBank.Player
-    for line = 1, C_SpellBook.GetNumSpellBookSkillLines() do
-        local skill = C_SpellBook.GetSpellBookSkillLineInfo(line)
-        log("skillline", line, skill.name, skill.numSpellBookItems)
-        for index = skill.itemIndexOffset + 1, skill.itemIndexOffset + skill.numSpellBookItems do
-            spellRow(log, index, bank)
-        end
-    end
-end)
-
 -- Which attacks start auto attack on their own (then /startattack is
 -- redundant), and which buffs replace each other (aspects, armors, shields).
 -- From login on, every successful cast logs whether auto attack ran before
@@ -509,32 +448,6 @@ ns.add("melee", function(log, run)
     elseif not melee.verbose then
         log("melee log quiet")
         print("|cff88ccffProbe|r: melee log on (quiet); /probe melee prints each cast")
-    end
-end)
-
--- Talents (Forever uses the retail trait tree): every node with its spell,
--- so the rules see talent attacks the spellbook doesn't have yet.
-ns.add("talents", function(log)
-    local configID = C_ClassTalents.GetActiveConfigID()
-    local config = configID and C_Traits.GetConfigInfo(configID)
-    if not config then
-        log("no talent config")
-        return
-    end
-    for _, treeID in ipairs(config.treeIDs or {}) do
-        for _, nodeID in ipairs(C_Traits.GetTreeNodes(treeID)) do
-            local node = C_Traits.GetNodeInfo(configID, nodeID)
-            for _, entryID in ipairs(node and node.entryIDs or {}) do
-                local entry = C_Traits.GetEntryInfo(configID, entryID)
-                local def = entry and entry.definitionID and C_Traits.GetDefinitionInfo(entry.definitionID)
-                local id = def and def.spellID
-                if id then
-                    log("talent", id, C_Spell.GetSpellName(id), "ranks", node.ranksPurchased, node.maxRanks,
-                        "passive", C_Spell.IsSpellPassive(id), "harm", C_Spell.IsSpellHarmful(id),
-                        "help", C_Spell.IsSpellHelpful(id), "override", def.overriddenSpellID)
-                end
-            end
-        end
     end
 end)
 
