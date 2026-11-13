@@ -540,10 +540,11 @@ end)
 
 -- Trainer: everything a class trainer offers, also what needs a higher level
 -- and what is already learned. Logged once per class (BoProbeDB is per
--- account), and only from a full trainer: starting-zone trainers lack the
--- higher spells. Profession trainers are skipped. Showing all filters is
--- needed for the dump but gets in the way when playing, so it happens only
--- until the class is done, and the filters go back a second later.
+-- account), and only from a full class trainer: starting-zone trainers lack
+-- the higher spells; profession, weapon, riding and pet trainers are no
+-- class trainers. Showing all filters is needed for the dump but gets in the
+-- way when playing, so it happens only at class trainers until the class is
+-- done, and the filters go back a second later.
 ns.add("trainer", function(log)
     local frame = CreateFrame("Frame")
     frame:RegisterEvent("TRAINER_SHOW")
@@ -557,8 +558,30 @@ ns.add("trainer", function(log)
     BoProbeDB.trainerDone = type(BoProbeDB.trainerDone) == "table" and BoProbeDB.trainerDone or {}
     local done = BoProbeDB.trainerDone
     local busy = false
-    -- At TRAINER_SHOW the list is still empty (first run: 0 services), so
-    -- look a second after the show.
+
+    -- Spell names on the class tabs of the spellbook (line 1 is General).
+    local function classSpells()
+        local names = {}
+        for line = 2, C_SpellBook.GetNumSpellBookSkillLines() do
+            local skill = C_SpellBook.GetSpellBookSkillLineInfo(line)
+            for index = skill.itemIndexOffset + 1, skill.itemIndexOffset + skill.numSpellBookItems do
+                local info = C_SpellBook.GetSpellBookItemInfo(index, Enum.SpellBookSpellBank.Player)
+                if info and info.name then names[info.name] = true end
+            end
+        end
+        return names
+    end
+
+    -- A class trainer offers higher ranks of spells I know (ranks share the
+    -- name), which the default filters already show.
+    local function isClassTrainer()
+        local known = classSpells()
+        for i = 1, GetNumTrainerServices() do
+            if known[GetTrainerServiceInfo(i)] then return true end
+        end
+        return false
+    end
+
     local function dump()
         local count, top = GetNumTrainerServices(), 0
         for i = 1, count do
@@ -578,12 +601,21 @@ ns.add("trainer", function(log)
         end
         busy = false
     end
+
+    -- At TRAINER_SHOW the list is still empty (first run: 0 services), so
+    -- each step waits a second.
     frame:SetScript("OnEvent", function()
-        if busy or done[class] or IsTradeskillTrainer() then return end
+        if busy or done[class] then return end
         busy = true
-        for filter in pairs(DEFAULTS) do
-            SetTrainerServiceTypeFilter(filter, true)
-        end
-        C_Timer.After(1, dump)
+        C_Timer.After(1, function()
+            if not isClassTrainer() then
+                busy = false
+                return
+            end
+            for filter in pairs(DEFAULTS) do
+                SetTrainerServiceTypeFilter(filter, true)
+            end
+            C_Timer.After(1, dump)
+        end)
     end)
 end)
