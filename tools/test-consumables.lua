@@ -38,7 +38,8 @@ geterrorhandler=function() return function(e) io.stderr:write(e, "\n"); os.exit(
 InCombatLockdown=function() return false end
 GetNumMacros=function() return 50,0 end
 GetMacroIndexByName=function(n) return macros[n] and 1 or 0 end
-CreateMacro=function(n,_,b) macros[n]=b end
+local icons = {}
+CreateMacro=function(n,i,b) macros[n]=b; icons[n]=i end
 Constants={MacroConsts={MAX_ACCOUNT_MACROS=120}}
 print=function() end
 C_Timer={After=function() end}
@@ -86,4 +87,6 @@ assert(not macros["0C Weapon"]:find("/use 16"), "fishing pole must not be a targ
 bags[0] = { {itemID=13754,stackCount=5} } -- Raw Glossy Mightfish only: kept for cooking
 macros = {}; ns.updateConsumables()
 assert(not macros["0C Food"]:find("13754"), "raw fish must not be eaten")
+for name, icon in pairs(icons) do assert(icon ~= 134400, name .. " still has the question mark") end
+assert(icons["0B Open"] == 134433, "0B Open: clam icon")
 io.write("ok\n")

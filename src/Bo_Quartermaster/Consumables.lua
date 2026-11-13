@@ -23,16 +23,18 @@
 local _, ns = ...
 
 local PREFIX = "|cff88ccffQuartermaster:|r "
-local ICON = 134400 -- question mark: #showtooltip then shows the item
 local MAX_POTIONS = 3
+-- #showtooltip shows the item the macro uses; the macro's own icon shows
+-- only when no item fits, so it is a typical item of the kind instead of
+-- the question mark (icon file ids from wago.tools Item, Forever 70888).
 local MACROS = {
-    { name = "0C Food", kind = "food" },
-    { name = "0C Water", kind = "water" },
-    { name = "0C Health", kind = "health" },
-    { name = "0C Mana", kind = "mana" },
-    { name = "0C Bandage", kind = "bandage" },
-    { name = "0C Weapon", kind = "weapon" },
-    { name = "0B Open", kind = "open" },
+    { name = "0C Food", kind = "food", icon = 133964 },        -- Tough Hunk of Bread
+    { name = "0C Water", kind = "water", icon = 132794 },      -- Refreshing Spring Water
+    { name = "0C Health", kind = "health", icon = 135230 },    -- Minor Healthstone
+    { name = "0C Mana", kind = "mana", icon = 134104 },        -- Mana Agate
+    { name = "0C Bandage", kind = "bandage", icon = 133685 },  -- Linen Bandage
+    { name = "0C Weapon", kind = "weapon", icon = 135248 },    -- Rough Sharpening Stone
+    { name = "0B Open", kind = "open", icon = 134433 },        -- Big-mouth Clam
 }
 
 -- Weapon stones and oils on Forever 1.60.1.70888 (wago.tools ItemSparse):
@@ -261,6 +263,7 @@ local function trim(s)
 end
 
 local pending, queued = false, false
+local iconSet = {} -- macro name -> icon written this session
 
 local function update()
     if InCombatLockdown() or (MacroFrame and MacroFrame:IsShown()) then
@@ -279,9 +282,15 @@ local function update()
         local text = body(m.kind, ok and ids or {})
         local index = GetMacroIndexByName(m.name)
         if index and index > 0 then
-            if trim(GetMacroBody(index)) ~= text then EditMacro(index, nil, nil, text) end
+            -- Macros made before the icons existed keep the question mark,
+            -- so each session sets the icon once.
+            if trim(GetMacroBody(index)) ~= text or not iconSet[m.name] then
+                EditMacro(index, nil, m.icon, text)
+                iconSet[m.name] = true
+            end
         elseif account < Constants.MacroConsts.MAX_ACCOUNT_MACROS then
-            CreateMacro(m.name, ICON, text, false)
+            CreateMacro(m.name, m.icon, text, false)
+            iconSet[m.name] = true
             account = account + 1
             print(PREFIX .. "created " .. m.name)
         else
