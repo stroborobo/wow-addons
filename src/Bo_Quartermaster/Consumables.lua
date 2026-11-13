@@ -70,7 +70,9 @@ local function wellFed()
     for i = 1, 40 do
         local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
         if not aura then return false end
-        if ns.WELL_FED_BUFF_IDS[aura.spellId] then return true end
+        -- Forever's reworked foods use new aura ids (e.g. 1249519) that only
+        -- their icon gives away
+        if ns.WELL_FED_BUFF_IDS[aura.spellId] or ns.WELL_FED_ICON_IDS[aura.icon] then return true end
     end
     return false
 end
@@ -137,7 +139,8 @@ local function weaponTarget()
         if link then
             classID, subclassID = select(6, C_Item.GetItemInfoInstant(link))
         end
-        if classID == Enum.ItemClass.Weapon then
+        -- a fishing pole (subclass 20) sits in the main hand but takes no stone or oil
+        if classID == Enum.ItemClass.Weapon and subclassID ~= 20 then
             local enchant = C_PaperDollInfo.GetTemporaryEnchantmentInfo(slot)
             if not enchant then return slot, subclassID end
             if not soonest or enchant.remainingTimeMs < soonest then

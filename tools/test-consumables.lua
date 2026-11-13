@@ -18,7 +18,7 @@ local macros, created = {}, {}
 _G.NUM_BAG_SLOTS = 0
 C_Container = { GetContainerNumSlots=function(b) return bags[b] and #bags[b] or 0 end,
   GetContainerItemInfo=function(b,s) return bags[b][s] end }
-C_UnitAuras = { GetAuraDataByIndex=function(_,i) if fed and i==1 then return {spellId=18191} end end }
+C_UnitAuras = { GetAuraDataByIndex=function(_,i) if fed and i==1 then return fed end end }
 C_Item = { GetItemInfo=function(id) return nil,nil,nil,nil,1 end }
 UnitLevel=function() return 60 end
 local class, enchanted = "WARRIOR", {}
@@ -64,7 +64,14 @@ enchanted[17] = { remainingTimeMs = 60000 }; class = "PALADIN"; macros = {}
 ns.updateConsumables()
 check("0C Weapon", "#showtooltip\n/use item:20749\n/use 17")  -- paladin: oil, on what runs out first
 enchanted = {}; class = "WARRIOR"
-fed = true; macros = {}
+fed = { spellId = 18191 }; macros = {}
 ns.updateConsumables()
 check("0C Food", "#showtooltip\n/use item:1113")            -- Well Fed: no buff food, conjured next
+fed = { spellId = 1249519, icon = 133943 }; macros = {}      -- Forever food aura, known only by its icon
+ns.updateConsumables()
+check("0C Food", "#showtooltip\n/use item:1113")
+GetInventoryItemLink=function(_, slot) return ({ [16] = "pole" })[slot] end
+C_Item.GetItemInfoInstant=function() return 0,nil,nil,nil,nil,2,20 end
+macros = {}; ns.updateConsumables()
+assert(not macros["0C Weapon"]:find("/use 16"), "fishing pole must not be a target")
 io.write("ok\n")
