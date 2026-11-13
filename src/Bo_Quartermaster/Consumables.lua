@@ -24,17 +24,19 @@ local _, ns = ...
 
 local PREFIX = "|cff88ccffQuartermaster:|r "
 local MAX_POTIONS = 3
--- #showtooltip shows the item the macro uses; the macro's own icon shows
--- only when no item fits, so it is a typical item of the kind instead of
--- the question mark (icon file ids from wago.tools Item, Forever 70888).
+-- When no item fits, the macro names one that is not in the bags: the
+-- button then shows it greyed out with count 0, like any empty item button.
+-- That is the item this character last used the macro for, else `default`.
+-- `icon` (the same item's icon) shows only if both are in the bags but don't
+-- fit (e.g. buff food while Well Fed); ids from wago.tools Item, Forever 70888.
 local MACROS = {
-    { name = "0C Food", kind = "food", icon = 133964 },        -- Tough Hunk of Bread
-    { name = "0C Water", kind = "water", icon = 132794 },      -- Refreshing Spring Water
-    { name = "0C Health", kind = "health", icon = 135230 },    -- Minor Healthstone
-    { name = "0C Mana", kind = "mana", icon = 134104 },        -- Mana Agate
-    { name = "0C Bandage", kind = "bandage", icon = 133685 },  -- Linen Bandage
-    { name = "0C Weapon", kind = "weapon", icon = 135248 },    -- Rough Sharpening Stone
-    { name = "0B Open", kind = "open", icon = 134433 },        -- Big-mouth Clam
+    { name = "0C Food", kind = "food", default = 4540, icon = 133964 },        -- Tough Hunk of Bread
+    { name = "0C Water", kind = "water", default = 159, icon = 132794 },       -- Refreshing Spring Water
+    { name = "0C Health", kind = "health", default = 5512, icon = 135230 },    -- Minor Healthstone
+    { name = "0C Mana", kind = "mana", default = 5514, icon = 134104 },        -- Mana Agate
+    { name = "0C Bandage", kind = "bandage", default = 1251, icon = 133685 },  -- Linen Bandage
+    { name = "0C Weapon", kind = "weapon", default = 2862, icon = 135248 },    -- Rough Sharpening Stone
+    { name = "0B Open", kind = "open", default = 7973, icon = 134433 },        -- Big-mouth Clam
 }
 
 -- Weapon stones and oils on Forever 1.60.1.70888 (wago.tools ItemSparse):
@@ -248,9 +250,26 @@ local NOTHING = { food = "food", water = "water", health = "healthstone or heali
     mana = "mana gem or mana potion", bandage = "bandage",
     weapon = "stone or oil for the equipped weapons", open = "unlocked box or clam" }
 
-local function body(kind, ids)
-    if #ids == 0 then
-        return '#showtooltip\n/run print("Quartermaster: no ' .. NOTHING[kind] .. ' in the bags")'
+-- kind -> item id this character's macro last used, kept across sessions
+local function lastItems()
+    BoQuartermasterDB = BoQuartermasterDB or {}
+    BoQuartermasterDB.lastItem = BoQuartermasterDB.lastItem or {}
+    local key = UnitName("player") .. "-" .. GetRealmName()
+    BoQuartermasterDB.lastItem[key] = BoQuartermasterDB.lastItem[key] or {}
+    return BoQuartermasterDB.lastItem[key]
+end
+
+local function body(m, ids, counts, last)
+    if #ids > 0 then
+        last[m.kind] = ids[1]
+    else
+        local message = '/run print("Quartermaster: no ' .. NOTHING[m.kind] .. ' in the bags")'
+        for _, id in ipairs({ last[m.kind] or m.default, m.default }) do
+            if not counts[id] then
+                return "#showtooltip item:" .. id .. "\n/use item:" .. id .. "\n" .. message
+            end
+        end
+        return "#showtooltip\n" .. message
     end
     local lines = { "#showtooltip" }
     for _, id in ipairs(ids) do lines[#lines + 1] = "/use item:" .. id end
@@ -274,12 +293,12 @@ local function update()
     local account = GetNumMacros()
     if account == 0 then return end -- macros not loaded yet
     local counts, openable = bagContents()
-    local fed = wellFed()
+    local fed, last = wellFed(), lastItems()
     for _, m in ipairs(MACROS) do
         -- One kind failing must not stop the others; the error still
         -- reaches the error handler (BugGrabber).
         local ok, ids = xpcall(function() return pick(m.kind, counts, fed, openable) end, geterrorhandler())
-        local text = body(m.kind, ok and ids or {})
+        local text = body(m, ok and ids or {}, counts, last)
         local index = GetMacroIndexByName(m.name)
         if index and index > 0 then
             -- Macros made before the icons existed keep the question mark,

@@ -26,6 +26,8 @@ C_Container = { GetContainerNumSlots=function(b) return bags[b] and #bags[b] or 
 C_UnitAuras = { GetAuraDataByIndex=function(_,i) if fed and i==1 then return fed end end }
 C_Item = { GetItemInfo=function(id) return nil,nil,nil,nil,1 end }
 UnitLevel=function() return 60 end
+UnitName=function() return "Tester" end
+GetRealmName=function() return "Realm" end
 local class, enchanted = "WARRIOR", {}
 UnitClass=function() return "Warrior", class end
 -- main hand: a sword (subclass 7), off hand: a mace (subclass 4)
@@ -65,7 +67,8 @@ check("0B Open", "#showtooltip\n/use item:7973")            -- the clam; the loc
 lockedSlot = nil; macros = {}; ns.updateConsumables()
 check("0B Open", "#showtooltip\n/use item:4632")            -- once picked, the box comes first
 lockedSlot = 16; macros = {}; ns.updateConsumables()
-check("0C Bandage", '#showtooltip\n/run print("Quartermaster: no bandage in the bags")')
+-- nothing fits: the default item, greyed out because it is not in the bags
+check("0C Bandage", '#showtooltip item:1251\n/use item:1251\n/run print("Quartermaster: no bandage in the bags")')
 check("0C Weapon", "#showtooltip\n/use item:12404\n/use 16")  -- warrior: stone for the sword
 enchanted[16] = { remainingTimeMs = 600000 }; macros = {}
 ns.updateConsumables()
@@ -89,4 +92,13 @@ macros = {}; ns.updateConsumables()
 assert(not macros["0C Food"]:find("13754"), "raw fish must not be eaten")
 for name, icon in pairs(icons) do assert(icon ~= 134400, name .. " still has the question mark") end
 assert(icons["0B Open"] == 134433, "0B Open: clam icon")
+-- empty bags: the item last used, not the default
+bags[0] = {}; macros = {}; ns.updateConsumables()
+check("0C Water", '#showtooltip item:8079\n/use item:8079\n/run print("Quartermaster: no water in the bags")')
+-- Well Fed with only buff food left: the buff food is in the bags, so the
+-- default stands in rather than an item a press would eat
+bags[0] = { {itemID=13935,stackCount=5} }; fed = false; macros = {}; ns.updateConsumables()
+check("0C Food", "#showtooltip\n/use item:13935")
+fed = { spellId = 18191 }; macros = {}; ns.updateConsumables()
+check("0C Food", '#showtooltip item:4540\n/use item:4540\n/run print("Quartermaster: no food in the bags")')
 io.write("ok\n")
