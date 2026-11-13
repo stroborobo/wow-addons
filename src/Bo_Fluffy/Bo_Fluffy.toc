@@ -1,0 +1,7 @@
+## Interface: 16001
+## Category-enUS: Bo's stuff
+## Title: Fluffy
+## Notes: Brings back each character's companion pet; a dismissed pet stays away
+## Version: 0.1
+## SavedVariables: BoFluffyDB
+Fluffy.lua
