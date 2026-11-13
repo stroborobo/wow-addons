@@ -11,6 +11,10 @@
 --     one press may use stone and potion together (separate cooldowns).
 --   Mana: the best mana gem, then up to three potions, the same way.
 --   Bandage: the biggest one the First Aid skill allows.
+--   Weapon: a stone or oil for the first weapon without a temporary
+--     enchant (both have one: the one that runs out first); casters and
+--     Paladins oil first, the others the stone that fits the weapon
+--     first. Never confirms the "replace enchant" popup: Bo decides.
 -- Ties: fewer copies first, to clear bag slots.
 local _, ns = ...
 
@@ -23,7 +27,30 @@ local MACROS = {
     { name = "0C Health", kind = "health" },
     { name = "0C Mana", kind = "mana" },
     { name = "0C Bandage", kind = "bandage" },
+    { name = "0C Weapon", kind = "weapon" },
 }
+
+-- Weapon stones and oils on Forever 1.60.1.70888 (wago.tools ItemSparse):
+-- item id -> kind and tier (higher is better). Left out: Consecrated and
+-- Blessed (undead only), Blackfathom (one dungeon). Elemental Sharpening
+-- Stone fits blunt weapons too.
+local ENHANCEMENTS = {
+    [2862] = { "sharp", 1 }, [287978] = { "sharp", 1 }, [2863] = { "sharp", 2 },
+    [2871] = { "sharp", 3 }, [7964] = { "sharp", 4 }, [12404] = { "sharp", 5 },
+    [3239] = { "blunt", 1 }, [3240] = { "blunt", 2 }, [3241] = { "blunt", 3 },
+    [7965] = { "blunt", 4 }, [12643] = { "blunt", 5 },
+    [18262] = { "any", 6 }, [287980] = { "any", 6 },
+    [20744] = { "oil", 1 }, [20745] = { "oil", 2 }, [20746] = { "oil", 3 },
+    [287979] = { "oil", 3 }, [20747] = { "oil", 4 }, [20750] = { "oil", 4 },
+    [20748] = { "oil", 5 }, [20749] = { "oil", 5 },
+}
+-- Weapon subclass ids: edged weapons take sharpening stones, the others
+-- weightstones. TODO(fix): fist weapons counted as blunt from memory;
+-- check in game when a character uses one.
+local SHARP = { [0] = true, [1] = true, [6] = true, [7] = true, [8] = true, [15] = true }
+local BLUNT = { [4] = true, [5] = true, [10] = true, [13] = true }
+local OIL_FIRST = { MAGE = true, PRIEST = true, WARLOCK = true, PALADIN = true,
+    DRUID = true, SHAMAN = true }
 
 -- Item id -> count over the backpack and the bags.
 local function bagContents()
@@ -98,6 +125,50 @@ local function best(list, n)
     return ids
 end
 
+-- The weapon to treat: slot 16 or 17 holding a weapon, the first without a
+-- temporary enchant, else the one whose enchant runs out first.
+local function weaponTarget()
+    local target, soonest
+    for _, slot in ipairs({ 16, 17 }) do
+        local link = GetInventoryItemLink("player", slot)
+        local classID, subclassID
+        if link then
+            classID, subclassID = select(6, C_Item.GetItemInfoInstant(link))
+        end
+        if classID == Enum.ItemClass.Weapon then
+            local enchant = C_PaperDollInfo.GetTemporaryEnchantmentInfo(slot)
+            if not enchant then return slot, subclassID end
+            if not soonest or enchant.remainingTimeMs < soonest then
+                target, soonest = { slot, subclassID }, enchant.remainingTimeMs
+            end
+        end
+    end
+    if target then return target[1], target[2] end
+end
+
+local function weaponPick(counts)
+    local slot, subclass = weaponTarget()
+    if not slot then return {} end
+    local _, class = UnitClass("player")
+    local stoneKind = SHARP[subclass] and "sharp" or BLUNT[subclass] and "blunt"
+    local list = {}
+    for id, count in pairs(counts) do
+        local e = ENHANCEMENTS[id]
+        if e and usable(id) then
+            local stone = e[1] == "any" or e[1] == stoneKind
+            if stone or e[1] == "oil" then
+                local preferred = (e[1] == "oil") == (OIL_FIRST[class] or false)
+                -- "buff" ranks the preferred kind first, as buff food does
+                list[#list + 1] = { id = id, buff = preferred, conjured = false,
+                    amount = e[2], count = count }
+            end
+        end
+    end
+    local ids = best(list, 1)
+    ids.slot = slot
+    return ids
+end
+
 local function pick(kind, counts, fed)
     if kind == "food" or kind == "water" then
         local list = {}
@@ -132,11 +203,14 @@ local function pick(kind, counts, fed)
             end
         end
         return best(list, 1)
+    elseif kind == "weapon" then
+        return weaponPick(counts)
     end
 end
 
 local NOTHING = { food = "food", water = "water", health = "healthstone or healing potion",
-    mana = "mana gem or mana potion", bandage = "bandage" }
+    mana = "mana gem or mana potion", bandage = "bandage",
+    weapon = "stone or oil for the equipped weapons" }
 
 local function body(kind, ids)
     if #ids == 0 then
@@ -144,6 +218,7 @@ local function body(kind, ids)
     end
     local lines = { "#showtooltip" }
     for _, id in ipairs(ids) do lines[#lines + 1] = "/use item:" .. id end
+    if ids.slot then lines[#lines + 1] = "/use " .. ids.slot end
     return table.concat(lines, "\n")
 end
 
@@ -194,6 +269,8 @@ frame:RegisterEvent("PLAYER_LEVEL_UP")
 frame:RegisterEvent("PLAYER_REGEN_ENABLED")
 frame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 frame:RegisterEvent("SKILL_LINES_CHANGED")
+frame:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
+frame:RegisterUnitEvent("UNIT_INVENTORY_CHANGED", "player") -- temporary enchants
 frame:RegisterUnitEvent("UNIT_AURA", "player")
 local fedBefore
 frame:SetScript("OnEvent", function(_, event)

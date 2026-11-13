@@ -11,6 +11,7 @@ local bags = { [0] = {
   {itemID=9421,stackCount=1},  -- Major Healthstone
   {itemID=13446,stackCount=2}, {itemID=929,stackCount=4}, {itemID=858,stackCount=1}, {itemID=118,stackCount=9},
   {itemID=13444,stackCount=1}, {itemID=8008,stackCount=1},
+  {itemID=12404,stackCount=2}, {itemID=12643,stackCount=2}, {itemID=20749,stackCount=1},
 } }
 local fed = false
 local macros, created = {}, {}
@@ -20,6 +21,13 @@ C_Container = { GetContainerNumSlots=function(b) return bags[b] and #bags[b] or 
 C_UnitAuras = { GetAuraDataByIndex=function(_,i) if fed and i==1 then return {spellId=18191} end end }
 C_Item = { GetItemInfo=function(id) return nil,nil,nil,nil,1 end }
 UnitLevel=function() return 60 end
+local class, enchanted = "WARRIOR", {}
+UnitClass=function() return "Warrior", class end
+-- main hand: a sword (subclass 7), off hand: a mace (subclass 4)
+GetInventoryItemLink=function(_, slot) return ({ [16] = "sword", [17] = "mace" })[slot] end
+Enum={ItemClass={Weapon=2}}
+C_Item.GetItemInfoInstant=function(link) return 0,nil,nil,nil,nil,2,({sword=7,mace=4})[link] end
+C_PaperDollInfo={GetTemporaryEnchantmentInfo=function(slot) return enchanted[slot] end}
 GetNumSkillLines=function() return 0 end
 InCombatLockdown=function() return false end
 GetNumMacros=function() return 50,0 end
@@ -47,6 +55,14 @@ check("0C Water", "#showtooltip\n/use item:8079")           -- conjured first
 check("0C Health", "#showtooltip\n/use item:9421\n/use item:13446\n/use item:929\n/use item:858")
 check("0C Mana", "#showtooltip\n/use item:8008\n/use item:13444")
 check("0C Bandage", '#showtooltip\n/run print("Quartermaster: no bandage in the bags")')
+check("0C Weapon", "#showtooltip\n/use item:12404\n/use 16")  -- warrior: stone for the sword
+enchanted[16] = { remainingTimeMs = 600000 }; macros = {}
+ns.updateConsumables()
+check("0C Weapon", "#showtooltip\n/use item:12643\n/use 17")  -- next free weapon: the mace
+enchanted[17] = { remainingTimeMs = 60000 }; class = "PALADIN"; macros = {}
+ns.updateConsumables()
+check("0C Weapon", "#showtooltip\n/use item:20749\n/use 17")  -- paladin: oil, on what runs out first
+enchanted = {}; class = "WARRIOR"
 fed = true; macros = {}
 ns.updateConsumables()
 check("0C Food", "#showtooltip\n/use item:1113")            -- Well Fed: no buff food, conjured next
