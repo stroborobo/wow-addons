@@ -544,26 +544,30 @@ ns.add("trainer", function(log)
     local frame = CreateFrame("Frame")
     frame:RegisterEvent("TRAINER_SHOW")
     frame:RegisterEvent("TRAINER_UPDATE")
-    local pending = false
+    -- Blizzard's defaults; restoring them, not the state found, also undoes
+    -- earlier probe versions that left "used" switched on.
+    local DEFAULTS = { available = true, unavailable = true, used = false }
+    local busy = false
     -- At TRAINER_SHOW the list is still empty (first run: 0 services), so
-    -- dump a second after the last show or update.
+    -- dump a second after the show, then set the filters back: showing
+    -- learned spells in the trainer gets in the way when playing.
     local function dump()
-        pending = false
         log("trainer", UnitName("npc"), GetNumTrainerServices())
         for i = 1, GetNumTrainerServices() do
             local name, kind, _, reqLevel, subText = GetTrainerServiceInfo(i)
             log("service", i, name, subText, kind, "level", reqLevel, "cost", (GetTrainerServiceCost(i)))
         end
+        for filter, on in pairs(DEFAULTS) do
+            SetTrainerServiceTypeFilter(filter, on)
+        end
+        busy = false
     end
     frame:SetScript("OnEvent", function(_, event)
-        if event == "TRAINER_SHOW" then
-            for _, filter in ipairs({ "available", "unavailable", "used" }) do
-                SetTrainerServiceTypeFilter(filter, true)
-            end
+        if event ~= "TRAINER_SHOW" or busy then return end
+        busy = true
+        for filter in pairs(DEFAULTS) do
+            SetTrainerServiceTypeFilter(filter, true)
         end
-        if not pending then
-            pending = true
-            C_Timer.After(1, dump)
-        end
+        C_Timer.After(1, dump)
     end)
 end)
