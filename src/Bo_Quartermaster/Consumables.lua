@@ -15,6 +15,8 @@
 --     enchant (both have one: the one that runs out first); casters and
 --     Paladins oil first, the others the stone that fits the weapon
 --     first. Never confirms the "replace enchant" popup: Bo decides.
+--   Open: the first item in the bags that holds loot (clams, opened
+--     lockboxes); a still locked box stays out until it is picked.
 -- Ties: fewer copies first, to clear bag slots.
 local _, ns = ...
 
@@ -28,6 +30,7 @@ local MACROS = {
     { name = "0C Mana", kind = "mana" },
     { name = "0C Bandage", kind = "bandage" },
     { name = "0C Weapon", kind = "weapon" },
+    { name = "0C Open", kind = "open" },
 }
 
 -- Weapon stones and oils on Forever 1.60.1.70888 (wago.tools ItemSparse):
@@ -52,18 +55,31 @@ local BLUNT = { [4] = true, [5] = true, [10] = true, [13] = true }
 local OIL_FIRST = { MAGE = true, PRIEST = true, WARLOCK = true, PALADIN = true,
     DRUID = true, SHAMAN = true }
 
--- Item id -> count over the backpack and the bags.
+-- A locked box reports loot too (unverified); its tooltip says "Locked".
+local function isLocked(bag, slot)
+    local tip = C_TooltipInfo and C_TooltipInfo.GetBagItem(bag, slot)
+    for _, l in ipairs(tip and tip.lines or {}) do
+        if l.leftText == (LOCKED or "Locked") then return true end
+    end
+    return false
+end
+
+-- Item id -> count over the backpack and the bags, and the first item that
+-- can be opened.
 local function bagContents()
-    local counts = {}
+    local counts, openable = {}, nil
     for bag = 0, NUM_BAG_SLOTS do
         for slot = 1, C_Container.GetContainerNumSlots(bag) do
             local info = C_Container.GetContainerItemInfo(bag, slot)
             if info and info.itemID then
                 counts[info.itemID] = (counts[info.itemID] or 0) + (info.stackCount or 1)
+                if not openable and info.hasLoot and not isLocked(bag, slot) then
+                    openable = info.itemID
+                end
             end
         end
     end
-    return counts
+    return counts, openable
 end
 
 local function wellFed()
@@ -183,7 +199,7 @@ local function weaponPick(counts)
     return ids
 end
 
-local function pick(kind, counts, fed)
+local function pick(kind, counts, fed, openable)
     if kind == "food" or kind == "water" then
         local list = {}
         for _, c in ipairs(foodOrWater(counts, kind == "water")) do
@@ -219,12 +235,14 @@ local function pick(kind, counts, fed)
         return best(list, 1)
     elseif kind == "weapon" then
         return weaponPick(counts)
+    elseif kind == "open" then
+        return { openable }
     end
 end
 
 local NOTHING = { food = "food", water = "water", health = "healthstone or healing potion",
     mana = "mana gem or mana potion", bandage = "bandage",
-    weapon = "stone or oil for the equipped weapons" }
+    weapon = "stone or oil for the equipped weapons", open = "unlocked box or clam" }
 
 local function body(kind, ids)
     if #ids == 0 then
@@ -250,11 +268,12 @@ local function update()
     pending = false
     local account = GetNumMacros()
     if account == 0 then return end -- macros not loaded yet
-    local counts, fed = bagContents(), wellFed()
+    local counts, openable = bagContents()
+    local fed = wellFed()
     for _, m in ipairs(MACROS) do
         -- One kind failing must not stop the others; the error still
         -- reaches the error handler (BugGrabber).
-        local ok, ids = xpcall(function() return pick(m.kind, counts, fed) end, geterrorhandler())
+        local ok, ids = xpcall(function() return pick(m.kind, counts, fed, openable) end, geterrorhandler())
         local text = body(m.kind, ok and ids or {})
         local index = GetMacroIndexByName(m.name)
         if index and index > 0 then

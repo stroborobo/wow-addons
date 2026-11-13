@@ -550,12 +550,15 @@ end)
 --   * pressPairs: two different items cast within 0.5 s, e.g. healthstone and
 --     potion from one press; itemCasts counts all item casts for comparison.
 --   * wellFed: Well Fed aura ids with their icon (Quartermaster's table).
+--   * openable: bag items that report loot or say "Locked" in the tooltip,
+--     as "name: hasLoot, locked"; does a locked lockbox report loot (0C Open
+--     keeps it out by the tooltip), and does picking it change the state?
 local consumables = { started = false }
 
 local function startConsumables()
     local store = ns.store("consumables")
     for _, key in ipairs({ "enchantSeen", "enchantSeconds", "permanentChanged", "replaceEnchant",
-        "pressPairs", "itemCasts", "wellFed" }) do
+        "pressPairs", "itemCasts", "wellFed", "openable" }) do
         store[key] = type(store[key]) == "table" and store[key] or {}
     end
     local function count(tbl, key)
@@ -605,6 +608,17 @@ local function startConsumables()
                 if info and info.itemID then
                     local _, spellID = C_Item.GetItemSpell(info.itemID)
                     if spellID then itemSpells[spellID] = info.itemName or info.hyperlink end
+                    local locked = false
+                    local tip = C_TooltipInfo and C_TooltipInfo.GetBagItem(bag, slot)
+                    for _, l in ipairs(tip and tip.lines or {}) do
+                        if l.leftText == (LOCKED or "Locked") then locked = true end
+                    end
+                    if info.hasLoot or locked then
+                        local key = string.format("%s: hasLoot %s, locked %s",
+                            tostring(info.itemName or info.itemID), tostring(info.hasLoot), tostring(locked))
+                        if not store.openable[key] then remember("openable", key) end
+                        store.openable[key] = true
+                    end
                 end
             end
         end

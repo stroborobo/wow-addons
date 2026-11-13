@@ -12,7 +12,12 @@ local bags = { [0] = {
   {itemID=13446,stackCount=2}, {itemID=929,stackCount=4}, {itemID=858,stackCount=1}, {itemID=118,stackCount=9},
   {itemID=13444,stackCount=1}, {itemID=8008,stackCount=1},
   {itemID=12404,stackCount=2}, {itemID=12643,stackCount=2}, {itemID=20749,stackCount=1},
+  {itemID=4632,stackCount=1,hasLoot=true},  -- Ornate Bronze Lockbox, still locked
+  {itemID=7973,stackCount=3,hasLoot=true},  -- Big-mouth Clam
 } }
+local lockedSlot = 16
+C_TooltipInfo = { GetBagItem=function(_, slot)
+  return { lines = { { leftText = slot == lockedSlot and "Locked" or "Junk" } } } end }
 local fed = false
 local macros, created = {}, {}
 _G.NUM_BAG_SLOTS = 0
@@ -55,6 +60,10 @@ check("0C Food", "#showtooltip\n/use item:13935")           -- buff food first
 check("0C Water", "#showtooltip\n/use item:8079")           -- conjured first
 check("0C Health", "#showtooltip\n/use item:9421\n/use item:13446\n/use item:929\n/use item:858")
 check("0C Mana", "#showtooltip\n/use item:8008\n/use item:13444")
+check("0C Open", "#showtooltip\n/use item:7973")            -- the clam; the locked box stays out
+lockedSlot = nil; macros = {}; ns.updateConsumables()
+check("0C Open", "#showtooltip\n/use item:4632")            -- once picked, the box comes first
+lockedSlot = 16; macros = {}; ns.updateConsumables()
 check("0C Bandage", '#showtooltip\n/run print("Quartermaster: no bandage in the bags")')
 check("0C Weapon", "#showtooltip\n/use item:12404\n/use 16")  -- warrior: stone for the sword
 enchanted[16] = { remainingTimeMs = 600000 }; macros = {}
