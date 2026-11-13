@@ -551,7 +551,7 @@ end)
 --     potion from one press; itemCasts counts all item casts for comparison.
 --   * wellFed: Well Fed aura ids with their icon (Quartermaster's table).
 --   * openable: bag items that report loot or say "Locked" in the tooltip,
---     as "name: hasLoot, locked"; does a locked lockbox report loot (0C Open
+--     as "name: hasLoot, locked"; does a locked lockbox report loot (0B Open
 --     keeps it out by the tooltip), and does picking it change the state?
 local consumables = { started = false }
 

@@ -60,9 +60,9 @@ check("0C Food", "#showtooltip\n/use item:13935")           -- buff food first
 check("0C Water", "#showtooltip\n/use item:8079")           -- conjured first
 check("0C Health", "#showtooltip\n/use item:9421\n/use item:13446\n/use item:929\n/use item:858")
 check("0C Mana", "#showtooltip\n/use item:8008\n/use item:13444")
-check("0C Open", "#showtooltip\n/use item:7973")            -- the clam; the locked box stays out
+check("0B Open", "#showtooltip\n/use item:7973")            -- the clam; the locked box stays out
 lockedSlot = nil; macros = {}; ns.updateConsumables()
-check("0C Open", "#showtooltip\n/use item:4632")            -- once picked, the box comes first
+check("0B Open", "#showtooltip\n/use item:4632")            -- once picked, the box comes first
 lockedSlot = 16; macros = {}; ns.updateConsumables()
 check("0C Bandage", '#showtooltip\n/run print("Quartermaster: no bandage in the bags")')
 check("0C Weapon", "#showtooltip\n/use item:12404\n/use 16")  -- warrior: stone for the sword

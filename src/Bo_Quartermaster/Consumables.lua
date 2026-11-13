@@ -15,8 +15,10 @@
 --     enchant (both have one: the one that runs out first); casters and
 --     Paladins oil first, the others the stone that fits the weapon
 --     first. Never confirms the "replace enchant" popup: Bo decides.
---   Open: the first item in the bags that holds loot (clams, opened
---     lockboxes); a still locked box stays out until it is picked.
+--   Open ("0B Open": clams and boxes are no Consumables in the game's item
+--     classes, and every character gets them): the first item in the bags
+--     that holds loot (clams, opened lockboxes); a still locked box stays
+--     out until it is picked.
 -- Ties: fewer copies first, to clear bag slots.
 local _, ns = ...
 
@@ -30,7 +32,7 @@ local MACROS = {
     { name = "0C Mana", kind = "mana" },
     { name = "0C Bandage", kind = "bandage" },
     { name = "0C Weapon", kind = "weapon" },
-    { name = "0C Open", kind = "open" },
+    { name = "0B Open", kind = "open" },
 }
 
 -- Weapon stones and oils on Forever 1.60.1.70888 (wago.tools ItemSparse):
