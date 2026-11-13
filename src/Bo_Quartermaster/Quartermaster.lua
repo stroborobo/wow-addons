@@ -157,9 +157,13 @@ local function minimapButton()
     place()
 end
 
--- Weapons macro: the character's weapons as one macro, Bo's template style
--- (/equip lines, no conditions), e.g. to switch back after fishing. Taken
--- from what is equipped when Bo clicks the button in the character frame.
+-- Weapons macro: two weapon sets in one macro, Bo's template style
+-- (/equip lines, no conditions): two-hander first, then one-hander, then
+-- shield or off-hand. Clicking it swaps between the sets: the client works
+-- the lines in order and the items still moving block the later lines.
+-- The button stores what is equipped into the matching set and keeps the
+-- other one, so saving with the one-hander keeps the two-hander and back.
+-- The sets live in BoQuartermasterDB per character, not in the macro text.
 local WEAPONS_MACRO = "0B Weapons"
 
 -- Account macros come first and GetMacroIndexByName returns the first
@@ -172,9 +176,27 @@ local function characterMacroIndex(name)
     end
 end
 
-local function equippedName(slot)
+local function equipped(slot)
     local link = GetInventoryItemLink("player", slot)
-    return link and link:match("%[(.-)%]")
+    if not link then return end
+    local _, _, _, equipLoc = C_Item.GetItemInfoInstant(link)
+    return link:match("%[(.-)%]"), equipLoc
+end
+
+local function weaponSets()
+    BoQuartermasterDB.weapons = BoQuartermasterDB.weapons or {}
+    local key = UnitName("player") .. "-" .. GetRealmName()
+    BoQuartermasterDB.weapons[key] = BoQuartermasterDB.weapons[key] or {}
+    return BoQuartermasterDB.weapons[key]
+end
+
+local function weaponsBody(sets)
+    local lines = { "#showtooltip" }
+    if sets.twoHand then lines[#lines + 1] = "/equip " .. sets.twoHand end
+    if sets.mainHand then lines[#lines + 1] = "/equip " .. sets.mainHand end
+    -- equipslot: a second one-hand weapon would otherwise go to the main hand
+    if sets.offHand then lines[#lines + 1] = "/equipslot 17 " .. sets.offHand end
+    return table.concat(lines, "\n")
 end
 
 local function rememberWeapons()
@@ -182,16 +204,19 @@ local function rememberWeapons()
         print(PREFIX .. "not in combat; try again after the fight")
         return
     end
-    local main, off = equippedName(16), equippedName(17)
+    local main, mainLoc = equipped(16)
+    local off = equipped(17)
     if not main and not off then
         print(PREFIX .. "no weapon equipped, " .. WEAPONS_MACRO .. " unchanged")
         return
     end
-    local lines = { "#showtooltip" }
-    if main then lines[#lines + 1] = "/equip " .. main end
-    -- equipslot: a second one-hand weapon would otherwise go to the main hand
-    if off then lines[#lines + 1] = "/equipslot 17 " .. off end
-    local body = table.concat(lines, "\n")
+    local sets = weaponSets()
+    if mainLoc == "INVTYPE_2HWEAPON" then
+        sets.twoHand = main
+    else
+        sets.mainHand, sets.offHand = main, off
+    end
+    local body = weaponsBody(sets)
     local index = characterMacroIndex(WEAPONS_MACRO)
     if index then
         EditMacro(index, nil, nil, body)
@@ -203,7 +228,9 @@ local function rememberWeapons()
         end
         CreateMacro(WEAPONS_MACRO, ICON, body, true)
     end
-    print(PREFIX .. WEAPONS_MACRO .. " = " .. table.concat({ main, off }, " + "))
+    local function show(name) return name or "-" end
+    print(PREFIX .. WEAPONS_MACRO .. ": two-hand " .. show(sets.twoHand)
+        .. "; one-hand " .. show(sets.mainHand) .. " + " .. show(sets.offHand))
 end
 
 -- Left of the main hand slot at the bottom of the character frame.
