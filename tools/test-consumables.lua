@@ -74,4 +74,7 @@ GetInventoryItemLink=function(_, slot) return ({ [16] = "pole" })[slot] end
 C_Item.GetItemInfoInstant=function() return 0,nil,nil,nil,nil,2,20 end
 macros = {}; ns.updateConsumables()
 assert(not macros["0C Weapon"]:find("/use 16"), "fishing pole must not be a target")
+bags[0] = { {itemID=13754,stackCount=5} } -- Raw Glossy Mightfish only: kept for cooking
+macros = {}; ns.updateConsumables()
+assert(not macros["0C Food"]:find("13754"), "raw fish must not be eaten")
 io.write("ok\n")

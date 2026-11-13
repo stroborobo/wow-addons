@@ -96,13 +96,22 @@ local function usable(id, zones)
     return minLevel ~= nil and minLevel <= UnitLevel("player")
 end
 
+-- Raw fish is edible but meant for cooking, so the macro never eats it: the
+-- "Raw" fish of the food data (Raw Black Truffle is no fish and stays).
+local RAW_FISH = {
+    [6291] = true, [6308] = true, [13754] = true, [21153] = true, [6317] = true,
+    [6289] = true, [8365] = true, [13759] = true, [6361] = true, [13758] = true,
+    [6362] = true, [21071] = true, [6303] = true, [8959] = true, [4603] = true,
+    [13756] = true, [13760] = true, [13889] = true, [13755] = true,
+}
+
 -- Candidates as { id, buff, conjured, amount, count }; percent restores
 -- count as bigger than any flat one, as in Connoisseur.
 local function foodOrWater(counts, water)
     local list = {}
     for id, count in pairs(counts) do
         local d = ns.FOOD_AND_WATER[id]
-        if d then
+        if d and not RAW_FISH[id] then
             local percent, amount = d[2], d[3]
             if water then percent, amount = d[4], d[5] end
             if (percent > 0 or amount > 0) and usable(id, d[6]) then
