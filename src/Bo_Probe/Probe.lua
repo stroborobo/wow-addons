@@ -3,6 +3,8 @@
 -- writes to SavedVariables only on /reload or logout. So the loop is: agent
 -- edits Probes.lua, player types /reload, agent reads the SavedVariables file.
 -- Trimming to MAX_RUNS happens when a run starts, so it needs no restart.
+-- Runs suit short tests (log in, read, done). A probe that measures over days
+-- keeps its answers in its own store instead (ns.store), which never rotates.
 local ADDON, ns = ...
 
 local MAX_RUNS = 5 -- older runs are dropped so the file stays small
@@ -38,6 +40,26 @@ local probes = {}
 -- is the current run record (for probes that keep logging later, e.g. traces).
 function ns.add(name, fn)
     probes[#probes + 1] = { name = name, fn = fn }
+end
+
+-- The probe's own table in BoProbeDB.results, kept across runs: a probe
+-- writes what it wants to know there (counts, first sightings), so the file
+-- stays small without dropping rare events.
+function ns.store(name)
+    local results = BoProbeDB.results
+    results[name] = type(results[name]) == "table" and results[name] or {}
+    return results[name]
+end
+
+-- Appends a dated line to store.recent, keeping the newest max: the order of
+-- events, for what can only be inferred from one event and the next.
+function ns.remember(store, max, ...)
+    store.recent = type(store.recent) == "table" and store.recent or {}
+    local recent = store.recent
+    recent[#recent + 1] = date("%Y-%m-%d %H:%M:%S ") .. line(...)
+    while #recent > max do
+        table.remove(recent, 1)
+    end
 end
 
 local function newRun(trigger)
@@ -111,6 +133,7 @@ frame:RegisterEvent("PLAYER_LOGIN")
 frame:SetScript("OnEvent", function()
     BoProbeDB = type(BoProbeDB) == "table" and BoProbeDB or {}
     BoProbeDB.runs = type(BoProbeDB.runs) == "table" and BoProbeDB.runs or {}
+    BoProbeDB.results = type(BoProbeDB.results) == "table" and BoProbeDB.results or {}
     runAll("login")
 end)
 

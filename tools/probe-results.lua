@@ -1,9 +1,29 @@
--- Prints the newest Bo_Probe runs of one client from its SavedVariables.
+-- Prints the newest Bo_Probe runs of one client from its SavedVariables, then
+-- what the long-running probes keep in their stores (BoProbeDB.results).
 -- Usage: lua tools/probe-results.lua [flavor] [count]   (default _retail_ 1)
 -- The client writes the file only on /reload or logout.
 local flavor, count = arg[1] or "_retail_", tonumber(arg[2]) or 1
 local wow = os.getenv("WOW_DIR") or "/Applications/World of Warcraft"
 local accounts = io.popen('ls "' .. wow .. '/' .. flavor .. '/WTF/Account"'):read("*a")
+
+-- Nested tables as indented "key: value" lines, keys sorted.
+local function dump(value, indent)
+    local keys = {}
+    for k in pairs(value) do keys[#keys + 1] = k end
+    table.sort(keys, function(a, b)
+        if type(a) == type(b) then return a < b end
+        return type(a) == "number"
+    end)
+    for _, k in ipairs(keys) do
+        local v = value[k]
+        if type(v) == "table" then
+            print(indent .. tostring(k) .. ":")
+            dump(v, indent .. "  ")
+        else
+            print(indent .. tostring(k) .. ": " .. tostring(v))
+        end
+    end
+end
 
 local found = false
 for account in accounts:gmatch("[^\n]+") do
@@ -21,6 +41,11 @@ for account in accounts:gmatch("[^\n]+") do
             for _, l in ipairs(run.lines) do
                 print(l)
             end
+        end
+        local results = env.BoProbeDB and env.BoProbeDB.results
+        if results and next(results) then
+            print(string.format("== %s stores", account))
+            dump(results, "")
         end
     end
 end

@@ -452,13 +452,14 @@ ns.add("melee", function(log, run)
 end)
 
 -- Trainer: everything a class trainer offers, also what needs a higher level
--- and what is already learned. Logged once per class (BoProbeDB is per
--- account), and only from a full class trainer: starting-zone trainers lack
+-- and what is already learned. Stored once per class in the probe's store
+-- (BoProbeDB is per account; a class with an entry is done), and only from a
+-- full class trainer: starting-zone trainers lack
 -- the higher spells; profession, weapon, riding and pet trainers are no
 -- class trainers. Showing all filters is needed for the dump but gets in the
 -- way when playing, so it happens only at class trainers until the class is
 -- done, and the filters go back a second later.
-ns.add("trainer", function(log)
+ns.add("trainer", function()
     local frame = CreateFrame("Frame")
     frame:RegisterEvent("TRAINER_SHOW")
     -- Blizzard's defaults; restoring them, not the state found, also undoes
@@ -468,8 +469,9 @@ ns.add("trainer", function(log)
     -- TODO(fix): assumes Forever's level cap is 60; raise if the cap rises.
     local FULL_LEVEL = 60
     local _, class = UnitClass("player")
-    BoProbeDB.trainerDone = type(BoProbeDB.trainerDone) == "table" and BoProbeDB.trainerDone or {}
-    local done = BoProbeDB.trainerDone
+    -- The old done flags had no data behind them once their run rotated out.
+    BoProbeDB.trainerDone = nil
+    local done = ns.store("trainer")
     local busy = false
 
     -- Spell names on the class tabs of the spellbook (line 1 is General).
@@ -502,12 +504,14 @@ ns.add("trainer", function(log)
             top = math.max(top, reqLevel or 0)
         end
         if top >= FULL_LEVEL then
-            log("trainer", UnitName("npc"), class, count)
+            local services = {}
             for i = 1, count do
                 local name, kind, _, reqLevel, subText = GetTrainerServiceInfo(i)
-                log("service", i, name, subText, kind, "level", reqLevel, "cost", (GetTrainerServiceCost(i)))
+                services[i] = { name = name, rank = subText, kind = kind, level = reqLevel,
+                    cost = (GetTrainerServiceCost(i)) }
             end
-            done[class] = true
+            done[class] = { npc = UnitName("npc"), date = date("%Y-%m-%d %H:%M"), services = services }
+            print("|cff88ccffProbe|r: trainer list stored for " .. class .. "; /reload to save")
         end
         for filter, on in pairs(DEFAULTS) do
             SetTrainerServiceTypeFilter(filter, on)
@@ -534,28 +538,38 @@ ns.add("trainer", function(log)
 end)
 
 -- Consumables and weapon enhancements (Quartermaster's 0C macros): measures
--- what Quartermaster only assumes. One listener for the session, like melee.
---   * Does a temporary enchant running out fire UNIT_INVENTORY_CHANGED? A
---     10 s ticker compares too; "seen by ticker" means no event came.
---   * Does a stone or oil ever change the permanent enchant? Logged per slot
---     from the item link; "PERMANENT CHANGED" marks it.
---   * When does the game ask to replace an enchant (REPLACE_ENCHANT args)?
---   * Does one press use healthstone and potion (mana gem and potion)
---     together? Item casts logged with their time to the hundredth.
---   * Which Well Fed aura ids occur (compare with Quartermaster's table).
-local consumables = { log = nil, started = false }
+-- what Quartermaster only assumes, as counts in the probe's store (no run
+-- lines), plus the newest events in order in store.recent. One listener for
+-- the session.
+--   * enchantSeen: how a temporary enchant's apply, expiry or replacement was
+--     noticed, "kind: source"; a 10 s ticker compares too, so "ticker" means
+--     no event came. enchantSeconds: the longest time left seen per enchant.
+--   * permanentChanged: a stone or oil changed the permanent enchant (from
+--     the item link). Empty means it never happened.
+--   * replaceEnchant: when the game asks to replace an enchant (its args).
+--   * pressPairs: two different items cast within 0.5 s, e.g. healthstone and
+--     potion from one press; itemCasts counts all item casts for comparison.
+--   * wellFed: Well Fed aura ids with their icon (Quartermaster's table).
+local consumables = { started = false }
 
-local function startConsumablesLog()
-    local function log(...)
-        consumables.log(...)
+local function startConsumables()
+    local store = ns.store("consumables")
+    for _, key in ipairs({ "enchantSeen", "enchantSeconds", "permanentChanged", "replaceEnchant",
+        "pressPairs", "itemCasts", "wellFed" }) do
+        store[key] = type(store[key]) == "table" and store[key] or {}
     end
+    local function count(tbl, key)
+        tbl[key] = (tbl[key] or 0) + 1
+    end
+    local function remember(...)
+        ns.remember(store, 40, ...)
+    end
+
     local function weaponState(slot)
         local link = GetInventoryItemLink("player", slot)
         if not link then return { item = "-" } end
-        local permanent = tonumber(link:match("item:%d+:(%d*)")) or 0
         local temp = C_PaperDollInfo.GetTemporaryEnchantmentInfo(slot)
-        local _, _, _, _, _, _, subclass = C_Item.GetItemInfoInstant(link)
-        return { item = link:match("%[(.-)%]"), subclass = subclass, permanent = permanent,
+        return { item = link:match("%[(.-)%]"), permanent = tonumber(link:match("item:%d+:(%d*)")) or 0,
             temp = temp and temp.enchantID or 0, left = temp and math.floor(temp.remainingTimeMs / 1000) or 0 }
     end
     local last = {}
@@ -564,19 +578,23 @@ local function startConsumablesLog()
             local now, before = weaponState(slot), last[slot]
             if before and now.item == before.item then
                 if now.permanent ~= before.permanent then
-                    log("PERMANENT CHANGED", slot, now.item, before.permanent, "->", now.permanent, "via", source)
+                    local text = string.format("%s: %d -> %d via %s", now.item, before.permanent, now.permanent, source)
+                    store.permanentChanged[#store.permanentChanged + 1] = date("%Y-%m-%d %H:%M ") .. text
+                    remember("PERMANENT CHANGED", slot, text)
                 end
                 if now.temp ~= before.temp then
-                    log("temp enchant", slot, now.item, before.temp, "->", now.temp, "left", now.left,
-                        "was left", before.left, "seen by", source)
+                    local kind = before.temp == 0 and "apply" or now.temp == 0 and "expire" or "replace"
+                    count(store.enchantSeen, kind .. ": " .. source)
+                    if now.temp ~= 0 then
+                        store.enchantSeconds[now.temp] = math.max(store.enchantSeconds[now.temp] or 0, now.left)
+                    end
+                    remember(kind, slot, now.item, before.temp, "->", now.temp, "left", now.left, "via", source)
                 end
-            elseif not before or now.item ~= before.item then
-                log("weapon", slot, now.item, "subclass", now.subclass, "permanent", now.permanent,
-                    "temp", now.temp, "left", now.left)
             end
             last[slot] = now
         end
     end
+
     -- spell id -> item name for the items in the bags, so a cast can be
     -- matched to the item that made it
     local itemSpells = {}
@@ -591,20 +609,29 @@ local function startConsumablesLog()
             end
         end
     end
-    local fedIds = {}
+    local lastCast = { item = nil, time = 0 }
+    local function itemCast(item)
+        count(store.itemCasts, item)
+        local now = GetTime()
+        if lastCast.item and lastCast.item ~= item and now - lastCast.time <= 0.5 then
+            count(store.pressPairs, lastCast.item .. " + " .. item)
+            remember("pair", lastCast.item, item, string.format("%.2f s", now - lastCast.time))
+        end
+        lastCast.item, lastCast.time = item, now
+    end
     local function wellFed()
-        local ok, err = pcall(function()
+        pcall(function() -- auras are secret in combat
             for i = 1, 40 do
                 local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
                 if not aura then break end
-                if aura.name == "Well Fed" and not fedIds[aura.spellId] then
-                    fedIds[aura.spellId] = true
-                    log("well fed aura", aura.spellId, aura.icon)
+                if aura.name == "Well Fed" and not store.wellFed[aura.spellId] then
+                    store.wellFed[aura.spellId] = aura.icon
+                    remember("well fed", aura.spellId, aura.icon)
                 end
             end
         end)
-        if not ok then return end -- auras are secret in combat
     end
+
     local frame = CreateFrame("Frame")
     frame:RegisterUnitEvent("UNIT_INVENTORY_CHANGED", "player")
     frame:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
@@ -614,14 +641,16 @@ local function startConsumablesLog()
     frame:RegisterUnitEvent("UNIT_AURA", "player")
     frame:SetScript("OnEvent", function(_, event, ...)
         if event == "REPLACE_ENCHANT" then
-            log("REPLACE_ENCHANT", ...)
+            local parts = {}
+            for i = 1, select("#", ...) do parts[i] = tostring((select(i, ...))) end
+            local args = table.concat(parts, " | ")
+            count(store.replaceEnchant, args)
+            remember("REPLACE_ENCHANT", args)
         elseif event == "BAG_UPDATE_DELAYED" then
             mapItemSpells()
         elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
             local _, _, spellID = ...
-            if itemSpells[spellID] then
-                log("item cast", string.format("%.2f", GetTime()), itemSpells[spellID], spellID)
-            end
+            if itemSpells[spellID] then itemCast(itemSpells[spellID]) end
         elseif event == "UNIT_AURA" then
             wellFed()
         else
@@ -633,10 +662,9 @@ local function startConsumablesLog()
     C_Timer.NewTicker(10, function() compare("ticker") end)
 end
 
-ns.add("consumables", function(log)
-    consumables.log = log
+ns.add("consumables", function()
     if not consumables.started then
         consumables.started = true
-        startConsumablesLog()
+        startConsumables()
     end
 end)
