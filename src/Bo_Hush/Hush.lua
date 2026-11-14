@@ -10,15 +10,18 @@ local sounds = {
     562388, -- mTigerStand2A (big cat idle yawn)
 }
 
--- Options → AddOns → Bo's stuff → <name>: the first of Bo's addons to load
--- creates the shared parent page, the others find it in BoStuffSettings.
--- The same few lines are in each of Bo's addons; they share no library.
-local function settingsCategory(name)
+-- Options → AddOns → Bo's stuff: one shared page, a section per addon. The
+-- first of Bo's addons to load creates it, the others find it in
+-- BoStuffSettings. The same few lines are in each of Bo's addons; they share
+-- no library. An addon that outgrows its section gets its own subpage.
+local function settingsSection(name)
     if not BoStuffSettings then
-        BoStuffSettings = Settings.RegisterVerticalLayoutCategory("Bo's stuff")
-        Settings.RegisterAddOnCategory(BoStuffSettings)
+        local category, layout = Settings.RegisterVerticalLayoutCategory("Bo's stuff")
+        Settings.RegisterAddOnCategory(category)
+        BoStuffSettings = { category = category, layout = layout }
     end
-    return Settings.RegisterVerticalLayoutSubcategory(BoStuffSettings, name)
+    BoStuffSettings.layout:AddInitializer(CreateSettingsListSectionHeaderInitializer(name))
+    return BoStuffSettings.category, BoStuffSettings.layout
 end
 
 local db -- BoHushDB: { enabled = bool }, from the options page
@@ -32,7 +35,7 @@ end
 
 -- Options → AddOns → Hush: off gives the sounds back right away.
 local function options()
-    local category = settingsCategory("Hush")
+    local category = settingsSection("Hush")
     local enabled = Settings.RegisterAddOnSetting(category, "BoHush_enabled", "enabled", db,
         Settings.VarType.Boolean, "Enabled", true)
     enabled:SetValueChangedCallback(function(_, on)

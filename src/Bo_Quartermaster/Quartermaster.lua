@@ -37,15 +37,18 @@ local function trim(s)
     return (s or ""):gsub("%s+$", "")
 end
 
--- Options → AddOns → Bo's stuff → <name>: the first of Bo's addons to load
--- creates the shared parent page, the others find it in BoStuffSettings.
--- The same few lines are in each of Bo's addons; they share no library.
-local function settingsCategory(name)
+-- Options → AddOns → Bo's stuff: one shared page, a section per addon. The
+-- first of Bo's addons to load creates it, the others find it in
+-- BoStuffSettings. The same few lines are in each of Bo's addons; they share
+-- no library. An addon that outgrows its section gets its own subpage.
+local function settingsSection(name)
     if not BoStuffSettings then
-        BoStuffSettings = Settings.RegisterVerticalLayoutCategory("Bo's stuff")
-        Settings.RegisterAddOnCategory(BoStuffSettings)
+        local category, layout = Settings.RegisterVerticalLayoutCategory("Bo's stuff")
+        Settings.RegisterAddOnCategory(category)
+        BoStuffSettings = { category = category, layout = layout }
     end
-    return Settings.RegisterVerticalLayoutSubcategory(BoStuffSettings, name)
+    BoStuffSettings.layout:AddInitializer(CreateSettingsListSectionHeaderInitializer(name))
+    return BoStuffSettings.category, BoStuffSettings.layout
 end
 
 -- Off on the options page: no automatic rewrites; /qm still runs by hand.
@@ -124,8 +127,11 @@ local function runByHand()
     ns.updateConsumables()
 end
 
--- Minimap button, so a controller needs no typing: click does what /qm
--- does, drag moves it along the rim (angle saved per account). Textures
+-- Minimap button: click opens Options → AddOns → Bo's stuff, the settings
+-- of all of Bo's addons; drag moves it along the rim (angle saved per
+-- account). It lives here only because Quartermaster had it first. Macros
+-- update on their own; /qm is left for the rare case the client hadn't
+-- loaded them at login. Textures
 -- are the ones LibDBIcon uses for the round look.
 local function minimapButton()
     BoQuartermasterDB = BoQuartermasterDB or {}
@@ -165,11 +171,13 @@ local function minimapButton()
         end)
     end)
     button:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
-    button:SetScript("OnClick", runByHand)
+    button:SetScript("OnClick", function()
+        if BoStuffSettings then Settings.OpenToCategory(BoStuffSettings.category:GetID()) end
+    end)
     button:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        GameTooltip:AddLine("Quartermaster")
-        GameTooltip:AddLine("Click: update class and consumable macros, list the rest", 1, 1, 1)
+        GameTooltip:AddLine("Bo's stuff")
+        GameTooltip:AddLine("Click: settings of Bo's addons", 1, 1, 1)
         GameTooltip:AddLine("Drag: move", 1, 1, 1)
         GameTooltip:Show()
     end)
@@ -284,7 +292,7 @@ frame:SetScript("OnEvent", function(_, event, isLogin, isReload)
         if isLogin == ADDON then -- first arg: the addon's name
             minimapButton()
             weaponsButton()
-            local category = settingsCategory("Quartermaster")
+            local category = settingsSection("Quartermaster")
             local enabled = Settings.RegisterAddOnSetting(category, "BoQuartermaster_enabled", "enabled",
                 BoQuartermasterDB, Settings.VarType.Boolean, "Update macros automatically", true)
             Settings.CreateCheckbox(category, enabled,
