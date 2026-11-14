@@ -123,15 +123,15 @@ known = {}
 local CASTS = "/cast [nochanneling] Fishing\n/cast [nochanneling] Fishing\n/cast Fishing"
 skills = { { skillID = 356, rank = 150 } }
 bags[0] = { {itemID=6365,stackCount=1}, {itemID=6367,stackCount=1}, {itemID=19970,stackCount=1},
-  {itemID=6529,stackCount=5}, {itemID=6532,stackCount=2} }
+  {itemID=6529,stackCount=5}, {itemID=6532,stackCount=2}, {itemID=21150,stackCount=1} }
 macros = {}; ns.updateConsumables()
-check("0P Fishing", "#showtooltip Fishing\n/equip item:6367\n" .. CASTS) -- Arcanite needs 300
+check("0P Fishy", "#showtooltip Fishing\n/equip item:6367\n/use item:21150\n" .. CASTS) -- Arcanite needs 300; the trunk
 equippedID = 6367; bags[0][2] = nil; macros = {}; ns.updateConsumables()
-check("0P Fishing", "#showtooltip\n/use item:6532\n/use 16")             -- no lure yet
+check("0P Fishy", "#showtooltip\n/use item:6532\n/use 16")             -- no lure yet
 enchanted[16] = { remainingTimeMs = 600000 }; macros = {}; ns.updateConsumables()
-check("0P Fishing", "#showtooltip Fishing\n" .. CASTS)                    -- lure on: fish
+check("0P Fishy", "#showtooltip Fishing\n/use item:21150\n" .. CASTS)  -- lure on: fish
 enchanted = {}; equippedID = nil; skills = {}; bags[0] = {}; macros = {}; ns.updateConsumables()
-check("0P Fishing", "#showtooltip Fishing\n" .. CASTS)                    -- no pole, no skill
+check("0P Fishy", "#showtooltip Fishing\n" .. CASTS)                    -- no pole, no skill
 -- secret auras raise an error: no macro changes, no error, retry later
 C_UnitAuras.GetAuraDataByIndex = function() error("Auras cannot be accessed when secret") end
 macros = {}; ns.updateConsumables()

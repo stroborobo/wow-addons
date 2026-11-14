@@ -19,9 +19,10 @@
 --     classes, and every character gets them): the first item in the bags
 --     that holds loot (clams, opened lockboxes); a still locked box stays
 --     out until it is picked.
---   Fishing ("0P Fishing"): equips the pole with the biggest fishing bonus
---     the skill allows and casts Fishing; with that pole equipped and no
---     lure on it, one press applies the best lure instead.
+--   Fishing (Bo's own "0P Fishy", taken over): equips the pole with the
+--     biggest fishing bonus the skill allows, opens the fishing trunks in
+--     the bags and casts Fishing; with that pole equipped and no lure on
+--     it, one press applies the best lure instead.
 -- Conjurable kinds: when the bags hold nothing for the macro, a character
 -- who knows the spell gets it instead of the greyed item (Mage water and
 -- food). The healthstone is emergency preparation, so a Warlock without
@@ -46,7 +47,7 @@ local MACROS = {
     { name = "0C Bandage", kind = "bandage", default = 1251 },  -- Linen Bandage
     { name = "0C Weapon", kind = "weapon", default = 2862 },    -- Rough Sharpening Stone
     { name = "0B Open", kind = "open", default = 7973 },        -- Big-mouth Clam
-    { name = "0P Fishing", kind = "fishing" },
+    { name = "0P Fishy", kind = "fishing" },
 }
 
 -- kind -> spell that makes its item; a Warlock's healthstone counts as
@@ -78,6 +79,9 @@ local LURES = {
     [6532] = { 75, 100 }, [7307] = { 75, 100 },     -- Bright Baubles, Flesh Eating Worm
     [6533] = { 100, 100 },                          -- Aquadynamic Fish Attractor
 }
+-- Trunks caught while fishing (wago ItemSparse 70888): Battered Chest,
+-- Tightly Sealed, Watertight, Iron Bound, Mithril Bound Trunk
+local TRUNKS = { 6356, 20708, 21113, 21150, 21228 }
 -- Bo's own fishing macro casts like this; kept as it is
 local FISHING_CASTS = "/cast [nochanneling] Fishing\n/cast [nochanneling] Fishing\n/cast Fishing"
 
@@ -347,18 +351,22 @@ local function itemBody(m, ids, counts, last)
     return table.concat(lines, "\n")
 end
 
-local function fishingBody(ids)
+local function fishingBody(ids, counts)
     if ids.lure then return "#showtooltip\n/use item:" .. ids.lure .. "\n/use 16" end
-    local equip = ""
+    local lines = { "#showtooltip Fishing" }
     if ids[1] and ids[1] ~= GetInventoryItemID("player", 16) then
-        equip = "/equip item:" .. ids[1] .. "\n"
+        lines[#lines + 1] = "/equip item:" .. ids[1]
     end
-    return "#showtooltip Fishing\n" .. equip .. FISHING_CASTS
+    for _, id in ipairs(TRUNKS) do
+        if counts[id] then lines[#lines + 1] = "/use item:" .. id end
+    end
+    lines[#lines + 1] = FISHING_CASTS
+    return table.concat(lines, "\n")
 end
 
 -- Macro text and icon for one macro; `known` holds the spellbook's names.
 local function body(m, ids, counts, last, known)
-    if m.kind == "fishing" then return fishingBody(ids), ICON end
+    if m.kind == "fishing" then return fishingBody(ids, counts), ICON end
     local conjure = CONJURE[m.kind]
     if conjure and known[conjure.spell] then
         if conjure.always and not ids.stone then
