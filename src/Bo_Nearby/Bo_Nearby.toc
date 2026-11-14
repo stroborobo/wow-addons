@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Category-enUS: Bo's stuff
 ## Title: Nearby
-## Notes: Says when a crafting station (Cooking Fire, Anvil, Forge) comes in range
+## Notes: Shows which crafting stations of your professions are in range, as icons
 ## Version: 0.1
 ## SavedVariables: BoNearbyDB
 Nearby.lua

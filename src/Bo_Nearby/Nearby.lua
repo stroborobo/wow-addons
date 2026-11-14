@@ -1,17 +1,23 @@
--- Nearby: a short message at the top of the screen when a crafting station
--- (Cooking Fire, Anvil, Forge) comes in range, so finding one doesn't need
--- the professions window open while walking.
+-- Nearby: a small bar that shows which crafting stations (Cooking Fire,
+-- Anvil, Forge) are in range right now, as icons like the buff bar, so
+-- finding one doesn't need the professions window open while walking. Only
+-- stations of the character's own professions show. A state, not a
+-- notification: no sound, no message.
 --
 -- The game tells only through a recipe's requirements: a recipe that needs a
 -- station reports `met` while one is in range, also with the window closed
 -- and right after login (Probe, 14 Nov). So the addon keeps one recipe per
--- station, collected whenever the client lists recipes (it does at login
--- too), and checks them once a second. IsNearProfessionSpellFocus would be
+-- station and checks them once a second. IsNearProfessionSpellFocus would be
 -- shorter but flaps at the edge of the range; spell usability, tooltip and
 -- soft interact never showed a station (same probe).
+--
+-- The bar can be dragged while unlocked ("/nearby move", again to lock);
+-- where it ends up is still being tried out, so it isn't fixed in the code.
 
-local POLL = 1   -- seconds
-local QUIET = 60 -- seconds a station must be out of range before it is announced again
+local POLL = 1     -- seconds
+local HOLD = 3     -- seconds an icon stays after its station left range: the edge flickers (Anvil)
+local SIZE = 32    -- icon size
+local GAP = 4
 
 -- What Probe collected on 14 Nov, so a station counts from the first login:
 -- the client lists recipes at the first login of a session, not after a
@@ -24,11 +30,9 @@ local KNOWN = {
 }
 
 local TSU = C_TradeSkillUI
-local stations   -- BoNearbyDB.stations: station name -> recipe ID that needs it
--- station name -> GetTime() of the last check that found it in range. The
--- range edge flips in and out within seconds (Anvil, walking in circles),
--- so only a station gone for QUIET seconds counts as new.
-local lastSeen = {}
+local db          -- BoNearbyDB: { stations = {name -> recipe ID}, point = {...} }
+local lastSeen = {} -- station name -> GetTime() of the last check that found it in range
+local unlocked = false
 
 local function collect()
     local ok, ids = pcall(TSU.GetAllRecipeIDs or TSU.GetFilteredRecipeIDs)
@@ -36,8 +40,8 @@ local function collect()
     for _, id in ipairs(ids) do
         local okR, reqs = pcall(TSU.GetRecipeRequirements, id)
         for _, r in ipairs(okR and reqs or {}) do
-            if r.type == Enum.RecipeRequirementType.SpellFocus and not stations[r.name] then
-                stations[r.name] = id
+            if r.type == Enum.RecipeRequirementType.SpellFocus and not db.stations[r.name] then
+                db.stations[r.name] = id
             end
         end
     end
@@ -51,33 +55,132 @@ local function met(name, id)
     end
 end
 
+-- The character's professions: name -> icon. Recomputed on SKILL_LINES_CHANGED.
+local own = {}
+local function readProfessions()
+    wipe(own)
+    for _, index in pairs({ GetProfessions() }) do
+        local name, icon = GetProfessionInfo(index)
+        if name then own[name] = icon end
+    end
+end
+
+-- The profession a station belongs to, from its recipe; nil if unknown.
+local stationProfession = {}
+local function professionOf(name, id)
+    if stationProfession[name] == nil then
+        local ok, info = pcall(TSU.GetProfessionInfoByRecipeID, id)
+        local prof = ok and info and (info.parentProfessionName or info.professionName)
+        stationProfession[name] = prof and prof ~= "" and prof or false
+    end
+    return stationProfession[name] or nil
+end
+
+---------------------------------------------------------------------------
+-- Bar
+
+local bar = CreateFrame("Frame", "BoNearbyBar", UIParent)
+bar:SetSize(SIZE, SIZE)
+bar:SetMovable(true)
+bar:SetClampedToScreen(true)
+bar:RegisterForDrag("LeftButton")
+bar:SetScript("OnDragStart", function(self) if unlocked then self:StartMoving() end end)
+bar:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    local point, _, relPoint, x, y = self:GetPoint()
+    db.point = { point, relPoint, x, y }
+end)
+local backdrop = bar:CreateTexture(nil, "BACKGROUND")
+backdrop:SetAllPoints()
+backdrop:SetColorTexture(0, 0.6, 1, 0.3)
+backdrop:Hide()
+
+local icons = {}
+local function icon(i)
+    if not icons[i] then
+        local f = CreateFrame("Frame", nil, bar)
+        f:SetSize(SIZE, SIZE)
+        f:SetPoint("TOPRIGHT", bar, "TOPRIGHT", -(i - 1) * (SIZE + GAP), 0)
+        f.tex = f:CreateTexture(nil, "ARTWORK")
+        f.tex:SetAllPoints()
+        f.label = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        f.label:SetPoint("TOP", f, "BOTTOM", 0, -2)
+        icons[i] = f
+    end
+    return icons[i]
+end
+
+-- shown: list of { name, icon }
+local function render(shown)
+    for i, s in ipairs(shown) do
+        local f = icon(i)
+        f.tex:SetTexture(s.icon)
+        f.label:SetText(s.name)
+        f:Show()
+    end
+    for i = #shown + 1, #icons do icons[i]:Hide() end
+end
+
 local function check()
     local now = GetTime()
-    for name, id in pairs(stations) do
-        if met(name, id) then
-            if not lastSeen[name] or now - lastSeen[name] > QUIET then
-                UIErrorsFrame:AddMessage(name .. " in der Nähe", 1, 0.82, 0)
+    local shown = {}
+    for name, id in pairs(db.stations) do
+        -- Unknown profession lists (untested on Forever) show everything
+        -- with a question mark rather than nothing.
+        local prof = professionOf(name, id)
+        local filter = next(own) ~= nil and prof
+        if not filter or own[prof] then
+            if met(name, id) then lastSeen[name] = now end
+            if lastSeen[name] and now - lastSeen[name] <= HOLD then
+                shown[#shown + 1] = { name = name, icon = prof and own[prof] or 134400 }
             end
-            lastSeen[name] = now
         end
+    end
+    table.sort(shown, function(a, b) return a.name < b.name end)
+    if unlocked and #shown == 0 then
+        shown[1] = { name = "Nearby", icon = 134400 }
+    end
+    render(shown)
+end
+
+SLASH_BONEARBY1 = "/nearby"
+SlashCmdList.BONEARBY = function(msg)
+    if msg:match("^%s*move") then
+        unlocked = not unlocked
+        bar:EnableMouse(unlocked)
+        backdrop:SetShown(unlocked)
+        print("|cff88ccffNearby|r: " .. (unlocked and "verschiebbar, nochmal /nearby move zum Festmachen" or "fest"))
+        check()
+    else
+        print("|cff88ccffNearby|r: /nearby move")
     end
 end
 
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("TRADE_SKILL_LIST_UPDATE")
+frame:RegisterEvent("SKILL_LINES_CHANGED")
+frame:RegisterEvent("PLAYER_LOGIN")
 frame:SetScript("OnEvent", function(_, event, addon)
     if event == "ADDON_LOADED" then
         if addon ~= "Bo_Nearby" then return end
         BoNearbyDB = type(BoNearbyDB) == "table" and BoNearbyDB or {}
-        BoNearbyDB.stations = type(BoNearbyDB.stations) == "table" and BoNearbyDB.stations or {}
-        stations = BoNearbyDB.stations
+        db = BoNearbyDB
+        db.stations = type(db.stations) == "table" and db.stations or {}
         for name, id in pairs(KNOWN) do
-            stations[name] = stations[name] or id
+            db.stations[name] = db.stations[name] or id
         end
+        local p = type(db.point) == "table" and db.point or { "TOPRIGHT", "TOPRIGHT", -220, -160 }
+        bar:SetPoint(p[1], UIParent, p[2], p[3], p[4])
+    elseif not db then
+        return
+    elseif event == "PLAYER_LOGIN" then
+        readProfessions()
         collect()
         C_Timer.NewTicker(POLL, check)
-    elseif stations then
+    elseif event == "SKILL_LINES_CHANGED" then
+        readProfessions()
+    else
         collect()
     end
 end)
