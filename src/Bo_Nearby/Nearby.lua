@@ -119,6 +119,8 @@ local function render(shown)
         f:Show()
     end
     for i = #shown + 1, #icons do icons[i]:Hide() end
+    -- the bar spans all icons, so any of them can be dragged
+    bar:SetWidth(math.max(1, #shown) * (SIZE + GAP) - GAP)
 end
 
 local function check()
