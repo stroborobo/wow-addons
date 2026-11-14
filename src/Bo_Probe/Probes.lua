@@ -794,6 +794,9 @@ end)
 --     recipe spell is usable; per profession IsNearProfessionSpellFocus.
 --     Each change counts in store.changes as "<what> <old> -> <new>, window
 --     open|closed"; a change with the window closed answers the question.
+--     The recipe tooltip's focus line color is polled the same way.
+--   * softInteract, errors: other ways in, see below. No mouseover: Bo
+--     plays without a cursor.
 local spellFocus = { started = false }
 
 local function startSpellFocus()
@@ -819,6 +822,19 @@ local function startSpellFocus()
     local function windowOpen()
         return ProfessionsFrame and ProfessionsFrame:IsShown() and "open" or "closed"
     end
+    -- The recipe tooltip's line naming the focus, with its color as hex
+    -- (red when not met is remembered from Classic, unverified).
+    local function tooltipLine(id, name)
+        local ok, tip = pcall(C_TooltipInfo.GetSpellByID, id)
+        for _, l in ipairs(ok and tip and tip.lines or {}) do
+            local text = l.leftText or ""
+            if text:find(name, 1, true) then
+                local c = l.leftColor
+                return c and c.GenerateHexColor and c:GenerateHexColor() or "no color"
+            end
+        end
+        return "no line"
+    end
     local last = {}
     local function note(what, value)
         value = tostring(value)
@@ -839,6 +855,7 @@ local function startSpellFocus()
             note(name .. " met", met)
             local okU, usable = pcall(C_Spell.IsSpellUsable, id)
             note(name .. " usable", okU and usable or "?")
+            note(name .. " tooltip", tooltipLine(id, name))
         end
         for prof, value in pairs(Enum.Profession or {}) do
             local ok, near = pcall(TSU.IsNearProfessionSpellFocus, value)
@@ -851,6 +868,38 @@ local function startSpellFocus()
     frame:RegisterEvent("TRADE_SKILL_SHOW")
     frame:SetScript("OnEvent", collect)
     C_Timer.NewTicker(1, poll)
+
+    -- Soft interact (what the controller targets by looking): the object's
+    -- GUID carries its entry ID (names via wago GameObjects). Counts per
+    -- entry, and whether a focus counted as met at that moment.
+    -- UI errors: a craft pressed away from the focus ("Requires ...").
+    store.softInteract = type(store.softInteract) == "table" and store.softInteract or {}
+    store.errors = type(store.errors) == "table" and store.errors or {}
+    local watch = CreateFrame("Frame")
+    watch:RegisterEvent("PLAYER_SOFT_INTERACT_CHANGED")
+    watch:RegisterEvent("UI_ERROR_MESSAGE")
+    watch:SetScript("OnEvent", function(_, event, a, b)
+        if event == "UI_ERROR_MESSAGE" then
+            if type(b) == "string" and b:find("Requires", 1, true) then
+                store.errors[b] = (store.errors[b] or 0) + 1
+                ns.remember(store, 40, "error", b)
+            end
+            return
+        end
+        local ok, kind, entry = pcall(function()
+            local guid = tostring(b)
+            return guid:match("^(%a+)"), guid:match("^%a+%-%d+%-%d+%-%d+%-%d+%-(%d+)")
+        end)
+        if not ok or not kind or kind == "nil" then return end
+        local met = {}
+        for k, v in pairs(last) do
+            if k:find(" met$") and v == "true" then met[#met + 1] = k end
+        end
+        local key = string.format("%s %s, met: %s", kind, tostring(entry),
+            #met > 0 and table.concat(met, ", ") or "none")
+        store.softInteract[key] = (store.softInteract[key] or 0) + 1
+        ns.remember(store, 40, "soft", key)
+    end)
 end
 
 ns.add("spellfocus", function()
