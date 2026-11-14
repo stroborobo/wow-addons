@@ -21,7 +21,7 @@ WA	Shield Slam	4	4	0	0	no	no	starts auto attack itself
 WA	Mortal Strike	4	4	0	0	no	no	starts auto attack itself
 WA	Bloodthirst	4	4	0	0	no	no	starts auto attack itself
 PA	Seal of Righteousness	9	0	0	0	yes	yes	
-PA	Judgement	1	0	1	0	no	no	starts auto attack itself
+PA	Judgement	1	0	1	0	no	yes	starts it only after the cast: no mana, no auto attack (Bo, 14 Nov)
 PA	Holy Strike	8	8	0	0	no	no	starts auto attack itself
 PA	Seal of the Crusader	6	0	0	0	yes	yes	
 PA	Hammer of Justice	4	0	0	0	yes	yes	

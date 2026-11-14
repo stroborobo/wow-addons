@@ -43,6 +43,7 @@ ns.macros = {
     },
     PA = {
         { name = "PA SoRighteous", spell = "Seal of Righteousness", level = 1, body = "#showtooltip\n/startattack\n/cast Seal of Righteousness" },
+        { name = "PA Judgement", spell = "Judgement", level = 4, body = "#showtooltip\n/startattack\n/cast Judgement" },
         { name = "PA Holy Strike", spell = "Holy Strike", level = 6, body = "#showtooltip\n/cast Holy Strike" },
         { name = "PA SoCrusader", spell = "Seal of the Crusader", level = 6, body = "#showtooltip\n/startattack\n/cast Seal of the Crusader" },
         { name = "PA DivProtection", spell = "Divine Protection", level = 6, body = "#showtooltip\n/cast Divine Protection" },

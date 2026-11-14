@@ -99,6 +99,10 @@ spells get a macro, and which of them need `/startattack`. Collected on
 
 - Spells that replace themselves (auras, stances) get no macro; toggles
   live in hand-made macros or OPie.
+- Judgement gets a macro with `/startattack` (2026-11-14): it starts auto
+  attack only after the cast, so without mana nothing starts. The other
+  post-cast-only spells stay without: Cheap Shot and Shank are cast from
+  stealth, Intercept wasn't asked about.
 - No pet stance commands in spell macros (`/petdefensive` does nothing in
   this client anyway).
 - Holy Shield gets `/startattack`, like the seals.
