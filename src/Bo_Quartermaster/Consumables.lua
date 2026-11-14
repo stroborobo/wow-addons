@@ -200,6 +200,16 @@ local RAW_FISH = {
     [13756] = true, [13760] = true, [13889] = true, [13755] = true,
 }
 
+-- Buff food whose Well Fed gives a gathering skill, not a combat stat: the
+-- macro eats it as plain food, so it never wins for being buff food and
+-- isn't held back while Well Fed. From the game data (wago, build 70888:
+-- the food's periodic trigger spell has aura 30, skill modifier): Fishing
+-- (356) for the fish dishes, Herbalism (2944) for Goldthorn Tea.
+local GATHERING_FOOD = {
+    [4593] = true, [4594] = true, [5476] = true, [6316] = true,
+    [8957] = true, [13930] = true, [10841] = true,
+}
+
 -- Candidates as { id, buff, conjured, amount, count }; percent restores
 -- count as bigger than any flat one, as in Connoisseur.
 local function foodOrWater(counts, water)
@@ -210,7 +220,7 @@ local function foodOrWater(counts, water)
             local percent, amount = d[2], d[3]
             if water then percent, amount = d[4], d[5] end
             if (percent > 0 or amount > 0) and usable(id, d[6]) then
-                list[#list + 1] = { id = id, buff = d[1] == 1, conjured = d[7] == 2,
+                list[#list + 1] = { id = id, buff = d[1] == 1 and not GATHERING_FOOD[id], conjured = d[7] == 2,
                     amount = percent > 0 and 99999 or amount, count = count }
             end
         end
