@@ -140,7 +140,7 @@ local function check()
     end
     table.sort(shown, function(a, b) return a.name < b.name end)
     if unlocked and #shown == 0 then
-        shown[1] = { name = "Nearby", icon = 134400 }
+        shown[1] = { name = "verschiebbar", icon = 134400 } -- stand-in while unlocked and empty
     end
     render(shown)
 end
