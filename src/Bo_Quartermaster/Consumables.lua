@@ -27,8 +27,11 @@
 --     out until it is picked.
 --   Fishing (Bo's own "0P Fishy", taken over): equips the pole with the
 --     biggest fishing bonus the skill allows, opens the fishing trunks in
---     the bags and casts Fishing; with that pole equipped and no lure on
---     it, one press applies the best lure instead.
+--     the bags and casts Fishing. Never a lure: that is "0P Fishy Buff",
+--     as in Bo's Retail macros, so a cast is always one press.
+--   Lure ("0P Fishy Buff"): the best lure the skill allows, onto the main
+--     hand (the pole). Shown with a lure already on too; a press then
+--     brings the game's "replace enchant" popup, and Bo decides.
 -- Conjurable kinds: when the bags hold nothing for the macro, a character
 -- who knows the spell gets it instead of the greyed item (Mage water and
 -- food). The healthstone is emergency preparation, so a Warlock without
@@ -54,6 +57,7 @@ local MACROS = {
     { name = "0C Weapon", kind = "weapon", default = 2862 },    -- Rough Sharpening Stone
     { name = "0B Open", kind = "open", default = 7973 },        -- Big-mouth Clam
     { name = "0P Fishy", kind = "fishing" },
+    { name = "0P Fishy Buff", kind = "lure", default = 6529 },  -- Shiny Bauble
 }
 
 -- kind -> spell that makes its item; a Warlock's healthstone counts as
@@ -308,8 +312,7 @@ local function weaponPick(counts)
     return ids
 end
 
--- The best pole the skill allows, in the bags or in the main hand; with it
--- equipped and no lure on it, the best lure instead (ids.lure).
+-- The best pole the skill allows, in the bags or in the main hand.
 local function fishingPick(counts)
     local skill = skillRank(FISHING)
     local equipped = GetInventoryItemID("player", 16)
@@ -320,15 +323,18 @@ local function fishingPick(counts)
             poles[#poles + 1] = { id = id, amount = p[1], count = count }
         end
     end
-    local ids = best(poles, 1)
-    if ids[1] and ids[1] == equipped and not C_PaperDollInfo.GetTemporaryEnchantmentInfo(16) then
-        local lures = {}
-        for id, count in pairs(counts) do
-            local l = LURES[id]
-            if l and l[2] <= skill then lures[#lures + 1] = { id = id, amount = l[1], count = count } end
-        end
-        ids.lure = best(lures, 1)[1]
+    return best(poles, 1)
+end
+
+-- The best lure the skill allows, used on the main hand.
+local function lurePick(counts)
+    local skill, lures = skillRank(FISHING), {}
+    for id, count in pairs(counts) do
+        local l = LURES[id]
+        if l and l[2] <= skill then lures[#lures + 1] = { id = id, amount = l[1], count = count } end
     end
+    local ids = best(lures, 1)
+    ids.slot = 16
     return ids
 end
 
@@ -373,6 +379,8 @@ local function pick(kind, counts, fed, openable)
         return { openable }
     elseif kind == "fishing" then
         return fishingPick(counts)
+    elseif kind == "lure" then
+        return lurePick(counts)
     end
 end
 
@@ -404,7 +412,6 @@ local function itemBody(m, ids, counts, last)
 end
 
 local function fishingBody(ids, counts)
-    if ids.lure then return "#showtooltip\n/use item:" .. ids.lure .. "\n/use 16" end
     local lines = { "#showtooltip Fishing" }
     if ids[1] and ids[1] ~= GetInventoryItemID("player", 16) then
         lines[#lines + 1] = "/equip item:" .. ids[1]
