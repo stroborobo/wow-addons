@@ -12,6 +12,16 @@
 
 local POLL = 1 -- seconds
 
+-- What Probe collected on 14 Nov, so a station counts from the first login:
+-- the client lists recipes at the first login of a session, not after a
+-- /reload (inferred: Nearby started empty after a reload and stayed silent).
+local KNOWN = {
+    ["Anvil"] = 11454, ["Black Anvil"] = 460460, ["Black Forge"] = 14891,
+    ["Cooking Fire"] = 20626, ["Forge"] = 1213638, ["Icebellow Anvil"] = 28242,
+    ["Iron Oven"] = 1250158, ["Master Forge"] = 1252346,
+    ["Molten Foundry"] = 1306126, ["Radiant Forge"] = 1224633,
+}
+
 local TSU = C_TradeSkillUI
 local stations   -- BoNearbyDB.stations: station name -> recipe ID that needs it
 local inRange = {} -- station name -> true while met
@@ -56,6 +66,10 @@ frame:SetScript("OnEvent", function(_, event, addon)
         BoNearbyDB = type(BoNearbyDB) == "table" and BoNearbyDB or {}
         BoNearbyDB.stations = type(BoNearbyDB.stations) == "table" and BoNearbyDB.stations or {}
         stations = BoNearbyDB.stations
+        for name, id in pairs(KNOWN) do
+            stations[name] = stations[name] or id
+        end
+        collect()
         C_Timer.NewTicker(POLL, check)
     elseif stations then
         collect()
