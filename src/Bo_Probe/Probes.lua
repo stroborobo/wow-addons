@@ -507,7 +507,10 @@ ns.add("trainer", function()
             local services = {}
             for i = 1, count do
                 local name, kind, _, reqLevel, subText = GetTrainerServiceInfo(i)
-                services[i] = { name = name, rank = subText, kind = kind, level = reqLevel,
+                -- the client reports level 0 for spells already learned
+                -- ("used"; 19 of 21 on the Paladin dump), so none is stored
+                services[i] = { name = name, rank = subText, kind = kind,
+                    level = kind ~= "used" and reqLevel or nil,
                     cost = (GetTrainerServiceCost(i)) }
             end
             done[class] = { npc = UnitName("npc"), date = date("%Y-%m-%d %H:%M"), services = services }

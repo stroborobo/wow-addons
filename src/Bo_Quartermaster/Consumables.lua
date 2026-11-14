@@ -421,7 +421,7 @@ local function body(m, ids, counts, last, known)
         end
     end
     if ids.craft then
-        return "#showtooltip item:" .. ids.craft[2] .. "\n/run BoQuartermasterCraft(" .. ids.craft[1] .. ")", ICON
+        return "#showtooltip item:" .. ids.craft[2] .. "\n/run BoQuCraft(" .. ids.craft[1] .. ")", ICON
     end
     return itemBody(m, ids, counts, last), ICON
 end
@@ -476,7 +476,7 @@ end
 -- Called by the weapon macro's /run, so it runs inside Bo's key press,
 -- which crafting needs. The window this opened closes after the craft.
 local openedFor -- recipe whose window this opened
-function BoQuartermasterCraft(recipe)
+function BoQuCraft(recipe)
     if InCombatLockdown() then return end
     if ProfessionsFrame and ProfessionsFrame:IsShown() then
         C_TradeSkillUI.CraftRecipe(recipe)

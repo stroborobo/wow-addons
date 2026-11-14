@@ -89,7 +89,7 @@ def short(spell):
 def body(cls, spell, startattack):
     cast = CAST.get(spell, spell)
     if (cls, spell) in TOGGLES:
-        button = "BoToggle" + re.sub(r"\W", "", cast)
+        button = "BoQuToggle" + "".join(w[0] for w in cast.split())  # as Toggles.lua
         return f"#showtooltip {cast}\n/click {button}"
     lines = ["#showtooltip"]
     if startattack and spell not in GROUND:

@@ -138,7 +138,7 @@ C_Item.GetItemInfoInstant=function(link) return 0,nil,nil,nil,nil,2,({sword=7})[
 local recipes = { [2665] = true, [3116] = true }
 C_SpellBook = { IsSpellKnown = function(id) return recipes[id] or false end }
 bags[0] = { {itemID=2836,stackCount=1} }; macros = {}; ns.updateConsumables()
-check("0C Weapon", "#showtooltip item:2863\n/run BoQuartermasterCraft(2665)")
+check("0C Weapon", "#showtooltip item:2863\n/run BoQuCraft(2665)")
 recipes = {}; macros = {}; ns.updateConsumables()
 assert(not macros["0C Weapon"]:find("/run"), "unknown recipe: no craft")
 -- secret auras raise an error: no macro changes, no error, retry later

@@ -1,7 +1,9 @@
 -- Toggle buttons: one press casts a buff, the next cancels it, in combat
 -- too. A macro can't ask whether a buff is up and an addon can't edit macros
 -- in combat, so a secure button flips its own macro text on each press; the
--- class macro only does "/click BoToggle<Spell>" (make-macros.py, TOGGLES).
+-- class macro only does "/click BoQuToggle<initials>", e.g. BoQuToggleRF
+-- (make-macros.py, TOGGLES; BoQu: the addon's short prefix, for names a
+-- macro has to spell out).
 --
 -- In combat the button counts presses and can't see the buff (the secure
 -- code has no aura access, no clock): a press that fails (no mana, global
@@ -25,7 +27,8 @@ local FLIP = [[
 ]]
 
 for _, spell in ipairs(TOGGLES) do
-    local b = CreateFrame("Button", "BoToggle" .. spell:gsub("%W", ""), UIParent,
+    local initials = spell:gsub("(%a)%a*%W*", "%1")
+    local b = CreateFrame("Button", "BoQuToggle" .. initials, UIParent,
         "SecureActionButtonTemplate")
     b:RegisterForClicks("AnyUp", "AnyDown")
     b:SetAttribute("useOnKeyDown", false)
