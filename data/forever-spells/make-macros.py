@@ -36,6 +36,10 @@ CHANNELS = {"Arcane Missiles", "Drain Life", "Drain Mana", "Drain Soul",
 # Ground AoE: cast at the cursor (Bo's macros), no /startattack.
 GROUND = {"Blizzard", "Flamestrike", "Rain of Fire", "Hurricane", "Volley"}
 
+# Buffs one button turns on and off, also in combat: the macro clicks the
+# secure toggle button of src/Bo_Quartermaster/Toggles.lua (Bo, 14 Nov).
+TOGGLES = {("PA", "Righteous Fury")}
+
 # Spells used on the main target only (Bo: Affliction spreads DoTs, the pet
 # must not follow every target switch).
 PET_ATTACK = {("WL", "Shadow Bolt"), ("WL", "Immolate")}
@@ -84,6 +88,9 @@ def short(spell):
 
 def body(cls, spell, startattack):
     cast = CAST.get(spell, spell)
+    if (cls, spell) in TOGGLES:
+        button = "BoToggle" + re.sub(r"\W", "", cast)
+        return f"#showtooltip {cast}\n/click {button}"
     lines = ["#showtooltip"]
     if startattack and spell not in GROUND:
         lines.append("/startattack")

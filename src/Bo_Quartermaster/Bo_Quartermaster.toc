@@ -14,4 +14,5 @@ Connoisseur/Bandages.lua
 Connoisseur/Well-Fed-Buffs.lua
 Data.lua
 Consumables.lua
+Toggles.lua
 Quartermaster.lua
