@@ -14,14 +14,14 @@ WA	Victory Rush	1	1	0	0	no	no	starts auto attack itself
 WA	Cleave	6	6	0	5	check	yes	next swing; the initiates-combat flag on some ranks is unverified
 WA	Slam	5	5	0	0	no	no	starts auto attack itself
 WA	Execute	6	6	0	0	no	no	starts auto attack itself
-WA	Intercept	4	0	1	0	no	no	starts auto attack itself
+WA	Intercept	4	0	1	0	no	yes	starts it only after the cast: a failed cast starts nothing
 WA	Whirlwind	1	0	0	0	yes	yes	
 WA	Pummel	2	2	0	0	no	no	starts auto attack itself
 WA	Shield Slam	4	4	0	0	no	no	starts auto attack itself
 WA	Mortal Strike	4	4	0	0	no	no	starts auto attack itself
 WA	Bloodthirst	4	4	0	0	no	no	starts auto attack itself
 PA	Seal of Righteousness	9	0	0	0	yes	yes	
-PA	Judgement	1	0	1	0	no	yes	starts it only after the cast: no mana, no auto attack (Bo, 14 Nov)
+PA	Judgement	1	0	1	0	no	yes	starts it only after the cast: a failed cast starts nothing
 PA	Holy Strike	8	8	0	0	no	no	starts auto attack itself
 PA	Seal of the Crusader	6	0	0	0	yes	yes	
 PA	Hammer of Justice	4	0	0	0	yes	yes	
@@ -59,8 +59,8 @@ RO	Garrote	6	6	6	0	no	no	starts auto attack itself
 RO	Expose Armor	5	5	0	0	no	no	starts auto attack itself
 RO	Ambush	6	6	6	0	no	no	starts auto attack itself
 RO	Rupture	6	6	0	0	no	no	starts auto attack itself
-RO	Shank	2	0	2	0	no	no	starts auto attack itself
-RO	Cheap Shot	1	0	1	0	no	no	starts auto attack itself
+RO	Shank	2	0	2	0	no	yes	starts it only after the cast: a failed cast starts nothing
+RO	Cheap Shot	1	0	1	0	no	no	after the cast only, but must be stealthed: /startattack would break stealth
 RO	Kidney Shot	2	2	0	0	no	no	starts auto attack itself
 RO	Mutilate	9	3	3	0	no	no	starts auto attack itself
 RO	Death Mark	4	0	0	0	yes	yes	

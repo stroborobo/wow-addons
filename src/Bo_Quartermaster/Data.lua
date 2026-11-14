@@ -95,6 +95,7 @@ ns.macros = {
         { name = "PR Lightwell", spell = "Lightwell", level = 40, body = "#showtooltip\n/cast Lightwell" },
     },
     RO = {
+        { name = "RO Shank", spell = "Shank", level = 24, body = "#showtooltip\n/startattack\n/cast Shank" },
         { name = "RO Death Mark", spell = "Death Mark", level = 48, body = "#showtooltip\n/startattack\n/cast Death Mark" },
     },
     SH = {
@@ -131,6 +132,7 @@ ns.macros = {
         { name = "WA Charge", spell = "Charge", level = 4, body = "#showtooltip\n/startattack\n/cast [nostance:1] Battle Stance\n/cast Charge" },
         { name = "WA Thunder Clap", spell = "Thunder Clap", level = 6, body = "#showtooltip\n/startattack\n/cast [stance:3] Battle Stance\n/cast Thunder Clap" },
         { name = "WA Cleave", spell = "Cleave", level = 20, body = "#showtooltip\n/startattack\n/cast Cleave" },
+        { name = "WA Intercept", spell = "Intercept", level = 30, body = "#showtooltip\n/startattack\n/cast [nostance:3] Berserker Stance\n/cast Intercept" },
         { name = "WA Whirlwind", spell = "Whirlwind", level = 36, body = "#showtooltip\n/startattack\n/cast [nostance:3] Berserker Stance\n/cast Whirlwind" },
         { name = "WA Taunt", spell = "Taunt", level = 10, body = "#showtooltip\n/startattack\n/cast [nostance:2] Defensive Stance\n/cast Taunt" },
     },

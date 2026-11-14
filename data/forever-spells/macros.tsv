@@ -3,6 +3,7 @@ WA	Heroic Strike	1	yes
 WA	Charge	4	yes
 WA	Thunder Clap	6	yes
 WA	Cleave	20	yes
+WA	Intercept	30	yes
 WA	Whirlwind	36	yes
 PA	Seal of Righteousness	1	yes
 PA	Judgement	4	yes
@@ -24,6 +25,7 @@ PA	Holy Shield	40	yes
 PA	Hammer of Wrath	44	yes
 PA	Holy Wrath	50	yes
 PA	Light's Vigil	50	no
+RO	Shank	24	yes
 RO	Death Mark	48	yes
 PR	Shadow Word: Death	1	yes
 PR	Smite	1	yes
