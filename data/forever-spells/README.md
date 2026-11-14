@@ -107,15 +107,16 @@ spells get a macro, and which of them need `/startattack`. Collected on
 - No pet stance commands in spell macros (`/petdefensive` does nothing in
   this client anyway).
 - Holy Shield gets `/startattack`, like the seals.
+- Which buffs replace each other comes from the spell descriptions in
+  table `Spell` (`Description_lang`), e.g. "Only one Aspect can be active
+  at a time", not from measuring. Exclusive groups among self buffs:
+  Paladin auras and seals, Hunter aspects, Mage armors (Frost, Ice, Mage
+  Armor), Warlock Fel Armor, tracking. It changes no macro: Mage armors and
+  aspects have none in `macros.tsv` (Hunter left out).
 
 ## Open
 
 - Hunter shots: melee `/startattack` is likely the wrong thing there; Auto
   Shot is a separate question.
-- Which buffs replace each other: the spell descriptions in table `Spell`
-  (`Description_lang`) say it, e.g. "Only one Aspect can be active at a
-  time". Exclusive groups among self buffs: Paladin auras and seals, Hunter
-  aspects, Mage armors (Frost, Ice, Mage Armor), Warlock Fel Armor, tracking.
-  Mage armors and aspects have no macro in `macros.tsv` anyway (Hunter left
-  out). Whether a higher rank replaces its spellbook entry the data doesn't
+- Whether a higher rank replaces its spellbook entry: the data doesn't
   say; the melee log can still measure it.
