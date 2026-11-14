@@ -35,7 +35,11 @@ GetInventoryItemLink=function(_, slot) return ({ [16] = "sword", [17] = "mace" }
 Enum={ItemClass={Weapon=2}}
 C_Item.GetItemInfoInstant=function(link) return 0,nil,nil,nil,nil,2,({sword=7,mace=4})[link] end
 C_PaperDollInfo={GetTemporaryEnchantmentInfo=function(slot) return enchanted[slot] end}
-C_SkillInfo={GetNumSkillLines=function() return 0 end}
+local skills = {} -- skill line id -> rank
+C_SkillInfo={GetNumSkillLines=function() return #skills end,
+  GetSkillLineInfo=function(i) return skills[i] end}
+local equippedID -- main hand item id, for fishing
+GetInventoryItemID=function(_, slot) if slot == 16 then return equippedID end end
 geterrorhandler=function() return function(e) io.stderr:write(e, "\n"); os.exit(1) end end
 InCombatLockdown=function() return false end
 GetNumMacros=function() return 50,0 end
@@ -101,6 +105,33 @@ bags[0] = { {itemID=13935,stackCount=5} }; fed = false; macros = {}; ns.updateCo
 check("0C Food", "#showtooltip\n/use item:13935")
 fed = { spellId = 18191 }; macros = {}; ns.updateConsumables()
 check("0C Food", '#showtooltip item:4540\n/use item:4540')
+-- Warlock without a healthstone: create it out of combat, potions in combat,
+-- under its own icon; with a stone, the usual macro
+local known = {}
+ns.knownSpells = function() return known end
+known = { ["Create Healthstone"] = 1, ["Conjure Water"] = 1 }
+bags[0] = { {itemID=929,stackCount=4} }; macros = {}; ns.updateConsumables()
+check("0C Health", "/cast [nocombat] Create Healthstone\n/use [combat] item:929")
+assert(icons["0C Health"] == 237477, "missing healthstone needs its own icon")
+bags[0] = { {itemID=929,stackCount=4}, {itemID=9421,stackCount=1} }; macros = {}; ns.updateConsumables()
+check("0C Health", "#showtooltip\n/use item:9421\n/use item:929")
+assert(icons["0C Health"] == 134400)
+-- Mage with no water at all: conjure; any water in the bags still comes first
+check("0C Water", "#showtooltip Conjure Water\n/cast Conjure Water")
+known = {}
+-- Fishing: the best pole the skill allows, then the best lure on it
+local CASTS = "/cast [nochanneling] Fishing\n/cast [nochanneling] Fishing\n/cast Fishing"
+skills = { { skillID = 356, rank = 150 } }
+bags[0] = { {itemID=6365,stackCount=1}, {itemID=6367,stackCount=1}, {itemID=19970,stackCount=1},
+  {itemID=6529,stackCount=5}, {itemID=6532,stackCount=2} }
+macros = {}; ns.updateConsumables()
+check("0P Fishing", "#showtooltip Fishing\n/equip item:6367\n" .. CASTS) -- Arcanite needs 300
+equippedID = 6367; bags[0][2] = nil; macros = {}; ns.updateConsumables()
+check("0P Fishing", "#showtooltip\n/use item:6532\n/use 16")             -- no lure yet
+enchanted[16] = { remainingTimeMs = 600000 }; macros = {}; ns.updateConsumables()
+check("0P Fishing", "#showtooltip Fishing\n" .. CASTS)                    -- lure on: fish
+enchanted = {}; equippedID = nil; skills = {}; bags[0] = {}; macros = {}; ns.updateConsumables()
+check("0P Fishing", "#showtooltip Fishing\n" .. CASTS)                    -- no pole, no skill
 -- secret auras raise an error: no macro changes, no error, retry later
 C_UnitAuras.GetAuraDataByIndex = function() error("Auras cannot be accessed when secret") end
 macros = {}; ns.updateConsumables()

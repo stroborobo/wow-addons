@@ -31,6 +31,8 @@ local function knownSpells()
     return names
 end
 
+ns.knownSpells = knownSpells -- the consumable macros offer conjure spells
+
 local function trim(s)
     return (s or ""):gsub("%s+$", "")
 end

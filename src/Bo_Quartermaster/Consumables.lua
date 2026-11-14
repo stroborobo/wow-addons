@@ -19,6 +19,14 @@
 --     classes, and every character gets them): the first item in the bags
 --     that holds loot (clams, opened lockboxes); a still locked box stays
 --     out until it is picked.
+--   Fishing ("0P Fishing"): equips the pole with the biggest fishing bonus
+--     the skill allows and casts Fishing; with that pole equipped and no
+--     lure on it, one press applies the best lure instead.
+-- Conjurable kinds: when the bags hold nothing for the macro, a character
+-- who knows the spell gets it instead of the greyed item (Mage water and
+-- food). The healthstone is emergency preparation, so a Warlock without
+-- one gets Create Healthstone (out of combat; potions in combat) under its
+-- own icon, visible before the fight.
 -- Ties: fewer copies first, to clear bag slots.
 local _, ns = ...
 
@@ -38,7 +46,40 @@ local MACROS = {
     { name = "0C Bandage", kind = "bandage", default = 1251 },  -- Linen Bandage
     { name = "0C Weapon", kind = "weapon", default = 2862 },    -- Rough Sharpening Stone
     { name = "0B Open", kind = "open", default = 7973 },        -- Big-mouth Clam
+    { name = "0P Fishing", kind = "fishing" },
 }
+
+-- kind -> spell that makes its item; a Warlock's healthstone counts as
+-- missing even with potions in the bags (see the header)
+local CONJURE = {
+    water = { spell = "Conjure Water" },
+    food = { spell = "Conjure Food" },
+    health = { spell = "Create Healthstone", icon = 237477, always = true }, -- INV_Stone_WeightStone_08, Bo's pick
+}
+
+-- Fishing poles: item id -> { bonus, required fishing skill }. Forever gives
+-- the bonus as an item-level-scaled stat (wago ItemSparse stat 117), so the
+-- values are the Classic ones from memory; only their order matters here.
+-- Required skill from wago ItemSparse (70888).
+local POLES = {
+    [6256] = { 0, 0 },      -- Fishing Pole
+    [12225] = { 3, 1 },     -- Blump Family Fishing Pole
+    [6365] = { 5, 10 },     -- Strong Fishing Pole
+    [6366] = { 15, 0 },     -- Darkwood Fishing Pole (not in Forever's data)
+    [6367] = { 20, 100 },   -- Big Iron Fishing Pole
+    [19022] = { 25, 100 },  -- Nat Pagle's Extreme Angler FC-5000
+    [19970] = { 35, 300 },  -- Arcanite Fishing Pole
+}
+-- Lures: item id -> { bonus, required fishing skill } (wago ItemEffect,
+-- SpellEffect, ItemSparse 70888).
+local LURES = {
+    [6529] = { 25, 0 }, [268880] = { 25, 0 },       -- Shiny Bauble, "Secret" Bait
+    [6530] = { 50, 50 }, [6811] = { 50, 50 },       -- Nightcrawlers, Aquadynamic Fish Lens
+    [6532] = { 75, 100 }, [7307] = { 75, 100 },     -- Bright Baubles, Flesh Eating Worm
+    [6533] = { 100, 100 },                          -- Aquadynamic Fish Attractor
+}
+-- Bo's own fishing macro casts like this; kept as it is
+local FISHING_CASTS = "/cast [nochanneling] Fishing\n/cast [nochanneling] Fishing\n/cast Fishing"
 
 -- Weapon stones and oils on Forever 1.60.1.70888 (wago.tools ItemSparse):
 -- item id -> kind and tier (higher is better). Left out: Consecrated and
@@ -105,12 +146,12 @@ local function wellFed()
     if ok then return fed end
 end
 
-local FIRST_AID = 129 -- skill line id
+local FIRST_AID, FISHING = 129, 356 -- skill line ids
 
-local function firstAidSkill()
+local function skillRank(id)
     for i = 1, C_SkillInfo.GetNumSkillLines() do
         local skill = C_SkillInfo.GetSkillLineInfo(i)
-        if skill and skill.skillID == FIRST_AID then return skill.rank end
+        if skill and skill.skillID == id then return skill.rank end
     end
     return 0
 end
@@ -211,6 +252,30 @@ local function weaponPick(counts)
     return ids
 end
 
+-- The best pole the skill allows, in the bags or in the main hand; with it
+-- equipped and no lure on it, the best lure instead (ids.lure).
+local function fishingPick(counts)
+    local skill = skillRank(FISHING)
+    local equipped = GetInventoryItemID("player", 16)
+    local poles = {}
+    for id, p in pairs(POLES) do
+        local count = counts[id] or (id == equipped and 1 or 0)
+        if count > 0 and p[2] <= skill then
+            poles[#poles + 1] = { id = id, amount = p[1], count = count }
+        end
+    end
+    local ids = best(poles, 1)
+    if ids[1] and ids[1] == equipped and not C_PaperDollInfo.GetTemporaryEnchantmentInfo(16) then
+        local lures = {}
+        for id, count in pairs(counts) do
+            local l = LURES[id]
+            if l and l[2] <= skill then lures[#lures + 1] = { id = id, amount = l[1], count = count } end
+        end
+        ids.lure = best(lures, 1)[1]
+    end
+    return ids
+end
+
 local function pick(kind, counts, fed, openable)
     if kind == "food" or kind == "water" then
         local list = {}
@@ -234,10 +299,11 @@ local function pick(kind, counts, fed, openable)
             end
         end
         local ids = best(stones, 1)
+        ids.stone = ids[1]
         for _, id in ipairs(best(potions, MAX_POTIONS)) do ids[#ids + 1] = id end
         return ids
     elseif kind == "bandage" then
-        local skill, list = firstAidSkill(), {}
+        local skill, list = skillRank(FIRST_AID), {}
         for id, count in pairs(counts) do
             local b = ns.BANDAGES[id]
             if b and b[2] <= skill and not b[4] then
@@ -249,6 +315,8 @@ local function pick(kind, counts, fed, openable)
         return weaponPick(counts)
     elseif kind == "open" then
         return { openable }
+    elseif kind == "fishing" then
+        return fishingPick(counts)
     end
 end
 
@@ -261,7 +329,8 @@ local function lastItems()
     return BoQuartermasterDB.lastItem[key]
 end
 
-local function body(m, ids, counts, last)
+-- The text for items: the chosen ones, else a greyed stand-in.
+local function itemBody(m, ids, counts, last)
     if #ids > 0 then
         last[m.kind] = ids[1]
     else
@@ -276,6 +345,32 @@ local function body(m, ids, counts, last)
     for _, id in ipairs(ids) do lines[#lines + 1] = "/use item:" .. id end
     if ids.slot then lines[#lines + 1] = "/use " .. ids.slot end
     return table.concat(lines, "\n")
+end
+
+local function fishingBody(ids)
+    if ids.lure then return "#showtooltip\n/use item:" .. ids.lure .. "\n/use 16" end
+    local equip = ""
+    if ids[1] and ids[1] ~= GetInventoryItemID("player", 16) then
+        equip = "/equip item:" .. ids[1] .. "\n"
+    end
+    return "#showtooltip Fishing\n" .. equip .. FISHING_CASTS
+end
+
+-- Macro text and icon for one macro; `known` holds the spellbook's names.
+local function body(m, ids, counts, last, known)
+    if m.kind == "fishing" then return fishingBody(ids), ICON end
+    local conjure = CONJURE[m.kind]
+    if conjure and known[conjure.spell] then
+        if conjure.always and not ids.stone then
+            -- a fixed icon, so no #showtooltip: it would freeze on it
+            local lines = { "/cast [nocombat] " .. conjure.spell }
+            for _, id in ipairs(ids) do lines[#lines + 1] = "/use [combat] item:" .. id end
+            return table.concat(lines, "\n"), conjure.icon
+        elseif #ids == 0 then
+            return "#showtooltip " .. conjure.spell .. "\n/cast " .. conjure.spell, ICON
+        end
+    end
+    return itemBody(m, ids, counts, last), ICON
 end
 
 local function trim(s)
@@ -300,22 +395,23 @@ local function update()
     end
     local counts, openable = bagContents()
     local last = lastItems()
+    local known = ns.knownSpells and ns.knownSpells() or {}
     for _, m in ipairs(MACROS) do
         -- One kind failing must not stop the others; the error still
         -- reaches the error handler (BugGrabber).
         local ok, ids = xpcall(function() return pick(m.kind, counts, fed, openable) end, geterrorhandler())
-        local text = body(m, ok and ids or {}, counts, last)
+        local text, icon = body(m, ok and ids or {}, counts, last, known)
         local index = GetMacroIndexByName(m.name)
         if index and index > 0 then
             -- A fixed icon from an earlier version would hide the item, so
-            -- each session sets the question mark once.
-            if trim(GetMacroBody(index)) ~= text or not iconSet[m.name] then
-                EditMacro(index, nil, ICON, text)
-                iconSet[m.name] = true
+            -- each session sets the icon once, and again when it changes.
+            if trim(GetMacroBody(index)) ~= text or iconSet[m.name] ~= icon then
+                EditMacro(index, nil, icon, text)
+                iconSet[m.name] = icon
             end
         elseif account < Constants.MacroConsts.MAX_ACCOUNT_MACROS then
-            CreateMacro(m.name, ICON, text, false)
-            iconSet[m.name] = true
+            CreateMacro(m.name, icon, text, false)
+            iconSet[m.name] = icon
             account = account + 1
             print(PREFIX .. "created " .. m.name)
         else
@@ -342,6 +438,7 @@ frame:RegisterEvent("PLAYER_REGEN_ENABLED")
 frame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 frame:RegisterEvent("SKILL_LINES_CHANGED")
 frame:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
+frame:RegisterEvent("SPELLS_CHANGED") -- a conjure spell learned
 frame:RegisterUnitEvent("UNIT_INVENTORY_CHANGED", "player") -- temporary enchants
 frame:RegisterUnitEvent("UNIT_AURA", "player")
 local fedBefore
