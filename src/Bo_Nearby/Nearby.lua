@@ -29,6 +29,27 @@ local KNOWN = {
     ["Molten Foundry"] = 1306126, ["Radiant Forge"] = 1224633,
 }
 
+-- How each station shows, and which professions use it. A station serves
+-- several professions (the Anvil Blacksmithing and Engineering), so this
+-- can't come from the one recipe Nearby checks. Professions from the game
+-- data (wago, build 70888: recipes needing the focus, by skill line); icons
+-- picked by Bo: the old Basic Campfire spell for fires, Blacksmithing (an
+-- anvil) for anvils, Smelting for forges, since most forge recipes smelt.
+-- A station not listed here shows with a question mark and no filter.
+local FIRE, ANVIL, SMELT, OVEN = 135805, 136241, 135811, 629055
+local STATIONS = {
+    ["Cooking Fire"]    = { icon = FIRE,  label = "Fire",    use = { "Cooking" } },
+    ["Iron Oven"]       = { icon = OVEN,  label = "Oven",    use = { "Cooking" } },
+    ["Anvil"]           = { icon = ANVIL, label = "Anvil",   use = { "Blacksmithing", "Engineering" } },
+    ["Black Anvil"]     = { icon = ANVIL, label = "Anvil",   use = { "Blacksmithing", "Engineering" } },
+    ["Icebellow Anvil"] = { icon = ANVIL, label = "Anvil",   use = { "Blacksmithing" } },
+    ["Forge"]           = { icon = SMELT, label = "Forge",   use = { "Mining", "Engineering" } },
+    ["Black Forge"]     = { icon = SMELT, label = "Forge",   use = { "Mining", "Enchanting" } },
+    ["Radiant Forge"]   = { icon = SMELT, label = "Forge",   use = { "Blacksmithing" } },
+    ["Master Forge"]    = { icon = SMELT, label = "Forge",   use = { "Blacksmithing" } },
+    ["Molten Foundry"]  = { icon = SMELT, label = "Foundry", use = { "Mining" } },
+}
+
 -- Options → AddOns → Bo's stuff → <name>: the first of Bo's addons to load
 -- creates the shared parent page, the others find it in BoStuffSettings.
 -- The same few lines are in each of Bo's addons; they share no library.
@@ -66,25 +87,25 @@ local function met(name, id)
     end
 end
 
--- The character's professions: name -> icon. Recomputed on SKILL_LINES_CHANGED.
+-- The character's professions by name. Recomputed on SKILL_LINES_CHANGED.
 local own = {}
 local function readProfessions()
     wipe(own)
     for _, index in pairs({ GetProfessions() }) do
-        local name, icon = GetProfessionInfo(index)
-        if name then own[name] = icon end
+        local name = GetProfessionInfo(index)
+        if name then own[name] = true end
     end
 end
 
--- The profession a station belongs to, from its recipe; nil if unknown.
-local stationProfession = {}
-local function professionOf(name, id)
-    if stationProfession[name] == nil then
-        local ok, info = pcall(TSU.GetProfessionInfoByRecipeID, id)
-        local prof = ok and info and (info.parentProfessionName or info.professionName)
-        stationProfession[name] = prof and prof ~= "" and prof or false
+-- Whether this character has a use for the station. An empty profession
+-- list (the call untested on Forever) counts as yes: showing too much
+-- beats an empty bar.
+local function useful(info)
+    if not info or next(own) == nil then return true end
+    for _, prof in ipairs(info.use) do
+        if own[prof] then return true end
     end
-    return stationProfession[name] or nil
+    return false
 end
 
 ---------------------------------------------------------------------------
@@ -138,15 +159,15 @@ local function check()
     local now = GetTime()
     local shown = {}
     if db.enabled == false then return render(shown) end
+    local byLabel = {} -- Anvil and Black Anvil in range show one Anvil
     for name, id in pairs(db.stations) do
-        -- Unknown profession lists (untested on Forever) show everything
-        -- with a question mark rather than nothing.
-        local prof = professionOf(name, id)
-        local filter = next(own) ~= nil and prof
-        if not filter or own[prof] then
+        local info = STATIONS[name]
+        if useful(info) then
             if met(name, id) then lastSeen[name] = now end
-            if lastSeen[name] and now - lastSeen[name] <= HOLD then
-                shown[#shown + 1] = { name = name, icon = prof and own[prof] or 134400 }
+            local label = info and info.label or name:match("(%S+)$")
+            if lastSeen[name] and now - lastSeen[name] <= HOLD and not byLabel[label] then
+                byLabel[label] = true
+                shown[#shown + 1] = { name = label, icon = info and info.icon or 134400 }
             end
         end
     end
