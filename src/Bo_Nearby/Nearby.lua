@@ -10,7 +10,8 @@
 -- shorter but flaps at the edge of the range; spell usability, tooltip and
 -- soft interact never showed a station (same probe).
 
-local POLL = 1 -- seconds
+local POLL = 1   -- seconds
+local QUIET = 60 -- seconds a station must be out of range before it is announced again
 
 -- What Probe collected on 14 Nov, so a station counts from the first login:
 -- the client lists recipes at the first login of a session, not after a
@@ -24,7 +25,10 @@ local KNOWN = {
 
 local TSU = C_TradeSkillUI
 local stations   -- BoNearbyDB.stations: station name -> recipe ID that needs it
-local inRange = {} -- station name -> true while met
+-- station name -> GetTime() of the last check that found it in range. The
+-- range edge flips in and out within seconds (Anvil, walking in circles),
+-- so only a station gone for QUIET seconds counts as new.
+local lastSeen = {}
 
 local function collect()
     local ok, ids = pcall(TSU.GetAllRecipeIDs or TSU.GetFilteredRecipeIDs)
@@ -48,12 +52,14 @@ local function met(name, id)
 end
 
 local function check()
+    local now = GetTime()
     for name, id in pairs(stations) do
-        local now = met(name, id)
-        if now and not inRange[name] then
-            UIErrorsFrame:AddMessage(name .. " in der Nähe", 1, 0.82, 0)
+        if met(name, id) then
+            if not lastSeen[name] or now - lastSeen[name] > QUIET then
+                UIErrorsFrame:AddMessage(name .. " in der Nähe", 1, 0.82, 0)
+            end
+            lastSeen[name] = now
         end
-        inRange[name] = now or nil
     end
 end
 
