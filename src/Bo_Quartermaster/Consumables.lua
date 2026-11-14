@@ -29,9 +29,11 @@
 --     biggest fishing bonus the skill allows, opens the fishing trunks in
 --     the bags and casts Fishing. Never a lure: that is "0P Fishy Buff",
 --     as in Bo's Retail macros, so a cast is always one press.
---   Lure ("0P Fishy Buff"): the best lure the skill allows, onto the main
---     hand (the pole). Shown with a lure already on too; a press then
---     brings the game's "replace enchant" popup, and Bo decides.
+--   Fishing buffs ("0P Fishy Buff"): first fishing food while neither
+--     Well Fed nor eating (it lasts longer and takes 10 s to eat), then
+--     the best lure the skill allows, onto the main hand (the pole). The
+--     lure shows with one already on too; a press then brings the game's
+--     "replace enchant" popup, and Bo decides.
 -- Conjurable kinds: when the bags hold nothing for the macro, a character
 -- who knows the spell gets it instead of the greyed item (Mage water and
 -- food). The healthstone is emergency preparation, so a Warlock without
@@ -160,20 +162,27 @@ local function bagContents()
     return counts, openable
 end
 
--- true or false; nil while auras are secret. They can be secret outside
--- InCombatLockdown too (seen 13 Nov: the call raised an error there).
+-- The eating aura: Forever's foods trigger it from their use spell (wago
+-- SpellEffect 70888, Loch Frenzy Delight: 1249502 -> 433).
+local EATING = 433
+
+-- Well Fed and eating, each true or false; nil while auras are secret.
+-- They can be secret outside InCombatLockdown too (seen 13 Nov: the call
+-- raised an error there).
 local function wellFed()
-    local ok, fed = pcall(function()
+    local ok, fed, eating = pcall(function()
+        local fed, eating = false, false
         for i = 1, 40 do
             local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
-            if not aura then return false end
+            if not aura then break end
             -- Forever's reworked foods use new aura ids (e.g. 1249519) that
             -- only their icon gives away
-            if ns.WELL_FED_BUFF_IDS[aura.spellId] or ns.WELL_FED_ICON_IDS[aura.icon] then return true end
+            if ns.WELL_FED_BUFF_IDS[aura.spellId] or ns.WELL_FED_ICON_IDS[aura.icon] then fed = true end
+            if aura.spellId == EATING then eating = true end
         end
-        return false
+        return fed, eating
     end)
-    if ok then return fed end
+    if ok then return fed, eating end
 end
 
 local FIRST_AID, FISHING = 129, 356 -- skill line ids
@@ -209,10 +218,11 @@ local RAW_FISH = {
 -- isn't held back while Well Fed. From the game data (wago, build 70888:
 -- the food's periodic trigger spell has aura 30, skill modifier): Fishing
 -- (356) for the fish dishes, Herbalism (2944) for Goldthorn Tea.
-local GATHERING_FOOD = {
+local FISHING_FOOD = {
     [4593] = true, [4594] = true, [5476] = true, [6316] = true,
-    [8957] = true, [13930] = true, [10841] = true,
+    [8957] = true, [13930] = true,
 }
+local GATHERING_FOOD = setmetatable({ [10841] = true }, { __index = FISHING_FOOD })
 
 -- Candidates as { id, buff, conjured, amount, count }; percent restores
 -- count as bigger than any flat one, as in Connoisseur.
@@ -326,8 +336,20 @@ local function fishingPick(counts)
     return best(poles, 1)
 end
 
--- The best lure the skill allows, used on the main hand.
-local function lurePick(counts)
+-- Fishing food while neither Well Fed nor eating, else the best lure the
+-- skill allows, used on the main hand.
+local function lurePick(counts, fed, eating)
+    if not (fed or eating) then
+        local foods = {}
+        for _, c in ipairs(foodOrWater(counts, false)) do
+            if FISHING_FOOD[c.id] then foods[#foods + 1] = c end
+        end
+        local ids = best(foods, 1)
+        if #ids > 0 then
+            ids.food = true
+            return ids
+        end
+    end
     local skill, lures = skillRank(FISHING), {}
     for id, count in pairs(counts) do
         local l = LURES[id]
@@ -338,7 +360,7 @@ local function lurePick(counts)
     return ids
 end
 
-local function pick(kind, counts, fed, openable)
+local function pick(kind, counts, fed, openable, eating)
     if kind == "food" or kind == "water" then
         local list = {}
         for _, c in ipairs(foodOrWater(counts, kind == "water")) do
@@ -380,7 +402,7 @@ local function pick(kind, counts, fed, openable)
     elseif kind == "fishing" then
         return fishingPick(counts)
     elseif kind == "lure" then
-        return lurePick(counts)
+        return lurePick(counts, fed, eating)
     end
 end
 
@@ -396,7 +418,8 @@ end
 -- The text for items: the chosen ones, else a greyed stand-in.
 local function itemBody(m, ids, counts, last)
     if #ids > 0 then
-        last[m.kind] = ids[1]
+        -- the stand-in is always a lure, not the fishing food
+        if not ids.food then last[m.kind] = ids[1] end
     else
         for _, id in ipairs({ last[m.kind] or m.default, m.default }) do
             if not counts[id] then
@@ -458,7 +481,7 @@ local function update()
     pending = false
     local account = GetNumMacros()
     if account == 0 then return end -- macros not loaded yet
-    local fed = wellFed()
+    local fed, eating = wellFed()
     if fed == nil then -- auras secret: try again after combat
         pending = true
         return
@@ -469,7 +492,7 @@ local function update()
     for _, m in ipairs(MACROS) do
         -- One kind failing must not stop the others; the error still
         -- reaches the error handler (BugGrabber).
-        local ok, ids = xpcall(function() return pick(m.kind, counts, fed, openable) end, geterrorhandler())
+        local ok, ids = xpcall(function() return pick(m.kind, counts, fed, openable, eating) end, geterrorhandler())
         local text, icon = body(m, ok and ids or {}, counts, last, known)
         local index = GetMacroIndexByName(m.name)
         if index and index > 0 then
@@ -542,11 +565,12 @@ frame:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_REGEN_ENABLED" then
         if pending then queue() end
     elseif event == "UNIT_AURA" then
-        -- only the Well Fed buff changes a macro
+        -- only Well Fed and eating change a macro
         if InCombatLockdown() then return end
-        local fed = wellFed()
-        if fed ~= nil and fed ~= fedBefore then
-            fedBefore = fed
+        local fed, eating = wellFed()
+        local state = fed ~= nil and tostring(fed) .. tostring(eating)
+        if state and state ~= fedBefore then
+            fedBefore = state
             queue()
         end
     elseif event == "PLAYER_ENTERING_WORLD" then

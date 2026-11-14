@@ -130,6 +130,13 @@ bags[0] = { {itemID=6365,stackCount=1}, {itemID=6367,stackCount=1}, {itemID=1997
 macros = {}; ns.updateConsumables()
 check("0P Fishy", "#showtooltip Fishing\n/equip item:6367\n/use item:21150\n" .. CASTS) -- Arcanite needs 300; the trunk
 check("0P Fishy Buff", "#showtooltip\n/use item:6532\n/use 16")        -- best lure for skill 150
+bags[0][7] = {itemID=6316,stackCount=3}; fed = false; macros = {}; ns.updateConsumables()
+check("0P Fishy Buff", "#showtooltip\n/use item:6316")                 -- fishing food first
+fed = { spellId = 433 }; macros = {}; ns.updateConsumables()
+check("0P Fishy Buff", "#showtooltip\n/use item:6532\n/use 16")        -- eating: the lure next
+fed = { spellId = 18191 }; macros = {}; ns.updateConsumables()
+check("0P Fishy Buff", "#showtooltip\n/use item:6532\n/use 16")        -- Well Fed: the lure
+fed = false; bags[0][7] = nil
 equippedID = 6367; bags[0][2] = nil; macros = {}; ns.updateConsumables()
 check("0P Fishy", "#showtooltip Fishing\n/use item:21150\n" .. CASTS)  -- no lure yet: still fish
 equippedID = nil; skills = {}; bags[0] = {}; macros = {}; ns.updateConsumables()
