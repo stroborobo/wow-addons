@@ -34,13 +34,13 @@ end
 local function options()
     local category = settingsCategory("Hush")
     local enabled = Settings.RegisterAddOnSetting(category, "BoHush_enabled", "enabled", db,
-        Settings.VarType.Boolean, "Aktiv", true)
+        Settings.VarType.Boolean, "Enabled", true)
     enabled:SetValueChangedCallback(function(_, on)
         if on then MuteAll() else
             for _, id in ipairs(sounds) do UnmuteSoundFile(id) end
         end
     end)
-    Settings.CreateCheckbox(category, enabled, "Schaltet die nervigen Sounds stumm.")
+    Settings.CreateCheckbox(category, enabled, "Mutes the annoying sounds.")
     end
 
 local frame = CreateFrame("Frame")

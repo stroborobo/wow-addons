@@ -11,7 +11,7 @@
 -- shorter but flaps at the edge of the range; spell usability, tooltip and
 -- soft interact never showed a station (same probe).
 --
--- The bar can be dragged while unlocked ("/nearby move", again to lock);
+-- The bar can be dragged while unlocked ("/nearby unlock", "/nearby lock");
 -- where it ends up is still being tried out, so it isn't fixed in the code.
 
 local POLL = 1     -- seconds
@@ -152,7 +152,7 @@ local function check()
     end
     table.sort(shown, function(a, b) return a.name < b.name end)
     if unlocked and #shown == 0 then
-        shown[1] = { name = "verschiebbar", icon = 134400 } -- stand-in while unlocked and empty
+        shown[1] = { name = "Unlocked", icon = 134400 } -- stand-in while unlocked and empty
     end
     render(shown)
 end
@@ -175,26 +175,27 @@ end
 local function options()
     local category, layout = settingsCategory("Nearby")
     local enabled = Settings.RegisterAddOnSetting(category, "BoNearby_enabled", "enabled", db,
-        Settings.VarType.Boolean, "Aktiv", true)
+        Settings.VarType.Boolean, "Enabled", true)
     enabled:SetValueChangedCallback(function() check() end)
-    Settings.CreateCheckbox(category, enabled, "Zeigt, welche Station deiner Berufe in Reichweite ist.")
+    Settings.CreateCheckbox(category, enabled, "Shows which crafting stations of your professions are in range.")
     -- not saved: the bar is locked again after every login
     local movable = Settings.RegisterProxySetting(category, "BoNearby_movable", Settings.VarType.Boolean,
-        "Leiste verschiebbar", false, function() return unlocked end, setUnlocked)
-    Settings.CreateCheckbox(category, movable, "Solange an, lässt sich die Leiste ziehen (wie /nearby move).")
-    layout:AddInitializer(CreateSettingsButtonInitializer("Position", "Zurücksetzen", function()
+        "Unlock bar", false, function() return unlocked end, setUnlocked)
+    Settings.CreateCheckbox(category, movable, "While unlocked, the bar can be dragged (same as /nearby unlock).")
+    layout:AddInitializer(CreateSettingsButtonInitializer("Position", "Reset", function()
         db.point = nil
         place()
-    end, "Setzt die Leiste an ihren Startplatz oben rechts.", true))
+    end, "Moves the bar back to its default place at the top right.", true))
     end
 
 SLASH_BONEARBY1 = "/nearby"
 SlashCmdList.BONEARBY = function(msg)
-    if msg:match("^%s*move") then
-        setUnlocked(not unlocked)
-        print("|cff88ccffNearby|r: " .. (unlocked and "verschiebbar, nochmal /nearby move zum Festmachen" or "fest"))
+    local word = msg:match("^%s*(%a+)")
+    if word == "unlock" or word == "lock" then
+        setUnlocked(word == "unlock")
+        print("|cff88ccffNearby|r: " .. (unlocked and "unlocked; /nearby lock when done" or "locked"))
     else
-        print("|cff88ccffNearby|r: /nearby move")
+        print("|cff88ccffNearby|r: /nearby unlock, /nearby lock")
     end
 end
 

@@ -86,8 +86,8 @@ f:SetScript("OnEvent", function(_, event, arg)
         -- Options → AddOns → Fluffy; account-wide, next to the per-character keys
         local category = settingsCategory("Fluffy")
         local enabled = Settings.RegisterAddOnSetting(category, "BoFluffy_enabled", "enabled",
-            BoFluffyDB, Settings.VarType.Boolean, "Aktiv", true)
-        Settings.CreateCheckbox(category, enabled, "Ruft das zuletzt beschworene Pet zurück.")
+            BoFluffyDB, Settings.VarType.Boolean, "Enabled", true)
+        Settings.CreateCheckbox(category, enabled, "Brings back the companion pet you summoned last.")
             elseif not state then
         return
     elseif event == "PLAYER_ENTERING_WORLD" or event == "LOADING_SCREEN_DISABLED" then

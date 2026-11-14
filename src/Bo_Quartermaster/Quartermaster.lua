@@ -286,9 +286,9 @@ frame:SetScript("OnEvent", function(_, event, isLogin, isReload)
             weaponsButton()
             local category = settingsCategory("Quartermaster")
             local enabled = Settings.RegisterAddOnSetting(category, "BoQuartermaster_enabled", "enabled",
-                BoQuartermasterDB, Settings.VarType.Boolean, "Makros automatisch umschreiben", true)
+                BoQuartermasterDB, Settings.VarType.Boolean, "Update macros automatically", true)
             Settings.CreateCheckbox(category, enabled,
-                "Aus: Quartermaster ändert keine Makros mehr von selbst; /qm schreibt sie weiter von Hand.")
+                "Off: Quartermaster no longer changes macros on its own; /qm still updates them by hand.")
                     end
     elseif event == "PLAYER_ENTERING_WORLD" then
         if not (isLogin or isReload) then return end
