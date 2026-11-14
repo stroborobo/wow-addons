@@ -804,6 +804,14 @@ local function startSpellFocus()
     store.focus = type(store.focus) == "table" and store.focus or {}
     store.changes = type(store.changes) == "table" and store.changes or {}
     local TSU = C_TradeSkillUI
+    -- TODO(chore): chat lines only for Bo's test walk through town; drop
+    -- them (tell -> ns.remember) once the walk's data is read.
+    local function tell(...)
+        ns.remember(store, 40, ...)
+        local parts = {}
+        for i = 1, select("#", ...) do parts[i] = tostring((select(i, ...))) end
+        print("|cff88ccffProbe|r: " .. table.concat(parts, " "))
+    end
 
     local function collect()
         local ok, ids = pcall(TSU.GetAllRecipeIDs or TSU.GetFilteredRecipeIDs)
@@ -813,10 +821,13 @@ local function startSpellFocus()
             for _, r in ipairs(okR and reqs or {}) do
                 if r.type == Enum.RecipeRequirementType.SpellFocus and not store.focus[r.name] then
                     store.focus[r.name] = id
-                    ns.remember(store, 40, "focus", r.name, id)
+                    tell("focus", r.name, id)
                 end
             end
         end
+        local names = {}
+        for name in pairs(store.focus) do names[#names + 1] = name end
+        tell("Stationen bekannt:", #names > 0 and table.concat(names, ", ") or "keine")
     end
 
     local function windowOpen()
@@ -841,7 +852,7 @@ local function startSpellFocus()
         if last[what] ~= nil and last[what] ~= value then
             local key = string.format("%s %s -> %s, window %s", what, last[what], value, windowOpen())
             store.changes[key] = (store.changes[key] or 0) + 1
-            ns.remember(store, 40, key)
+            tell(key)
         end
         last[what] = value
     end
@@ -882,7 +893,7 @@ local function startSpellFocus()
         if event == "UI_ERROR_MESSAGE" then
             if type(b) == "string" and b:find("Requires", 1, true) then
                 store.errors[b] = (store.errors[b] or 0) + 1
-                ns.remember(store, 40, "error", b)
+                tell("error", b)
             end
             return
         end
@@ -898,7 +909,7 @@ local function startSpellFocus()
         local key = string.format("%s %s, met: %s", kind, tostring(entry),
             #met > 0 and table.concat(met, ", ") or "none")
         store.softInteract[key] = (store.softInteract[key] or 0) + 1
-        ns.remember(store, 40, "soft", key)
+        tell("soft", key)
     end)
 end
 
