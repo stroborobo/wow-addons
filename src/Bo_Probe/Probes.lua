@@ -730,6 +730,60 @@ ns.add("consumables", function()
     end
 end)
 
+-- Toggle buttons (Quartermaster's Toggles.lua, e.g. BoQuToggleRF): does a
+-- press do what the button meant, in and out of combat? Only observes; the
+-- press stays the player's. Per release it notes combat, the action meant
+-- (the opposite of the type after the flip, since the hook runs after the
+-- wrapped click) and, 1 s later, whether the buff is up ("secret" when auras
+-- can't be read in combat), plus any ADDON_ACTION_BLOCKED/FORBIDDEN in that
+-- second. store.outcomes counts "spell, combat: meant -> buff"; a cast that
+-- leaves the buff off or a cancel that leaves it on is a failed press.
+local TOGGLE_BUTTONS = { BoQuToggleRF = "Righteous Fury" }
+local toggles = { started = false }
+
+local function startToggles()
+    local store = ns.store("toggles")
+    store.outcomes = type(store.outcomes) == "table" and store.outcomes or {}
+    local blocked = {} -- messages since the newest press
+    local function buff(spell)
+        local ok, aura = pcall(C_UnitAuras.GetAuraDataBySpellName, "player", spell, "HELPFUL")
+        if not ok then return "secret" end
+        return aura and "on" or "off"
+    end
+    for name, spell in pairs(TOGGLE_BUTTONS) do
+        local b = _G[name]
+        if b then
+            b:HookScript("OnClick", function(self, _, down)
+                if down then return end
+                local meant = self:GetAttribute("type") == "spell" and "cancel" or "cast"
+                local combat = InCombatLockdown() and "combat" or "no combat"
+                wipe(blocked)
+                C_Timer.After(1, function()
+                    local state = buff(spell)
+                    local key = string.format("%s, %s: %s -> %s", spell, combat, meant, state)
+                    store.outcomes[key] = (store.outcomes[key] or 0) + 1
+                    ns.remember(store, 40, key, #blocked > 0 and table.concat(blocked, "; ") or "")
+                end)
+            end)
+        else
+            ns.remember(store, 40, "no button", name)
+        end
+    end
+    local frame = CreateFrame("Frame")
+    frame:RegisterEvent("ADDON_ACTION_BLOCKED")
+    frame:RegisterEvent("ADDON_ACTION_FORBIDDEN")
+    frame:SetScript("OnEvent", function(_, event, addon, func)
+        blocked[#blocked + 1] = string.format("%s %s %s", event, tostring(addon), tostring(func))
+    end)
+end
+
+ns.add("toggles", function()
+    if not toggles.started then
+        toggles.started = true
+        startToggles()
+    end
+end)
+
 -- Taint log on while ConsolePort's combat taint is open (ConsolePort note,
 -- Bugs): the CVar is not kept in Config.wtf, so a session started without it
 -- logs nothing. Every run switches it on and stores what the client reports
