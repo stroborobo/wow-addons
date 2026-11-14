@@ -89,15 +89,20 @@ local function bagContents()
     return counts, openable
 end
 
+-- true or false; nil while auras are secret. They can be secret outside
+-- InCombatLockdown too (seen 13 Nov: the call raised an error there).
 local function wellFed()
-    for i = 1, 40 do
-        local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
-        if not aura then return false end
-        -- Forever's reworked foods use new aura ids (e.g. 1249519) that only
-        -- their icon gives away
-        if ns.WELL_FED_BUFF_IDS[aura.spellId] or ns.WELL_FED_ICON_IDS[aura.icon] then return true end
-    end
-    return false
+    local ok, fed = pcall(function()
+        for i = 1, 40 do
+            local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
+            if not aura then return false end
+            -- Forever's reworked foods use new aura ids (e.g. 1249519) that
+            -- only their icon gives away
+            if ns.WELL_FED_BUFF_IDS[aura.spellId] or ns.WELL_FED_ICON_IDS[aura.icon] then return true end
+        end
+        return false
+    end)
+    if ok then return fed end
 end
 
 local FIRST_AID = 129 -- skill line id
@@ -288,8 +293,13 @@ local function update()
     pending = false
     local account = GetNumMacros()
     if account == 0 then return end -- macros not loaded yet
+    local fed = wellFed()
+    if fed == nil then -- auras secret: try again after combat
+        pending = true
+        return
+    end
     local counts, openable = bagContents()
-    local fed, last = wellFed(), lastItems()
+    local last = lastItems()
     for _, m in ipairs(MACROS) do
         -- One kind failing must not stop the others; the error still
         -- reaches the error handler (BugGrabber).
@@ -342,7 +352,7 @@ frame:SetScript("OnEvent", function(_, event)
         -- only the Well Fed buff changes a macro
         if InCombatLockdown() then return end
         local fed = wellFed()
-        if fed ~= fedBefore then
+        if fed ~= nil and fed ~= fedBefore then
             fedBefore = fed
             queue()
         end

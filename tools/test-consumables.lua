@@ -101,4 +101,8 @@ bags[0] = { {itemID=13935,stackCount=5} }; fed = false; macros = {}; ns.updateCo
 check("0C Food", "#showtooltip\n/use item:13935")
 fed = { spellId = 18191 }; macros = {}; ns.updateConsumables()
 check("0C Food", '#showtooltip item:4540\n/use item:4540')
+-- secret auras raise an error: no macro changes, no error, retry later
+C_UnitAuras.GetAuraDataByIndex = function() error("Auras cannot be accessed when secret") end
+macros = {}; ns.updateConsumables()
+assert(next(macros) == nil, "no macro writes while auras are secret")
 io.write("ok\n")
