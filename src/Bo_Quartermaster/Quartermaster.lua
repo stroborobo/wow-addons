@@ -37,8 +37,14 @@ local function trim(s)
     return (s or ""):gsub("%s+$", "")
 end
 
+-- Off on the options page: no automatic rewrites; /qm still runs by hand.
+function ns.enabled()
+    return not BoQuartermasterDB or BoQuartermasterDB.enabled ~= false
+end
+
 local function sync(verbose)
     if not ready then return end
+    if not verbose and not ns.enabled() then return end
     if InCombatLockdown() then
         pending = true
         return
@@ -267,6 +273,12 @@ frame:SetScript("OnEvent", function(_, event, isLogin, isReload)
         if isLogin == ADDON then -- first arg: the addon's name
             minimapButton()
             weaponsButton()
+            local category = Settings.RegisterVerticalLayoutCategory("Quartermaster")
+            local enabled = Settings.RegisterAddOnSetting(category, "BoQuartermaster_enabled", "enabled",
+                BoQuartermasterDB, Settings.VarType.Boolean, "Makros automatisch umschreiben", true)
+            Settings.CreateCheckbox(category, enabled,
+                "Aus: Quartermaster ändert keine Makros mehr von selbst; /qm schreibt sie weiter von Hand.")
+            Settings.RegisterAddOnCategory(category)
         end
     elseif event == "PLAYER_ENTERING_WORLD" then
         if not (isLogin or isReload) then return end

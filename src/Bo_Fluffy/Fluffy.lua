@@ -44,6 +44,7 @@ local function check()
 end
 
 local function restore()
+    if BoFluffyDB.enabled == false then return end -- off on the options page; tracking goes on
     if not state.guid or state.dismissed or current then return end
     if GetTime() - lastAttempt < THROTTLE or not canSummon() then return end
     if not C_PetJournal.PetIsSummonable(state.guid) then return end
@@ -71,6 +72,12 @@ f:SetScript("OnEvent", function(_, event, arg)
         BoFluffyDB = BoFluffyDB or {}
         BoFluffyDB[KEY] = BoFluffyDB[KEY] or { dismissed = false }
         state = BoFluffyDB[KEY]
+        -- Options → AddOns → Fluffy; account-wide, next to the per-character keys
+        local category = Settings.RegisterVerticalLayoutCategory("Fluffy")
+        local enabled = Settings.RegisterAddOnSetting(category, "BoFluffy_enabled", "enabled",
+            BoFluffyDB, Settings.VarType.Boolean, "Aktiv", true)
+        Settings.CreateCheckbox(category, enabled, "Ruft das zuletzt beschworene Pet zurück.")
+        Settings.RegisterAddOnCategory(category)
     elseif not state then
         return
     elseif event == "PLAYER_ENTERING_WORLD" or event == "LOADING_SCREEN_DISABLED" then

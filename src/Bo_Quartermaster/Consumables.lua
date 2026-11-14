@@ -521,6 +521,7 @@ frame:RegisterUnitEvent("UNIT_INVENTORY_CHANGED", "player") -- temporary enchant
 frame:RegisterUnitEvent("UNIT_AURA", "player")
 local fedBefore
 frame:SetScript("OnEvent", function(_, event)
+    if not ns.enabled() then return end -- Quartermaster.lua; /qm still updates by hand
     if event == "PLAYER_REGEN_ENABLED" then
         if pending then queue() end
     elseif event == "UNIT_AURA" then

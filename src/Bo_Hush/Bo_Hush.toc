@@ -3,4 +3,5 @@
 ## Title: Hush
 ## Notes: Mute annoying sounds (target change/loss, big cat yawn)
 ## Version: 0.2
+## SavedVariables: BoHushDB
 Hush.lua

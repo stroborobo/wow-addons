@@ -10,13 +10,40 @@ local sounds = {
     562388, -- mTigerStand2A (big cat idle yawn)
 }
 
+local db -- BoHushDB: { enabled = bool }, from the options page
+
 local function MuteAll()
+    if not db or db.enabled == false then return end
     for _, id in ipairs(sounds) do
         MuteSoundFile(id)
     end
 end
 
+-- Options → AddOns → Hush: off gives the sounds back right away.
+local function options()
+    local category = Settings.RegisterVerticalLayoutCategory("Hush")
+    local enabled = Settings.RegisterAddOnSetting(category, "BoHush_enabled", "enabled", db,
+        Settings.VarType.Boolean, "Aktiv", true)
+    enabled:SetValueChangedCallback(function(_, on)
+        if on then MuteAll() else
+            for _, id in ipairs(sounds) do UnmuteSoundFile(id) end
+        end
+    end)
+    Settings.CreateCheckbox(category, enabled, "Schaltet die nervigen Sounds stumm.")
+    Settings.RegisterAddOnCategory(category)
+end
+
 local frame = CreateFrame("Frame")
-frame:SetScript("OnEvent", MuteAll)
+frame:SetScript("OnEvent", function(_, event, addon)
+    if event == "ADDON_LOADED" then
+        if addon ~= "Bo_Hush" then return end
+        BoHushDB = type(BoHushDB) == "table" and BoHushDB or {}
+        db = BoHushDB
+        options()
+    else
+        MuteAll()
+    end
+end)
+frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("PLAYER_TARGET_CHANGED")

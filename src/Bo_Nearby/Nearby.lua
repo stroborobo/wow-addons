@@ -126,6 +126,7 @@ end
 local function check()
     local now = GetTime()
     local shown = {}
+    if db.enabled == false then return render(shown) end
     for name, id in pairs(db.stations) do
         -- Unknown profession lists (untested on Forever) show everything
         -- with a question mark rather than nothing.
@@ -145,14 +146,43 @@ local function check()
     render(shown)
 end
 
+local function setUnlocked(on)
+    unlocked = on
+    bar:EnableMouse(unlocked)
+    backdrop:SetShown(unlocked)
+    check()
+end
+
+local DEFAULT_POINT = { "TOPRIGHT", "TOPRIGHT", -220, -160 }
+local function place()
+    local p = type(db.point) == "table" and db.point or DEFAULT_POINT
+    bar:ClearAllPoints()
+    bar:SetPoint(p[1], UIParent, p[2], p[3], p[4])
+end
+
+-- Options → AddOns → Nearby: on/off, movable, position reset.
+local function options()
+    local category, layout = Settings.RegisterVerticalLayoutCategory("Nearby")
+    local enabled = Settings.RegisterAddOnSetting(category, "BoNearby_enabled", "enabled", db,
+        Settings.VarType.Boolean, "Aktiv", true)
+    enabled:SetValueChangedCallback(function() check() end)
+    Settings.CreateCheckbox(category, enabled, "Zeigt, welche Station deiner Berufe in Reichweite ist.")
+    -- not saved: the bar is locked again after every login
+    local movable = Settings.RegisterProxySetting(category, "BoNearby_movable", Settings.VarType.Boolean,
+        "Leiste verschiebbar", false, function() return unlocked end, setUnlocked)
+    Settings.CreateCheckbox(category, movable, "Solange an, lässt sich die Leiste ziehen (wie /nearby move).")
+    layout:AddInitializer(CreateSettingsButtonInitializer("Position", "Zurücksetzen", function()
+        db.point = nil
+        place()
+    end, "Setzt die Leiste an ihren Startplatz oben rechts.", true))
+    Settings.RegisterAddOnCategory(category)
+end
+
 SLASH_BONEARBY1 = "/nearby"
 SlashCmdList.BONEARBY = function(msg)
     if msg:match("^%s*move") then
-        unlocked = not unlocked
-        bar:EnableMouse(unlocked)
-        backdrop:SetShown(unlocked)
+        setUnlocked(not unlocked)
         print("|cff88ccffNearby|r: " .. (unlocked and "verschiebbar, nochmal /nearby move zum Festmachen" or "fest"))
-        check()
     else
         print("|cff88ccffNearby|r: /nearby move")
     end
@@ -172,8 +202,8 @@ frame:SetScript("OnEvent", function(_, event, addon)
         for name, id in pairs(KNOWN) do
             db.stations[name] = db.stations[name] or id
         end
-        local p = type(db.point) == "table" and db.point or { "TOPRIGHT", "TOPRIGHT", -220, -160 }
-        bar:SetPoint(p[1], UIParent, p[2], p[3], p[4])
+        place()
+        options()
     elseif not db then
         return
     elseif event == "PLAYER_LOGIN" then
