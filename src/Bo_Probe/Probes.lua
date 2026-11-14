@@ -784,6 +784,82 @@ ns.add("toggles", function()
     end
 end)
 
+-- Spell focus (Cooking Fire, Anvil, Forge): can an addon tell that one is
+-- near without the professions window open? Idea: a small addon that says
+-- "Cooking Fire nearby" (WoW Addons note). Silent, one listener a session.
+--   * focus: requirement name -> one recipe that needs it, collected
+--     whenever a professions window shows its recipes (GetRecipeRequirements,
+--     type SpellFocus).
+--   * Every second, per focus: its requirement's met flag, and whether the
+--     recipe spell is usable; per profession IsNearProfessionSpellFocus.
+--     Each change counts in store.changes as "<what> <old> -> <new>, window
+--     open|closed"; a change with the window closed answers the question.
+local spellFocus = { started = false }
+
+local function startSpellFocus()
+    local store = ns.store("spellfocus")
+    store.focus = type(store.focus) == "table" and store.focus or {}
+    store.changes = type(store.changes) == "table" and store.changes or {}
+    local TSU = C_TradeSkillUI
+
+    local function collect()
+        local ok, ids = pcall(TSU.GetAllRecipeIDs or TSU.GetFilteredRecipeIDs)
+        if not ok or type(ids) ~= "table" then return end
+        for _, id in ipairs(ids) do
+            local okR, reqs = pcall(TSU.GetRecipeRequirements, id)
+            for _, r in ipairs(okR and reqs or {}) do
+                if r.type == Enum.RecipeRequirementType.SpellFocus and not store.focus[r.name] then
+                    store.focus[r.name] = id
+                    ns.remember(store, 40, "focus", r.name, id)
+                end
+            end
+        end
+    end
+
+    local function windowOpen()
+        return ProfessionsFrame and ProfessionsFrame:IsShown() and "open" or "closed"
+    end
+    local last = {}
+    local function note(what, value)
+        value = tostring(value)
+        if last[what] ~= nil and last[what] ~= value then
+            local key = string.format("%s %s -> %s, window %s", what, last[what], value, windowOpen())
+            store.changes[key] = (store.changes[key] or 0) + 1
+            ns.remember(store, 40, key)
+        end
+        last[what] = value
+    end
+    local function poll()
+        for name, id in pairs(store.focus) do
+            local ok, reqs = pcall(TSU.GetRecipeRequirements, id)
+            local met = "?"
+            for _, r in ipairs(ok and reqs or {}) do
+                if r.name == name then met = r.met end
+            end
+            note(name .. " met", met)
+            local okU, usable = pcall(C_Spell.IsSpellUsable, id)
+            note(name .. " usable", okU and usable or "?")
+        end
+        for prof, value in pairs(Enum.Profession or {}) do
+            local ok, near = pcall(TSU.IsNearProfessionSpellFocus, value)
+            if ok then note("near " .. prof, near) end
+        end
+    end
+
+    local frame = CreateFrame("Frame")
+    frame:RegisterEvent("TRADE_SKILL_LIST_UPDATE")
+    frame:RegisterEvent("TRADE_SKILL_SHOW")
+    frame:SetScript("OnEvent", collect)
+    C_Timer.NewTicker(1, poll)
+end
+
+ns.add("spellfocus", function()
+    if not spellFocus.started then
+        spellFocus.started = true
+        startSpellFocus()
+    end
+end)
+
 -- Taint log on while ConsolePort's combat taint is open (ConsolePort note,
 -- Bugs): the CVar is not kept in Config.wtf, so a session started without it
 -- logs nothing. Every run switches it on and stores what the client reports
