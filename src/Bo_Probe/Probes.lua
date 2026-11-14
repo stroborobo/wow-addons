@@ -682,3 +682,15 @@ ns.add("consumables", function()
         startConsumables()
     end
 end)
+
+-- Taint log on while ConsolePort's combat taint is open (ConsolePort note,
+-- Bugs): the CVar is not kept in Config.wtf, so a session started without it
+-- logs nothing. Every run switches it on and stores what the client reports
+-- back; the log is Logs/taint.log, maybe only written on logout.
+ns.add("taintlog", function(log)
+    if GetCVar("taintLog") ~= "1" then SetCVar("taintLog", "1") end
+    local store = ns.store("taintlog")
+    store.value = GetCVar("taintLog")
+    store.checked = date("%Y-%m-%d %H:%M:%S")
+    log("taintLog", store.value)
+end)
