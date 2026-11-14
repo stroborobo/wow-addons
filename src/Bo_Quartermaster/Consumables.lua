@@ -15,6 +15,12 @@
 --     enchant (both have one: the one that runs out first); casters and
 --     Paladins oil first, the others the stone that fits the weapon
 --     first. Never confirms the "replace enchant" popup: Bo decides.
+--     Nothing fitting in the bags but a known Blacksmithing recipe with its
+--     reagents: the stone shows greyed with count 0 (out-of-combat
+--     preparation, no emergency), and presses craft it: the first opens
+--     the profession window, the second crafts (crafting needs a key press
+--     of its own: one line or a timer fails, tested), then the window
+--     closes again.
 --   Open ("0B Open": clams and boxes are no Consumables in the game's item
 --     classes, and every character gets them): the first item in the bags
 --     that holds loot (clams, opened lockboxes); a still locked box stays
@@ -102,6 +108,22 @@ local ENHANCEMENTS = {
 -- Weapon subclass ids: edged weapons take sharpening stones, the others
 -- weightstones. TODO(fix): fist weapons counted as blunt from memory;
 -- check in game when a character uses one.
+-- Blacksmithing recipes for weapon stones (wago SpellEffect, SpellReagents
+-- 70888): recipe spell, product, kind, tier, reagents { item, count }.
+local BLACKSMITHING = 164 -- skill line id
+local RECIPES = {
+    { 2660, 2862, "sharp", 1, { { 2835, 1 } } },    -- Rough Sharpening Stone
+    { 2665, 2863, "sharp", 2, { { 2836, 1 } } },    -- Coarse
+    { 2674, 2871, "sharp", 3, { { 2838, 1 } } },    -- Heavy
+    { 9918, 7964, "sharp", 4, { { 7912, 1 } } },    -- Solid
+    { 16641, 12404, "sharp", 5, { { 12365, 1 } } }, -- Dense
+    { 3115, 3239, "blunt", 1, { { 2835, 1 } } },    -- Rough Weightstone
+    { 3116, 3240, "blunt", 2, { { 2836, 1 } } },    -- Coarse
+    { 3117, 3241, "blunt", 3, { { 2838, 1 } } },    -- Heavy
+    { 9921, 7965, "blunt", 4, { { 7912, 1 } } },    -- Solid
+    { 16640, 12643, "blunt", 5, { { 12365, 1 } } }, -- Dense
+    { 22757, 18262, "any", 6, { { 7067, 2 }, { 12365, 3 } } }, -- Elemental Sharpening Stone
+}
 local SHARP = { [0] = true, [1] = true, [6] = true, [7] = true, [8] = true, [15] = true }
 local BLUNT = { [4] = true, [5] = true, [10] = true, [13] = true }
 local OIL_FIRST = { MAGE = true, PRIEST = true, WARLOCK = true, PALADIN = true,
@@ -233,6 +255,25 @@ local function weaponTarget()
     if target then return target[1], target[2] end
 end
 
+-- The best stone recipe for the weapon kind that this character knows and
+-- has the reagents for. TODO(fix): whether C_SpellBook.IsSpellKnown counts
+-- profession recipes is unverified; if not, this never offers anything.
+local function craftable(counts, stoneKind)
+    local found
+    for _, r in ipairs(RECIPES) do
+        local fits = r[3] == "any" or r[3] == stoneKind
+        local enough = true
+        for _, reagent in ipairs(r[5]) do
+            if (counts[reagent[1]] or 0) < reagent[2] then enough = false end
+        end
+        if fits and enough and (not found or r[4] > found[4])
+            and C_SpellBook.IsSpellKnown(r[1]) then
+            found = r
+        end
+    end
+    return found
+end
+
 local function weaponPick(counts)
     local slot, subclass = weaponTarget()
     if not slot then return {} end
@@ -253,6 +294,7 @@ local function weaponPick(counts)
     end
     local ids = best(list, 1)
     ids.slot = slot
+    if #ids == 0 then ids.craft = craftable(counts, stoneKind) end
     return ids
 end
 
@@ -378,6 +420,9 @@ local function body(m, ids, counts, last, known)
             return "#showtooltip " .. conjure.spell .. "\n/cast " .. conjure.spell, ICON
         end
     end
+    if ids.craft then
+        return "#showtooltip item:" .. ids.craft[2] .. "\n/run BoQuartermasterCraft(" .. ids.craft[1] .. ")", ICON
+    end
     return itemBody(m, ids, counts, last), ICON
 end
 
@@ -427,6 +472,31 @@ local function update()
         end
     end
 end
+
+-- Called by the weapon macro's /run, so it runs inside Bo's key press,
+-- which crafting needs. The window this opened closes after the craft.
+local openedFor -- recipe whose window this opened
+function BoQuartermasterCraft(recipe)
+    if InCombatLockdown() then return end
+    if ProfessionsFrame and ProfessionsFrame:IsShown() then
+        C_TradeSkillUI.CraftRecipe(recipe)
+    else
+        openedFor = recipe
+        C_TradeSkillUI.OpenTradeSkill(BLACKSMITHING)
+    end
+end
+
+local craftFrame = CreateFrame("Frame")
+craftFrame:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+craftFrame:RegisterEvent("TRADE_SKILL_CLOSE")
+craftFrame:SetScript("OnEvent", function(_, event, _, _, spellID)
+    if event == "TRADE_SKILL_CLOSE" then
+        openedFor = nil
+    elseif openedFor and spellID == openedFor then
+        openedFor = nil
+        C_TradeSkillUI.CloseTradeSkill()
+    end
+end)
 
 -- Bag and aura events come in bursts; one pass a second later covers one.
 local function queue()

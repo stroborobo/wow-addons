@@ -132,6 +132,15 @@ enchanted[16] = { remainingTimeMs = 600000 }; macros = {}; ns.updateConsumables(
 check("0P Fishy", "#showtooltip Fishing\n/use item:21150\n" .. CASTS)  -- lure on: fish
 enchanted = {}; equippedID = nil; skills = {}; bags[0] = {}; macros = {}; ns.updateConsumables()
 check("0P Fishy", "#showtooltip Fishing\n" .. CASTS)                    -- no pole, no skill
+-- no stone for the sword, but Coarse Stone and the recipe: craft, greyed
+GetInventoryItemLink=function(_, slot) return ({ [16] = "sword" })[slot] end
+C_Item.GetItemInfoInstant=function(link) return 0,nil,nil,nil,nil,2,({sword=7})[link] end
+local recipes = { [2665] = true, [3116] = true }
+C_SpellBook = { IsSpellKnown = function(id) return recipes[id] or false end }
+bags[0] = { {itemID=2836,stackCount=1} }; macros = {}; ns.updateConsumables()
+check("0C Weapon", "#showtooltip item:2863\n/run BoQuartermasterCraft(2665)")
+recipes = {}; macros = {}; ns.updateConsumables()
+assert(not macros["0C Weapon"]:find("/run"), "unknown recipe: no craft")
 -- secret auras raise an error: no macro changes, no error, retry later
 C_UnitAuras.GetAuraDataByIndex = function() error("Auras cannot be accessed when secret") end
 macros = {}; ns.updateConsumables()
