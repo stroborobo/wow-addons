@@ -459,6 +459,10 @@ end)
 -- class trainers. Showing all filters is needed for the dump but gets in the
 -- way when playing, so it happens only at class trainers until the class is
 -- done, and the filters go back a second later.
+-- Each service also gets its spell ID from the tooltip data (no tooltip is
+-- shown; that the data carries `id` for trainer services is unverified, a
+-- nil there says it doesn't), so data can be looked up by ID, not by a
+-- name that several spell IDs share. A stored list without IDs is redone.
 ns.add("trainer", function()
     local frame = CreateFrame("Frame")
     frame:RegisterEvent("TRAINER_SHOW")
@@ -509,11 +513,13 @@ ns.add("trainer", function()
                 local name, kind, _, reqLevel, subText = GetTrainerServiceInfo(i)
                 -- the client reports level 0 for spells already learned
                 -- ("used"; 19 of 21 on the Paladin dump), so none is stored
+                local tip = C_TooltipInfo.GetTrainerService(i)
                 services[i] = { name = name, rank = subText, kind = kind,
                     level = kind ~= "used" and reqLevel or nil,
-                    cost = (GetTrainerServiceCost(i)) }
+                    cost = (GetTrainerServiceCost(i)), id = tip and tip.id }
             end
-            done[class] = { npc = UnitName("npc"), date = date("%Y-%m-%d %H:%M"), services = services }
+            done[class] = { npc = UnitName("npc"), date = date("%Y-%m-%d %H:%M"), services = services,
+                withIDs = true }
             print("|cff88ccffProbe|r: trainer list stored for " .. class .. "; /reload to save")
         end
         for filter, on in pairs(DEFAULTS) do
@@ -525,7 +531,7 @@ ns.add("trainer", function()
     -- At TRAINER_SHOW the list is still empty (first run: 0 services), so
     -- each step waits a second.
     frame:SetScript("OnEvent", function()
-        if busy or done[class] then return end
+        if busy or (done[class] and done[class].withIDs) then return end
         busy = true
         C_Timer.After(1, function()
             if not isClassTrainer() then
@@ -536,6 +542,44 @@ ns.add("trainer", function()
                 SetTrainerServiceTypeFilter(filter, true)
             end
             C_Timer.After(1, dump)
+        end)
+    end)
+end)
+
+-- Spellbook: every spell of this character with its spell ID, rank text and
+-- spellbook line, so data can be looked up by the ID the game really uses.
+-- Silent: rewritten at login and whenever the spellbook changes.
+local spellbook = { started = false }
+
+local function dumpSpellbook()
+    local spells = {}
+    for line = 1, C_SpellBook.GetNumSpellBookSkillLines() do
+        local skill = C_SpellBook.GetSpellBookSkillLineInfo(line)
+        for index = skill.itemIndexOffset + 1, skill.itemIndexOffset + skill.numSpellBookItems do
+            local info = C_SpellBook.GetSpellBookItemInfo(index, Enum.SpellBookSpellBank.Player)
+            if info and info.spellID then
+                spells[#spells + 1] = { id = info.spellID, name = info.name, rank = info.subName,
+                    line = skill.name, passive = info.isPassive or nil }
+            end
+        end
+    end
+    local key = UnitName("player") .. "-" .. GetRealmName()
+    ns.store("spellbook")[key] = { class = select(2, UnitClass("player")), level = UnitLevel("player"),
+        date = date("%Y-%m-%d %H:%M"), spells = spells }
+end
+
+ns.add("spellbook", function()
+    dumpSpellbook()
+    if spellbook.started then return end
+    spellbook.started = true
+    local frame, queued = CreateFrame("Frame"), false
+    frame:RegisterEvent("SPELLS_CHANGED")
+    frame:SetScript("OnEvent", function()
+        if queued then return end -- it fires in bursts
+        queued = true
+        C_Timer.After(2, function()
+            queued = false
+            dumpSpellbook()
         end)
     end)
 end)
