@@ -10,6 +10,17 @@ local sounds = {
     562388, -- mTigerStand2A (big cat idle yawn)
 }
 
+-- Options → AddOns → Bo's stuff → <name>: the first of Bo's addons to load
+-- creates the shared parent page, the others find it in BoStuffSettings.
+-- The same few lines are in each of Bo's addons; they share no library.
+local function settingsCategory(name)
+    if not BoStuffSettings then
+        BoStuffSettings = Settings.RegisterVerticalLayoutCategory("Bo's stuff")
+        Settings.RegisterAddOnCategory(BoStuffSettings)
+    end
+    return Settings.RegisterVerticalLayoutSubcategory(BoStuffSettings, name)
+end
+
 local db -- BoHushDB: { enabled = bool }, from the options page
 
 local function MuteAll()
@@ -21,7 +32,7 @@ end
 
 -- Options → AddOns → Hush: off gives the sounds back right away.
 local function options()
-    local category = Settings.RegisterVerticalLayoutCategory("Hush")
+    local category = settingsCategory("Hush")
     local enabled = Settings.RegisterAddOnSetting(category, "BoHush_enabled", "enabled", db,
         Settings.VarType.Boolean, "Aktiv", true)
     enabled:SetValueChangedCallback(function(_, on)
@@ -30,8 +41,7 @@ local function options()
         end
     end)
     Settings.CreateCheckbox(category, enabled, "Schaltet die nervigen Sounds stumm.")
-    Settings.RegisterAddOnCategory(category)
-end
+    end
 
 local frame = CreateFrame("Frame")
 frame:SetScript("OnEvent", function(_, event, addon)

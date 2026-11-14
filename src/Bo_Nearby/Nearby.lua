@@ -29,6 +29,17 @@ local KNOWN = {
     ["Molten Foundry"] = 1306126, ["Radiant Forge"] = 1224633,
 }
 
+-- Options → AddOns → Bo's stuff → <name>: the first of Bo's addons to load
+-- creates the shared parent page, the others find it in BoStuffSettings.
+-- The same few lines are in each of Bo's addons; they share no library.
+local function settingsCategory(name)
+    if not BoStuffSettings then
+        BoStuffSettings = Settings.RegisterVerticalLayoutCategory("Bo's stuff")
+        Settings.RegisterAddOnCategory(BoStuffSettings)
+    end
+    return Settings.RegisterVerticalLayoutSubcategory(BoStuffSettings, name)
+end
+
 local TSU = C_TradeSkillUI
 local db          -- BoNearbyDB: { stations = {name -> recipe ID}, point = {...} }
 local lastSeen = {} -- station name -> GetTime() of the last check that found it in range
@@ -162,7 +173,7 @@ end
 
 -- Options → AddOns → Nearby: on/off, movable, position reset.
 local function options()
-    local category, layout = Settings.RegisterVerticalLayoutCategory("Nearby")
+    local category, layout = settingsCategory("Nearby")
     local enabled = Settings.RegisterAddOnSetting(category, "BoNearby_enabled", "enabled", db,
         Settings.VarType.Boolean, "Aktiv", true)
     enabled:SetValueChangedCallback(function() check() end)
@@ -175,8 +186,7 @@ local function options()
         db.point = nil
         place()
     end, "Setzt die Leiste an ihren Startplatz oben rechts.", true))
-    Settings.RegisterAddOnCategory(category)
-end
+    end
 
 SLASH_BONEARBY1 = "/nearby"
 SlashCmdList.BONEARBY = function(msg)

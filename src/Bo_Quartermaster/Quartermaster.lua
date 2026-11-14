@@ -37,6 +37,17 @@ local function trim(s)
     return (s or ""):gsub("%s+$", "")
 end
 
+-- Options → AddOns → Bo's stuff → <name>: the first of Bo's addons to load
+-- creates the shared parent page, the others find it in BoStuffSettings.
+-- The same few lines are in each of Bo's addons; they share no library.
+local function settingsCategory(name)
+    if not BoStuffSettings then
+        BoStuffSettings = Settings.RegisterVerticalLayoutCategory("Bo's stuff")
+        Settings.RegisterAddOnCategory(BoStuffSettings)
+    end
+    return Settings.RegisterVerticalLayoutSubcategory(BoStuffSettings, name)
+end
+
 -- Off on the options page: no automatic rewrites; /qm still runs by hand.
 function ns.enabled()
     return not BoQuartermasterDB or BoQuartermasterDB.enabled ~= false
@@ -273,13 +284,12 @@ frame:SetScript("OnEvent", function(_, event, isLogin, isReload)
         if isLogin == ADDON then -- first arg: the addon's name
             minimapButton()
             weaponsButton()
-            local category = Settings.RegisterVerticalLayoutCategory("Quartermaster")
+            local category = settingsCategory("Quartermaster")
             local enabled = Settings.RegisterAddOnSetting(category, "BoQuartermaster_enabled", "enabled",
                 BoQuartermasterDB, Settings.VarType.Boolean, "Makros automatisch umschreiben", true)
             Settings.CreateCheckbox(category, enabled,
                 "Aus: Quartermaster ändert keine Makros mehr von selbst; /qm schreibt sie weiter von Hand.")
-            Settings.RegisterAddOnCategory(category)
-        end
+                    end
     elseif event == "PLAYER_ENTERING_WORLD" then
         if not (isLogin or isReload) then return end
         C_Timer.After(2, function()

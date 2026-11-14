@@ -30,6 +30,17 @@ local function canSummon()
         or UnitCastingInfo("player") or UnitChannelInfo("player"))
 end
 
+-- Options → AddOns → Bo's stuff → <name>: the first of Bo's addons to load
+-- creates the shared parent page, the others find it in BoStuffSettings.
+-- The same few lines are in each of Bo's addons; they share no library.
+local function settingsCategory(name)
+    if not BoStuffSettings then
+        BoStuffSettings = Settings.RegisterVerticalLayoutCategory("Bo's stuff")
+        Settings.RegisterAddOnCategory(BoStuffSettings)
+    end
+    return Settings.RegisterVerticalLayoutSubcategory(BoStuffSettings, name)
+end
+
 local function check()
     local now = C_PetJournal.GetSummonedPetGUID()
     if now then
@@ -73,12 +84,11 @@ f:SetScript("OnEvent", function(_, event, arg)
         BoFluffyDB[KEY] = BoFluffyDB[KEY] or { dismissed = false }
         state = BoFluffyDB[KEY]
         -- Options → AddOns → Fluffy; account-wide, next to the per-character keys
-        local category = Settings.RegisterVerticalLayoutCategory("Fluffy")
+        local category = settingsCategory("Fluffy")
         local enabled = Settings.RegisterAddOnSetting(category, "BoFluffy_enabled", "enabled",
             BoFluffyDB, Settings.VarType.Boolean, "Aktiv", true)
         Settings.CreateCheckbox(category, enabled, "Ruft das zuletzt beschworene Pet zurück.")
-        Settings.RegisterAddOnCategory(category)
-    elseif not state then
+            elseif not state then
         return
     elseif event == "PLAYER_ENTERING_WORLD" or event == "LOADING_SCREEN_DISABLED" then
         lastLoading = GetTime()
