@@ -784,19 +784,17 @@ ns.add("toggles", function()
     end
 end)
 
--- Spell focus (Cooking Fire, Anvil, Forge): can an addon tell that one is
--- near without the professions window open? Idea: a small addon that says
--- "Cooking Fire nearby" (WoW Addons note). Silent, one listener a session.
+-- Spell focus (Cooking Fire, Anvil, Forge) for a "station nearby" addon
+-- (WoW Addons note). Answered on the 14 Nov town walk: a focus recipe's
+-- GetRecipeRequirements met flag follows Anvil and Forge with the
+-- professions window closed; IsNearProfessionSpellFocus flaps at the edge;
+-- spell usability, tooltip color and soft interact never showed a focus.
+-- Still open, measured silently: a Cooking Fire, and whether met works
+-- after a fresh login before any professions window was opened (each
+-- change notes "login only" until a TRADE_SKILL_SHOW this session).
 --   * focus: requirement name -> one recipe that needs it, collected
---     whenever a professions window shows its recipes (GetRecipeRequirements,
---     type SpellFocus).
---   * Every second, per focus: its requirement's met flag, and whether the
---     recipe spell is usable; per profession IsNearProfessionSpellFocus.
---     Each change counts in store.changes as "<what> <old> -> <new>, window
---     open|closed"; a change with the window closed answers the question.
---     The recipe tooltip's focus line color is polled the same way.
---   * softInteract, errors: other ways in, see below. No mouseover: Bo
---     plays without a cursor.
+--     whenever a professions window shows its recipes.
+--   * changes: "<focus> met <old> -> <new>, window open|closed[, login only]".
 local spellFocus = { started = false }
 
 local function startSpellFocus()
@@ -804,16 +802,11 @@ local function startSpellFocus()
     store.focus = type(store.focus) == "table" and store.focus or {}
     store.changes = type(store.changes) == "table" and store.changes or {}
     local TSU = C_TradeSkillUI
-    -- TODO(chore): chat lines only for Bo's test walk through town; drop
-    -- them (tell -> ns.remember) once the walk's data is read.
-    local function tell(...)
-        ns.remember(store, 40, ...)
-        local parts = {}
-        for i = 1, select("#", ...) do parts[i] = tostring((select(i, ...))) end
-        print("|cff88ccffProbe|r: " .. table.concat(parts, " "))
-    end
+    local opened = false -- a professions window showed this session
 
-    local function collect()
+    -- TRADE_SKILL_LIST_UPDATE also comes at login without a window
+    local function collect(_, event)
+        if event == "TRADE_SKILL_SHOW" then opened = true end
         local ok, ids = pcall(TSU.GetAllRecipeIDs or TSU.GetFilteredRecipeIDs)
         if not ok or type(ids) ~= "table" then return end
         for _, id in ipairs(ids) do
@@ -821,56 +814,28 @@ local function startSpellFocus()
             for _, r in ipairs(okR and reqs or {}) do
                 if r.type == Enum.RecipeRequirementType.SpellFocus and not store.focus[r.name] then
                     store.focus[r.name] = id
-                    tell("focus", r.name, id)
+                    ns.remember(store, 40, "focus", r.name, id)
                 end
             end
         end
-        local names = {}
-        for name in pairs(store.focus) do names[#names + 1] = name end
-        tell("Stationen bekannt:", #names > 0 and table.concat(names, ", ") or "keine")
     end
 
-    local function windowOpen()
-        return ProfessionsFrame and ProfessionsFrame:IsShown() and "open" or "closed"
-    end
-    -- The recipe tooltip's line naming the focus, with its color as hex
-    -- (red when not met is remembered from Classic, unverified).
-    local function tooltipLine(id, name)
-        local ok, tip = pcall(C_TooltipInfo.GetSpellByID, id)
-        for _, l in ipairs(ok and tip and tip.lines or {}) do
-            local text = l.leftText or ""
-            if text:find(name, 1, true) then
-                local c = l.leftColor
-                return c and c.GenerateHexColor and c:GenerateHexColor() or "no color"
-            end
-        end
-        return "no line"
-    end
     local last = {}
-    local function note(what, value)
-        value = tostring(value)
-        if last[what] ~= nil and last[what] ~= value then
-            local key = string.format("%s %s -> %s, window %s", what, last[what], value, windowOpen())
-            store.changes[key] = (store.changes[key] or 0) + 1
-            tell(key)
-        end
-        last[what] = value
-    end
     local function poll()
         for name, id in pairs(store.focus) do
             local ok, reqs = pcall(TSU.GetRecipeRequirements, id)
             local met = "?"
             for _, r in ipairs(ok and reqs or {}) do
-                if r.name == name then met = r.met end
+                if r.name == name then met = tostring(r.met) end
             end
-            note(name .. " met", met)
-            local okU, usable = pcall(C_Spell.IsSpellUsable, id)
-            note(name .. " usable", okU and usable or "?")
-            note(name .. " tooltip", tooltipLine(id, name))
-        end
-        for prof, value in pairs(Enum.Profession or {}) do
-            local ok, near = pcall(TSU.IsNearProfessionSpellFocus, value)
-            if ok then note("near " .. prof, near) end
+            if last[name] ~= nil and last[name] ~= met then
+                local window = ProfessionsFrame and ProfessionsFrame:IsShown() and "open" or "closed"
+                local key = string.format("%s met %s -> %s, window %s%s", name, last[name], met, window,
+                    opened and "" or ", login only")
+                store.changes[key] = (store.changes[key] or 0) + 1
+                ns.remember(store, 40, key)
+            end
+            last[name] = met
         end
     end
 
@@ -879,38 +844,6 @@ local function startSpellFocus()
     frame:RegisterEvent("TRADE_SKILL_SHOW")
     frame:SetScript("OnEvent", collect)
     C_Timer.NewTicker(1, poll)
-
-    -- Soft interact (what the controller targets by looking): the object's
-    -- GUID carries its entry ID (names via wago GameObjects). Counts per
-    -- entry, and whether a focus counted as met at that moment.
-    -- UI errors: a craft pressed away from the focus ("Requires ...").
-    store.softInteract = type(store.softInteract) == "table" and store.softInteract or {}
-    store.errors = type(store.errors) == "table" and store.errors or {}
-    local watch = CreateFrame("Frame")
-    watch:RegisterEvent("PLAYER_SOFT_INTERACT_CHANGED")
-    watch:RegisterEvent("UI_ERROR_MESSAGE")
-    watch:SetScript("OnEvent", function(_, event, a, b)
-        if event == "UI_ERROR_MESSAGE" then
-            if type(b) == "string" and b:find("Requires", 1, true) then
-                store.errors[b] = (store.errors[b] or 0) + 1
-                tell("error", b)
-            end
-            return
-        end
-        local ok, kind, entry = pcall(function()
-            local guid = tostring(b)
-            return guid:match("^(%a+)"), guid:match("^%a+%-%d+%-%d+%-%d+%-%d+%-(%d+)")
-        end)
-        if not ok or not kind or kind == "nil" then return end
-        local met = {}
-        for k, v in pairs(last) do
-            if k:find(" met$") and v == "true" then met[#met + 1] = k end
-        end
-        local key = string.format("%s %s, met: %s", kind, tostring(entry),
-            #met > 0 and table.concat(met, ", ") or "none")
-        store.softInteract[key] = (store.softInteract[key] or 0) + 1
-        tell("soft", key)
-    end)
 end
 
 ns.add("spellfocus", function()
