@@ -864,3 +864,52 @@ ns.add("taintlog", function(log)
     store.checked = date("%Y-%m-%d %H:%M:%S")
     log("taintLog", store.value)
 end)
+
+-- Diva (voice chat): what macOS dictation delivers into the chat edit box
+-- (all at once or piece by piece, with or without OnChar), how a dictated
+-- "/g " is parsed, and whether an addon can whisper without a key press.
+-- The edit box trace runs from login and keeps the last 80 changes (chat text
+-- included, local only); the send test only on "/probe diva", delayed by a
+-- timer so it runs outside the slash command's key press.
+local diva = {}
+
+local function divaTrace()
+    local store = ns.store("diva")
+    local function note(box, what, extra)
+        ns.remember(store, 80, string.format("%.3f", GetTime()), box:GetName(), what,
+            box:GetAttribute("chatType"), box:GetText(), extra)
+    end
+    for i = 1, NUM_CHAT_WINDOWS or 10 do
+        local box = _G["ChatFrame" .. i .. "EditBox"]
+        if box then
+            box:HookScript("OnEditFocusGained", function(self) note(self, "focus") end)
+            box:HookScript("OnChar", function(self, char) note(self, "char", char) end)
+            box:HookScript("OnTextChanged", function(self, userInput) note(self, "changed", userInput) end)
+        end
+    end
+    EventRegistry:RegisterCallback("ChatFrame.OnEditBoxPreSendText",
+        function(_, box) note(box, "presend") end, diva)
+end
+
+local function divaSendTest(log)
+    local me = UnitName("player")
+    log("in group", IsInGroup())
+    ns.trace(log, { "CHAT_MSG_WHISPER_INFORM", "CHAT_MSG_WHISPER", "CHAT_MSG_SYSTEM",
+        "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" }, 5)
+    C_Timer.After(1, function()
+        local ok, err = pcall(C_ChatInfo.SendChatMessage,
+            "Diva probe: whisper without a key press", "WHISPER", nil, me)
+        log("whisper from timer", ok, err)
+    end)
+end
+
+ns.add("diva", function(log, run)
+    if not diva.traced then
+        diva.traced = true
+        divaTrace()
+        log("edit box trace on")
+    end
+    if run.trigger == "diva" then
+        divaSendTest(log)
+    end
+end)
