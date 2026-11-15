@@ -236,3 +236,92 @@ function ns.correctTerms(text, index)
     end
     return table.concat(out, " ")
 end
+
+-- A rough sound key: folded, "ck" as "k", "ph" as "f", vowels after the
+-- first letter dropped, doubled letters collapsed. "Bengalsus" and
+-- "Bingels" both become "bngls": dictation hears names it doesn't know as
+-- words that sound alike but are spelled differently.
+function ns.soundKey(text)
+    local s = ns.fold(text):gsub("ck", "k"):gsub("ph", "f")
+    s = s:sub(1, 1) .. s:sub(2):gsub("[aeiouy]", "")
+    local collapsed
+    repeat -- Lua patterns can't repeat a back reference, so collapse pairs until none are left
+        collapsed = s
+        s = s:gsub("(%a)%1", "%1")
+    until s == collapsed
+    return s
+end
+
+-- Names from quest texts: runs of capitalized words ("Chok'sul" from
+-- "WANTED: Chok'sul", "Defias Pillager" from "Defias Pillager slain"). Words
+-- in capitals only (WANTED) are headings, not names.
+function ns.namesIn(text)
+    local names, run = {}, {}
+    local function close()
+        if #run > 0 then names[#names + 1] = table.concat(run, " ") end
+        run = {}
+    end
+    for word in text:gmatch("%S+") do
+        local bareWord = word:gsub("^[^%w\128-\255]+", ""):gsub("[^%w\128-\255]+$", "")
+        local isName = bareWord:match("^%u") and bareWord:match("%l") and #bareWord >= 3
+        if isName then run[#run + 1] = bareWord end
+        if not isName or word ~= bareWord then close() end
+    end
+    close()
+    return names
+end
+
+-- Capitalized words mid-sentence that sound like one of names are replaced
+-- by it: "When do Chuck's soup?" -> "When do Chok'sul?". Only capitalized
+-- words (dictation capitalizes names it doesn't know), never the first word
+-- of a sentence, one or two words long, and only against the short list of
+-- names that matter now (active quests, NPCs I talked to), so ordinary words
+-- stay as they are. TODO(feat): sound keys are rough; check the log for
+-- wrong replacements and tighten (longer minimum key, plain distance) if
+-- any turn up.
+local MIN_KEY = 4
+function ns.correctNames(text, names)
+    if #names == 0 then return text end
+    local keyed, exact = {}, {}
+    for _, name in ipairs(names) do
+        -- a word already spelled like a name or part of one stays: "Okay
+        -- Morgan is here" must not become "Okay Morgan here"
+        for part in name:gmatch("%S+") do exact[ns.fold(part)] = true end
+        local key = ns.soundKey(name)
+        if #key >= MIN_KEY then keyed[#keyed + 1] = { name = name, key = key, fold = ns.fold(name) } end
+    end
+    local words = {}
+    for word in text:gmatch("%S+") do words[#words + 1] = word end
+    local out, i = {}, 1
+    while i <= #words do
+        local word = words[i]
+        local startsSentence = i == 1 or words[i - 1]:match("[%.!?]$")
+        local best, bestScore, bestN
+        if not startsSentence and word:match("^%u") and not exact[ns.fold(word)] then
+            for n = 1, math.min(2, #words - i + 1) do
+                local run = table.concat(words, " ", i, i + n - 1)
+                local said = ns.fold(run)
+                local key = ns.soundKey(run)
+                for _, entry in ipairs(keyed) do
+                    if said ~= entry.fold and math.abs(#said - #entry.fold) <= 3 then
+                        local d = distance(key, entry.key, 1)
+                        -- ties go to the longer run: "Chuck's soup" is one name
+                        if d <= 1 and (not bestScore or d <= bestScore) then
+                            best, bestScore, bestN = entry.name, d, n
+                        end
+                    end
+                end
+            end
+        end
+        if best then
+            local tail = words[i + bestN - 1]:match("[%p]+$") or ""
+            if tail:match("^'") then tail = "" end
+            out[#out + 1] = best .. tail
+            i = i + bestN
+        else
+            out[#out + 1] = word
+            i = i + 1
+        end
+    end
+    return table.concat(out, " ")
+end

@@ -75,7 +75,7 @@ end
 -- group, friends, Battle.net friends' characters, guild.
 local function fullUnitName(unit)
     local name, surname = UnitName(unit)
-    if not name then return nil end
+    if not name or issecretvalue(name) or issecretvalue(surname) then return nil end
     return (surname and surname ~= "") and (name .. SURNAME_SEP .. surname) or name
 end
 
@@ -88,7 +88,8 @@ local MAX_SPEAKERS = 100
 local speakers = {}
 
 local function pushFront(list, name, max)
-    if not name or name == "" then return end
+    -- unit names can be secret for addons (instances, combat); comparing one fails
+    if not name or issecretvalue(name) or name == "" then return end
     for i = #list, 1, -1 do
         if list[i] == name then table.remove(list, i) end
     end
@@ -150,6 +151,39 @@ local function buildTerms()
     end
 end
 
+-- Names for correcting what dictation hears as other words: names in my
+-- active quests' titles and objectives, and NPCs I targeted, moused over or
+-- talked to (newest first, this session). Quest names are rebuilt on the
+-- next send after the quest log changed.
+local MAX_NPCS = 50
+local npcs = {}
+local questNames, questsChanged = {}, true
+
+local function rebuildQuestNames()
+    questNames, questsChanged = {}, false
+    for i = 1, C_QuestLog.GetNumQuestLogEntries() do
+        local info = C_QuestLog.GetInfo(i)
+        if info and not info.isHeader and info.questID then
+            for _, name in ipairs(ns.namesIn(info.title or "")) do questNames[#questNames + 1] = name end
+            for _, objective in ipairs(C_QuestLog.GetQuestObjectives(info.questID) or {}) do
+                for _, name in ipairs(ns.namesIn(objective.text or "")) do questNames[#questNames + 1] = name end
+            end
+        end
+    end
+end
+
+local function worldNames()
+    if questsChanged then rebuildQuestNames() end
+    local list = {}
+    for _, name in ipairs(questNames) do list[#list + 1] = name end
+    for _, name in ipairs(npcs) do list[#list + 1] = name end
+    return list
+end
+
+local function seeNpc(unit)
+    if UnitExists(unit) and not UnitIsPlayer(unit) then pushFront(npcs, UnitName(unit), MAX_NPCS) end
+end
+
 local function generalChannel()
     for i = 1, 20 do
         local id, name = GetChannelName(i)
@@ -171,7 +205,7 @@ local function beforeSend(_, box)
     local text = ns.repairJoins(original)
     local kind, rest = ns.parse(text)
     local function correct(message)
-        return ns.correctTerms(message, terms)
+        return ns.correctNames(ns.correctTerms(message, terms), worldNames())
     end
     local function refuse(why)
         say(why .. " Not sent: " .. original)
@@ -268,6 +302,8 @@ end
 local function seePlayer(unit)
     if UnitIsPlayer(unit) and not UnitIsUnit(unit, "player") then
         pushFront(speakers, fullUnitName(unit), MAX_SPEAKERS)
+    else
+        seeNpc(unit)
     end
 end
 
@@ -294,6 +330,10 @@ local function seeBuffers()
     end
 end
 
+-- Talking to an NPC: "npc" is whoever the quest or gossip window belongs to.
+local NPC_EVENTS = { QUEST_DETAIL = true, QUEST_PROGRESS = true, QUEST_COMPLETE = true,
+    QUEST_GREETING = true, GOSSIP_SHOW = true }
+
 local frame = CreateFrame("Frame")
 frame:SetScript("OnEvent", function(_, event, arg1, arg2)
     if event == "ADDON_LOADED" then
@@ -318,6 +358,10 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2)
         for _, unit in ipairs(SEEN_UNITS[event]) do seePlayer(unit) end
     elseif event == "UNIT_AURA" then
         seeBuffers()
+    elseif event == "QUEST_LOG_UPDATE" then
+        questsChanged = true
+    elseif NPC_EVENTS[event] then
+        seeNpc("npc")
     else
         followGroup()
     end
@@ -325,7 +369,8 @@ end)
 for _, event in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE",
     "PLAYER_ENTERING_WORLD", "CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM", "CHAT_MSG_SAY", "CHAT_MSG_YELL",
     "CHAT_MSG_EMOTE", "CHAT_MSG_CHANNEL", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT",
-    "PLAYER_SOFT_FRIEND_CHANGED" }) do
+    "PLAYER_SOFT_FRIEND_CHANGED", "QUEST_LOG_UPDATE", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE",
+    "QUEST_GREETING", "GOSSIP_SHOW" }) do
     frame:RegisterEvent(event)
 end
 frame:RegisterUnitEvent("UNIT_TARGET", "target")

@@ -72,6 +72,17 @@ check("three words", ns.correctTerms("go to storm wind city now", zones), "go to
 check("case only", ns.correctTerms("in dun morogh", zones), "in Dun Morogh")
 check("untouched", ns.correctTerms("west of the fall", zones), "west of the fall")
 
+check("quest names", table.concat(ns.namesIn("WANTED: Chok'sul"), ","), "Chok'sul")
+check("objective name", table.concat(ns.namesIn("Defias Pillager slain: 3/10"), ","), "Defias Pillager")
+local questNames = { "Chok'sul", "Bingels", "Morgan", "Brute", "Hogger", "Old Blanchy" }
+check("sounds like", ns.correctNames("I'll give Bengalsus stuff back", questNames), "I'll give Bingels stuff back")
+check("two words", ns.correctNames("When do Chuck's soup?", questNames), "When do Chok'sul?")
+check("exact stays", ns.correctNames("Okay Morgan is here", questNames), "Okay Morgan is here")
+check("sentence start", ns.correctNames("Bengalsus is there", questNames), "Bengalsus is there")
+check("lower case", ns.correctNames("give bengalsus stuff", questNames), "give bengalsus stuff")
+check("plain words", ns.correctNames("Thanks, ha ha. I'm sprinting. Can I join", questNames),
+    "Thanks, ha ha. I'm sprinting. Can I join")
+
 -- Timing: a crowd of 300 names and a long message, as on a busy server.
 -- Worst case: every name as long as the dictated words, so the length check
 -- skips none. Realistic: random letters, first names and surnames 4-12 long.
