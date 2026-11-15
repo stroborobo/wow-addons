@@ -158,6 +158,28 @@ function ns.resolveName(rest, candidates)
     return best, message
 end
 
+-- The closest candidate whatever the tolerance, and its edit distance to
+-- the dictated words (1 to MAX_NAME_WORDS joined): for the log when
+-- resolveName finds nobody. Nil without candidates.
+local FAR = 30
+function ns.nearestName(rest, candidates)
+    local best, bestDistance
+    local joined, k = "", 0
+    for word in rest:gmatch("%S+") do
+        k = k + 1
+        if k > MAX_NAME_WORDS then break end
+        joined = joined .. ns.fold(word)
+        for _, full in ipairs(candidates) do
+            local first, whole = nameKeys(full)
+            for _, key in ipairs({ first, whole }) do
+                local d = distance(joined, key, FAR)
+                if not bestDistance or d < bestDistance then best, bestDistance = full, d end
+            end
+        end
+    end
+    return best, bestDistance
+end
+
 -- "target hello" / "Ziel, hallo" -> "hello": whisper whoever is targeted.
 ns.TARGET_WORDS = { target = true, ziel = true }
 function ns.targetMessage(rest)

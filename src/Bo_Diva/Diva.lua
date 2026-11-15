@@ -79,9 +79,10 @@ local function fullUnitName(unit)
     return (surname and surname ~= "") and (name .. SURNAME_SEP .. surname) or name
 end
 
--- Who wrote in Say, Yell, emotes or a channel lately, newest first, this
--- session only: strangers I might answer.
-local MAX_SPEAKERS = 50
+-- Players I targeted or moused over, or who wrote in Say, Yell, emotes or a
+-- channel lately, newest first, this session only: strangers I might
+-- whisper. Targeting counts because friendly nameplates are usually off.
+local MAX_SPEAKERS = 100
 local speakers = {}
 
 local function pushFront(list, name, max)
@@ -106,6 +107,7 @@ local function candidates()
         end
     end
     for _, name in ipairs(db.recent) do add(name) end
+    if UnitIsPlayer("target") then add(fullUnitName("target")) end
     local prefix = IsInRaid() and "raid" or "party"
     for i = 1, GetNumGroupMembers() do add(fullUnitName(prefix .. i)) end
     for i = 1, MAX_NAMEPLATES do
@@ -191,7 +193,13 @@ local function beforeSend(_, box)
             if not UnitIsPlayer("target") then return refuse("Your target is no player.") end
             target, message = fullUnitName("target"), toTarget
         else
-            target, message = ns.resolveName(rest, candidates())
+            local known = candidates()
+            target, message = ns.resolveName(rest, known)
+            if not target then
+                -- for the log: was the name unknown, or known but too far off?
+                entry.candidates = #known
+                entry.nearest, entry.distance = ns.nearestName(rest, known)
+            end
         end
         if not target then return refuse("Whom to whisper? No known name fits.") end
         box:SetChatType("WHISPER")
@@ -270,12 +278,17 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2)
         pushFront(db.recent, arg2, MAX_RECENT)
     elseif event:find("^CHAT_MSG_") then
         pushFront(speakers, arg2, MAX_SPEAKERS)
+    elseif event == "PLAYER_TARGET_CHANGED" or event == "UPDATE_MOUSEOVER_UNIT" then
+        local unit = event == "PLAYER_TARGET_CHANGED" and "target" or "mouseover"
+        if UnitIsPlayer(unit) and not UnitIsUnit(unit, "player") then
+            pushFront(speakers, fullUnitName(unit), MAX_SPEAKERS)
+        end
     else
         followGroup()
     end
 end)
 for _, event in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE",
     "PLAYER_ENTERING_WORLD", "CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM", "CHAT_MSG_SAY", "CHAT_MSG_YELL",
-    "CHAT_MSG_EMOTE", "CHAT_MSG_CHANNEL" }) do
+    "CHAT_MSG_EMOTE", "CHAT_MSG_CHANNEL", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT" }) do
     frame:RegisterEvent(event)
 end

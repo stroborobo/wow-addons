@@ -49,6 +49,9 @@ check("three-word surname", resolved("Biko Not Wind, hallo"), "Biko Notwind|hall
 check("accent folded", resolved("Zarlok hi"), "Zàrlök|hi")
 check("surname beats first", resolved("Croker Whiterose hi"), "Croker Whiterose|hi")
 
+local near, d = ns.nearestName("Kelmnix Brite hello", people)
+check("nearest name", tostring(near) .. "|" .. tostring(d), "Gelmni Brightforge|2")
+
 check("target", tostring(ns.targetMessage("target hello")), "hello")
 check("ziel comma", tostring(ns.targetMessage("Ziel, hallo")), "hallo")
 check("no target word", tostring(ns.targetMessage("Kaal hello")), "nil")
