@@ -26,6 +26,11 @@ check("no keyword", parsed("Hello there"), "nil|nil")
 check("lone keyword", parsed("Party"), "nil|nil")
 check("keyword mid text", parsed("Hello party people"), "nil|nil")
 
+check("shout", parsed("Shout, over here"), "YELL|over here")
+check("cancel", tostring(ns.cancelled("Party, Zelle hello cancel.")), "true")
+check("abbrechen", tostring(ns.cancelled("bla bla Abbrechen")), "true")
+check("cancel mid text", tostring(ns.cancelled("cancel the pull now")), "false")
+
 check("seam", ns.repairJoins("HelloWhat is it"), "Hello What is it")
 check("no seam", ns.repairJoins("Hello What is it"), "Hello What is it")
 

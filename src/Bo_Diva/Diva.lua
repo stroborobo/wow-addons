@@ -179,6 +179,11 @@ local function beforeSend(_, box)
         entry.refused = why
     end
     entry.keyword = kind
+    if ns.cancelled(text) then
+        box:SetText("")
+        entry.refused = "cancelled"
+        return
+    end
     if not kind then
         text = correct(text)
         if text ~= original then box:SetText(text) end

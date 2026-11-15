@@ -8,6 +8,7 @@ local _, ns = ...
 ns.KEYWORDS = {
     say = "SAY", sag = "SAY", sage = "SAY",
     yell = "YELL", schrei = "YELL", schreie = "YELL",
+    shout = "YELL", rufe = "YELL", ruf = "YELL", -- dictation mishears "yell"
     party = "PARTY", gruppe = "PARTY",
     raid = "RAID",
     instance = "INSTANCE_CHAT", instanz = "INSTANCE_CHAT",
@@ -57,6 +58,14 @@ function ns.parse(text)
     rest = rest:gsub("^[%p%s]+", "")
     if not kind or rest == "" then return nil end
     return kind, rest
+end
+
+-- "… cancel" / "… abbrechen" as the last word: send nothing. The only way
+-- to drop a botched dictation from the controller without another button.
+ns.CANCEL_WORDS = { cancel = true, abbrechen = true }
+function ns.cancelled(text)
+    local last = text:match("(%S+)%s*$")
+    return last ~= nil and ns.CANCEL_WORDS[bare(last)] == true
 end
 
 -- Dictation started again after a pause appends without a space:
