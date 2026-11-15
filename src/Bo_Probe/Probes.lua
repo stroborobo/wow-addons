@@ -871,7 +871,7 @@ end)
 -- The edit box trace runs from login and keeps the last 80 changes (chat text
 -- included, local only); the send test only on "/probe diva", delayed by a
 -- timer so it runs outside the slash command's key press.
-local diva = {}
+local diva = { owner = CreateFrame("Frame") }
 
 local function divaTrace()
     local store = ns.store("diva")
@@ -919,6 +919,12 @@ ns.add("diva", function(log, run)
         diva.traced = true
         divaTrace()
         log("edit box trace on")
+    end
+    -- P4 on RT + right stick click (unbound in Bo's Forever bindings, RT is
+    -- Ctrl) as an override: not saved, gone after logout, outside combat only.
+    if not InCombatLockdown() then
+        SetOverrideBinding(diva.owner, true, "CTRL-PADRSTICK", "BOPROBE_P4")
+        log("P4 on CTRL-PADRSTICK", GetBindingAction("CTRL-PADRSTICK", true))
     end
     if run.trigger == "diva" then
         divaSendTest(log)
