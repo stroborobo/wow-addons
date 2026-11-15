@@ -903,6 +903,17 @@ local function divaSendTest(log)
     end)
 end
 
+-- P4: a binding Bo puts on a controller button (Key Bindings, AddOns, Probe).
+-- Pressed with the chat closed and again with it open: an entry with the edit
+-- box as keyboard focus means bindings still fire while typing.
+BINDING_HEADER_BOPROBE = "Probe"
+BINDING_NAME_BOPROBE_P4 = "P4: binding while chatting"
+function BoProbe_P4()
+    local focus = GetCurrentKeyBoardFocus()
+    ns.remember(ns.store("diva"), 80, string.format("%.3f", GetTime()), "binding P4",
+        focus and focus:GetName() or "no focus", focus and focus.GetText and focus:GetText() or nil)
+end
+
 ns.add("diva", function(log, run)
     if not diva.traced then
         diva.traced = true
