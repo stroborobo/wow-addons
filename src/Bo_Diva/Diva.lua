@@ -79,9 +79,11 @@ local function fullUnitName(unit)
     return (surname and surname ~= "") and (name .. SURNAME_SEP .. surname) or name
 end
 
--- Players I targeted or moused over, or who wrote in Say, Yell, emotes or a
--- channel lately, newest first, this session only: strangers I might
--- whisper. Targeting counts because friendly nameplates are usually off.
+-- Players I targeted, soft-targeted or moused over, my target's target, who
+-- buffed me, or who wrote in Say, Yell, emotes or a channel lately, newest
+-- first, this session only: strangers I might whisper. Targeting counts
+-- because friendly nameplates are usually off; the combat log would show
+-- more, but Forever keeps it from addons.
 local MAX_SPEAKERS = 100
 local speakers = {}
 
@@ -159,8 +161,8 @@ end
 -- WoW send nothing, which is how a message Diva can't place stays unsent;
 -- it is printed so nothing dictated is lost.
 local function beforeSend(_, box)
-    if not enabled() then return end
     local original = box:GetText()
+    if not enabled() or original == "" then return end -- empty: the binding just closes the box
     -- said: as dictated; keyword: what Diva recognized; sent, channel, to:
     -- what left, or refused: why nothing did. Filled in below, the table is shared.
     local entry = { time = time(), said = original }
@@ -258,6 +260,33 @@ local function options()
         "Keywords pick the channel, the channel follows your group, RT + right stick opens or sends the chat.")
 end
 
+local function seePlayer(unit)
+    if UnitIsPlayer(unit) and not UnitIsUnit(unit, "player") then
+        pushFront(speakers, fullUnitName(unit), MAX_SPEAKERS)
+    end
+end
+
+-- Event -> units whose player, if any, I've now seen.
+local SEEN_UNITS = {
+    PLAYER_TARGET_CHANGED = { "target", "targettarget" },
+    UNIT_TARGET = { "targettarget" }, -- registered for my target only
+    UPDATE_MOUSEOVER_UNIT = { "mouseover" },
+    PLAYER_SOFT_FRIEND_CHANGED = { "softfriend" },
+}
+
+-- Who cast a buff on me. The caster is only known when the game has a unit
+-- for them (group, target, ...), and aura data can be secret while auras
+-- are restricted (combat); then it's skipped.
+local MAX_BUFFS = 40
+local function seeBuffers()
+    for i = 1, MAX_BUFFS do
+        local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
+        if not aura or issecretvalue(aura) then return end
+        local source = aura.sourceUnit
+        if source and not issecretvalue(source) then seePlayer(source) end
+    end
+end
+
 local frame = CreateFrame("Frame")
 frame:SetScript("OnEvent", function(_, event, arg1, arg2)
     if event == "ADDON_LOADED" then
@@ -278,17 +307,19 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2)
         pushFront(db.recent, arg2, MAX_RECENT)
     elseif event:find("^CHAT_MSG_") then
         pushFront(speakers, arg2, MAX_SPEAKERS)
-    elseif event == "PLAYER_TARGET_CHANGED" or event == "UPDATE_MOUSEOVER_UNIT" then
-        local unit = event == "PLAYER_TARGET_CHANGED" and "target" or "mouseover"
-        if UnitIsPlayer(unit) and not UnitIsUnit(unit, "player") then
-            pushFront(speakers, fullUnitName(unit), MAX_SPEAKERS)
-        end
+    elseif SEEN_UNITS[event] then
+        for _, unit in ipairs(SEEN_UNITS[event]) do seePlayer(unit) end
+    elseif event == "UNIT_AURA" then
+        seeBuffers()
     else
         followGroup()
     end
 end)
 for _, event in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE",
     "PLAYER_ENTERING_WORLD", "CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM", "CHAT_MSG_SAY", "CHAT_MSG_YELL",
-    "CHAT_MSG_EMOTE", "CHAT_MSG_CHANNEL", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT" }) do
+    "CHAT_MSG_EMOTE", "CHAT_MSG_CHANNEL", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT",
+    "PLAYER_SOFT_FRIEND_CHANGED" }) do
     frame:RegisterEvent(event)
 end
+frame:RegisterUnitEvent("UNIT_TARGET", "target")
+frame:RegisterUnitEvent("UNIT_AURA", "player")

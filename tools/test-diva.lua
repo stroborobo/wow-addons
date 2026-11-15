@@ -30,7 +30,7 @@ check("seam", ns.repairJoins("HelloWhat is it"), "Hello What is it")
 check("no seam", ns.repairJoins("Hello What is it"), "Hello What is it")
 
 local people = { "Kaal Silverleaf", "Nic Ironbrew-Realm", "Gelmni Brightforge", "Kaala Duskwhisper",
-    "Croker Whiterose", "Biko Notwind", "Zàrlök" }
+    "Croker Whiterose", "Biko Notwind", "Zàrlök", "Robin Hoodrichz" }
 local function resolved(rest)
     local target, message = ns.resolveName(rest, people)
     return tostring(target) .. "|" .. tostring(message)
@@ -47,6 +47,10 @@ check("name only", resolved("Kaal"), "nil|nil")
 check("split surname", resolved("Croker White Rose hi"), "Croker Whiterose|hi")
 check("three-word surname", resolved("Biko Not Wind, hallo"), "Biko Notwind|hallo")
 check("accent folded", resolved("Zarlok hi"), "Zàrlök|hi")
+check("surname start", resolved("Robin Hood. Sure."), "Robin Hoodrichz|Sure.")
+check("first name only", resolved("Robin, sure"), "Robin Hoodrichz|sure")
+check("short word stays", resolved("Robin hi there"), "Robin Hoodrichz|hi there")
+check("surname start misheard", resolved("Robin Hud rich hello"), "Robin Hoodrichz|hello")
 check("surname beats first", resolved("Croker Whiterose hi"), "Croker Whiterose|hi")
 
 local near, d = ns.nearestName("Kelmnix Brite hello", people)

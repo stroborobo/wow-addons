@@ -118,8 +118,8 @@ local MAX_NAME_WORDS = 4 -- dictation splits a surname into a few words at most
 -- rest: the words after the keyword; candidates: full names as the game gives
 -- them, most relevant first (ties go to the earlier one). The first one to
 -- MAX_NAME_WORDS dictated words, joined and folded, are compared with each
--- full name and each first name; a full-name match beats any first-name-only
--- match. Returns the candidate and the message, or nil when nobody is close
+-- full name and each first name; a full-name match beats the start of a
+-- full name, which beats any first-name-only match. Returns the candidate and the message, or nil when nobody is close
 -- enough or nothing is left to send.
 -- TODO(perf): candidates x MAX_NAME_WORDS bounded edit distances per send,
 -- measured in tools/test-diva.lua; prefilter by first letter if candidate
@@ -144,6 +144,15 @@ function ns.resolveName(rest, candidates)
                 local limit = tolerance(whole)
                 local d = distance(said, whole, limit)
                 if d <= limit then consider(full, d, k) end
+                -- The surname's start said ("Robin Hood" for Robin
+                -- Hoodrichz) still belongs to the name, not the message.
+                -- At least three surname letters, so "Robin hi" keeps "hi".
+                local surnameSaid = #said - #first
+                if k > 1 and surnameSaid >= 3 and #said < #whole then
+                    local startLimit = math.floor(surnameSaid * 0.3)
+                    local p = distance(said, whole:sub(1, #said), startLimit)
+                    if p <= startLimit then consider(full, 50 + p, k) end
+                end
             end
             if k == 1 then
                 local limit = tolerance(first)
