@@ -280,13 +280,15 @@ local SEEN_UNITS = {
 }
 
 -- Who cast a buff on me. The caster is only known when the game has a unit
--- for them (group, target, ...), and aura data can be secret while auras
--- are restricted (combat); then it's skipped.
+-- for them (group, target, ...). While auras are secret (combat) an addon
+-- reading them raises an error instead of getting a secret value, so it
+-- skips then; pcall catches a single aura that is secret anyway.
 local MAX_BUFFS = 40
 local function seeBuffers()
+    if C_Secrets.ShouldAurasBeSecret() then return end
     for i = 1, MAX_BUFFS do
-        local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
-        if not aura or issecretvalue(aura) then return end
+        local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
+        if not ok or not aura then return end
         local source = aura.sourceUnit
         if source and not issecretvalue(source) then seePlayer(source) end
     end
