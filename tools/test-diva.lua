@@ -29,7 +29,8 @@ check("keyword mid text", parsed("Hello party people"), "nil|nil")
 check("seam", ns.repairJoins("HelloWhat is it"), "Hello What is it")
 check("no seam", ns.repairJoins("Hello What is it"), "Hello What is it")
 
-local people = { "Kaal Silverleaf", "Nic Ironbrew-Realm", "Gelmni Brightforge", "Kaala Duskwhisper" }
+local people = { "Kaal Silverleaf", "Nic Ironbrew-Realm", "Gelmni Brightforge", "Kaala Duskwhisper",
+    "Croker Whiterose", "Biko Notwind", "Zàrlök" }
 local function resolved(rest)
     local target, message = ns.resolveName(rest, people)
     return tostring(target) .. "|" .. tostring(message)
@@ -42,6 +43,45 @@ check("surname picks", resolved("Kaal Duskwhisper hi"), "Kaala Duskwhisper|hi")
 check("realm stripped", resolved("Nike, see you"), "Nic Ironbrew-Realm|see you")
 check("nobody", resolved("Bartholomew hi"), "nil|nil")
 check("name only", resolved("Kaal"), "nil|nil")
+
+check("split surname", resolved("Croker White Rose hi"), "Croker Whiterose|hi")
+check("three-word surname", resolved("Biko Not Wind, hallo"), "Biko Notwind|hallo")
+check("accent folded", resolved("Zarlok hi"), "Zàrlök|hi")
+check("surname beats first", resolved("Croker Whiterose hi"), "Croker Whiterose|hi")
+
+check("target", tostring(ns.targetMessage("target hello")), "hello")
+check("ziel comma", tostring(ns.targetMessage("Ziel, hallo")), "hallo")
+check("no target word", tostring(ns.targetMessage("Kaal hello")), "nil")
+
+local zones = {}
+for _, name in ipairs({ "Westfall", "Stormwind City", "Dun Morogh", "Elwynn Forest" }) do zones[ns.fold(name)] = name end
+check("split zone", ns.correctTerms("meet me in west fall.", zones), "meet me in Westfall.")
+check("three words", ns.correctTerms("go to storm wind city now", zones), "go to Stormwind City now")
+check("case only", ns.correctTerms("in dun morogh", zones), "in Dun Morogh")
+check("untouched", ns.correctTerms("west of the fall", zones), "west of the fall")
+
+-- Timing: a crowd of 300 names and a long message, as on a busy server.
+-- Worst case: every name as long as the dictated words, so the length check
+-- skips none. Realistic: random letters, first names and surnames 4-12 long.
+local crowd, varied = {}, {}
+for i = 1, 300 do crowd[i] = string.format("Name%03d Surname%03d", i, i) end
+math.randomseed(1)
+local function word(n)
+    local t = {}
+    for j = 1, n do t[j] = string.char(96 + math.random(26)) end
+    return table.concat(t)
+end
+for i = 1, 300 do varied[i] = word(math.random(4, 12)) .. " " .. word(math.random(4, 12)) end
+varied[#varied + 1] = "Croker Whiterose"
+crowd[#crowd + 1] = "Croker Whiterose"
+local start = os.clock()
+for _ = 1, 10 do ns.resolveName("Croker White Rose how are you doing today my friend", crowd) end
+local ms = (os.clock() - start) * 1000 / 10
+print(string.format("resolveName, 301 names of equal length: %.1f ms per send", ms))
+start = os.clock()
+for _ = 1, 10 do ns.resolveName("Croker White Rose how are you doing today my friend", varied) end
+print(string.format("resolveName, 301 varied names: %.1f ms per send", (os.clock() - start) * 100))
+if ms > 50 then failures = failures + 1; print("FAIL too slow") end
 
 if failures > 0 then
     print(failures .. " failure(s)")

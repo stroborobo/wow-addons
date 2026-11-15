@@ -22,7 +22,7 @@ local function settingsSection(name)
     return BoStuffSettings.category, BoStuffSettings.layout
 end
 
-local db -- BoDivaDB: { enabled = bool, recent = { full names, newest first } }
+local db -- BoDivaDB: { enabled = bool, recent = { whisper partners, newest first } }
 local owner = CreateFrame("Frame")
 local DEFAULT_KEY = "CTRL-PADRSTICK" -- RT is Ctrl in Bo's ConsolePort setup; unbound
 local MAX_RECENT = 20
@@ -76,6 +76,24 @@ local function fullUnitName(unit)
     return (surname and surname ~= "") and (name .. SURNAME_SEP .. surname) or name
 end
 
+-- Who wrote in Say, Yell, emotes or a channel lately, newest first, this
+-- session only: strangers I might answer.
+local MAX_SPEAKERS = 50
+local speakers = {}
+
+local function pushFront(list, name, max)
+    if not name or name == "" then return end
+    for i = #list, 1, -1 do
+        if list[i] == name then table.remove(list, i) end
+    end
+    table.insert(list, 1, name)
+    while #list > max do table.remove(list) end
+end
+
+-- Nameplates only exist for players in sight whose plates are shown (friendly
+-- player plates are off by default in WoW).
+local MAX_NAMEPLATES = 40
+
 local function candidates()
     local list, seen = {}, {}
     local function add(name)
@@ -87,6 +105,11 @@ local function candidates()
     for _, name in ipairs(db.recent) do add(name) end
     local prefix = IsInRaid() and "raid" or "party"
     for i = 1, GetNumGroupMembers() do add(fullUnitName(prefix .. i)) end
+    for i = 1, MAX_NAMEPLATES do
+        local unit = "nameplate" .. i
+        if UnitExists(unit) and UnitIsPlayer(unit) then add(fullUnitName(unit)) end
+    end
+    for _, name in ipairs(speakers) do add(name) end
     for i = 1, C_FriendList.GetNumFriends() do
         local info = C_FriendList.GetFriendInfoByIndex(i)
         add(info and info.name)
@@ -97,18 +120,27 @@ local function candidates()
         add(game and game.characterName)
     end
     if IsInGuild() then
-        for i = 1, GetNumGuildMembers() do add((GetGuildRosterInfo(i))) end
+        for i = 1, GetNumGuildMembers() do
+            local name, _, _, _, _, _, _, _, online = GetGuildRosterInfo(i)
+            if online then add(name) end
+        end
     end
     return list
 end
 
-local function remember(name)
-    if not name or name == "" then return end
-    for i = #db.recent, 1, -1 do
-        if db.recent[i] == name then table.remove(db.recent, i) end
+-- Zone and continent names, fold -> name, for correcting dictated spellings.
+-- Built once at login. TODO(perf): walks map IDs up to MAX_MAP_ID once; fine
+-- at login, raise the bound if a client adds maps beyond it.
+local MAX_MAP_ID = 3000
+local terms = {}
+local function buildTerms()
+    for id = 1, MAX_MAP_ID do
+        local info = C_Map.GetMapInfo(id)
+        if info and info.name and info.name ~= ""
+            and (info.mapType == Enum.UIMapType.Zone or info.mapType == Enum.UIMapType.Continent) then
+            terms[ns.fold(info.name)] = info.name
+        end
     end
-    table.insert(db.recent, 1, name)
-    while #db.recent > MAX_RECENT do table.remove(db.recent) end
 end
 
 local function generalChannel()
@@ -126,33 +158,44 @@ local function beforeSend(_, box)
     local original = box:GetText()
     local text = ns.repairJoins(original)
     local kind, rest = ns.parse(text)
+    local function correct(message)
+        return ns.correctTerms(message, terms)
+    end
     local function refuse(why)
         say(why .. " Not sent: " .. original)
         box:SetText("")
     end
     if not kind then
+        text = correct(text)
         if text ~= original then box:SetText(text) end
     elseif kind == "GENERAL" then
         local id = generalChannel()
         if not id then return refuse("You're not in General.") end
         box:SetChatType("CHANNEL")
         box:SetChannelTarget(id)
-        box:SetText(rest)
+        box:SetText(correct(rest))
     elseif kind == "WHISPER" then
-        local target, message = ns.resolveName(rest, candidates())
+        local target, message
+        local toTarget = ns.targetMessage(rest)
+        if toTarget then
+            if not UnitIsPlayer("target") then return refuse("Your target is no player.") end
+            target, message = fullUnitName("target"), toTarget
+        else
+            target, message = ns.resolveName(rest, candidates())
+        end
         if not target then return refuse("Whom to whisper? No known name fits.") end
         box:SetChatType("WHISPER")
         box:SetTellTarget(target)
-        box:SetText(message)
+        box:SetText(correct(message))
     elseif kind == "REPLY" then
         local target, tellType = ChatFrameUtil.GetLastTellTarget()
         if not target then return refuse("Nobody to reply to.") end
         box:SetChatType(tellType or "WHISPER")
         box:SetTellTarget(target)
-        box:SetText(rest)
+        box:SetText(correct(rest))
     else
         box:SetChatType(kind)
-        box:SetText(rest)
+        box:SetText(correct(rest))
     end
 end
 
@@ -202,15 +245,19 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2)
     elseif event == "PLAYER_LOGIN" then
         applyBinding()
         followGroup()
+        buildTerms()
     elseif event == "PLAYER_REGEN_ENABLED" then
         if pendingBinding then applyBinding() end
     elseif event == "CHAT_MSG_WHISPER" or event == "CHAT_MSG_WHISPER_INFORM" then
-        remember(arg2)
+        pushFront(db.recent, arg2, MAX_RECENT)
+    elseif event:find("^CHAT_MSG_") then
+        pushFront(speakers, arg2, MAX_SPEAKERS)
     else
         followGroup()
     end
 end)
 for _, event in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE",
-    "PLAYER_ENTERING_WORLD", "CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM" }) do
+    "PLAYER_ENTERING_WORLD", "CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM", "CHAT_MSG_SAY", "CHAT_MSG_YELL",
+    "CHAT_MSG_EMOTE", "CHAT_MSG_CHANNEL" }) do
     frame:RegisterEvent(event)
 end

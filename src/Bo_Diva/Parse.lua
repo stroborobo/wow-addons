@@ -21,6 +21,33 @@ local function bare(word)
     return (word:gsub("%p+$", "")):lower()
 end
 
+-- Accented letters as their plain base letter, so "Zàrlök" and a dictated
+-- "Zarlok" compare equal. TODO(feat): Latin letters only; extend the table
+-- if names with other scripts or rarer marks turn up.
+local FOLD = {}
+for plain, accented in pairs({
+    a = "àáâãäåāăą", c = "çćĉċč", d = "ďđ", e = "èéêëēĕėęě", g = "ĝğġģ",
+    h = "ĥħ", i = "ìíîïĩīĭįı", j = "ĵ", k = "ķ", l = "ĺļľŀł", n = "ñńņňŉ",
+    o = "òóôõöøōŏő", r = "ŕŗř", s = "śŝşšß", t = "ţťŧ", u = "ùúûüũūŭůűų",
+    w = "ŵ", y = "ýÿŷ", z = "źżž",
+}) do
+    for char in accented:gmatch("[\192-\244][\128-\191]*") do FOLD[char] = plain end
+end
+-- Lua's upper() leaves multi-byte letters alone, so the capitals are listed.
+local UPPER_ACCENTED = {
+    ["À"]="a",["Á"]="a",["Â"]="a",["Ã"]="a",["Ä"]="a",["Å"]="a",["Ç"]="c",["È"]="e",["É"]="e",
+    ["Ê"]="e",["Ë"]="e",["Ì"]="i",["Í"]="i",["Î"]="i",["Ï"]="i",["Ñ"]="n",["Ò"]="o",["Ó"]="o",
+    ["Ô"]="o",["Õ"]="o",["Ö"]="o",["Ø"]="o",["Ù"]="u",["Ú"]="u",["Û"]="u",["Ü"]="u",["Ý"]="y",
+}
+for char, plain in pairs(UPPER_ACCENTED) do FOLD[char] = plain end
+
+-- Lower case, accents folded, everything but letters and digits dropped:
+-- "Croker White Rose" and "Croker Whiterose" both become "crokerwhiterose".
+function ns.fold(text)
+    local folded = text:gsub("[\192-\244][\128-\191]*", function(char) return FOLD[char] or char end)
+    return (folded:lower():gsub("[^%w\128-\255]", ""))
+end
+
 -- "Party, hello there" -> "PARTY", "hello there". Nil when the first word is
 -- no keyword or nothing follows it (a lone "Party" is sent as it is).
 function ns.parse(text)
@@ -40,61 +67,132 @@ function ns.repairJoins(text)
     return (text:gsub("(%l)(%u)", "%1 %2"))
 end
 
-local function distance(a, b)
+-- Edit distance, or limit + 1 once it must exceed limit. Only the band of
+-- cells within limit of the diagonal is computed (Ukkonen), so a long name
+-- costs length x limit, not length x length.
+local rowA, rowB = {}, {} -- reused between calls: sends allocate nothing per name
+local function distance(a, b, limit)
     if a == b then return 0 end
-    local prev = {}
-    for j = 0, #b do prev[j] = j end
-    for i = 1, #a do
-        local cur = { [0] = i }
-        for j = 1, #b do
-            local cost = a:sub(i, i) == b:sub(j, j) and 0 or 1
-            cur[j] = math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost)
+    local la, lb = #a, #b
+    if math.abs(la - lb) > limit then return limit + 1 end
+    local over = limit + 1
+    local prev, cur = rowA, rowB
+    for j = 0, lb do prev[j] = j <= limit and j or over end
+    for i = 1, la do
+        local from, to = math.max(1, i - limit), math.min(lb, i + limit)
+        cur[from - 1] = (from == 1) and ((i <= limit) and i or over) or over
+        local ca, rowMin = a:byte(i), over
+        for j = from, to do
+            local v = prev[j - 1] + ((ca == b:byte(j)) and 0 or 1)
+            local up = (prev[j] or over) + 1
+            local left = cur[j - 1] + 1
+            if up < v then v = up end
+            if left < v then v = left end
+            if v > over then v = over end
+            cur[j] = v
+            if v < rowMin then rowMin = v end
         end
-        prev = cur
+        if to < lb then cur[to + 1] = over end
+        if rowMin > limit then return over end
+        prev, cur = cur, prev
     end
-    return prev[#b]
+    return prev[lb] or over
 end
 
 -- How far a dictated name may be off: dictation turns Kaal into Cal.
 local function tolerance(name)
-    return math.max(2, math.floor(#name * 0.4))
+    return math.max(2, math.floor(#name * 0.3))
 end
 
--- "First Surname-Realm" -> "first", "surname" (surname may be nil).
-local function nameParts(full)
+-- "First Surname-Realm" -> folded "first", folded "firstsurname" (nil
+-- without a surname).
+local function nameKeys(full)
     local name = full:gsub("%-.*$", "")
-    local first, surname = name:match("^(%S+)%s+(%S+)$")
-    return (first or name):lower(), surname and surname:lower()
+    local first, surname = name:match("^(%S+)%s+(.+)$")
+    first = ns.fold(first or name)
+    return first, surname and (first .. ns.fold(surname))
 end
+
+local MAX_NAME_WORDS = 4 -- dictation splits a surname into a few words at most
 
 -- rest: the words after the keyword; candidates: full names as the game gives
--- them, most relevant first (ties go to the earlier one). Matches one word
--- against first names, or two against first name and surname. Returns the
--- candidate and the message, or nil when nobody is close enough.
+-- them, most relevant first (ties go to the earlier one). The first one to
+-- MAX_NAME_WORDS dictated words, joined and folded, are compared with each
+-- full name and each first name; a full-name match beats any first-name-only
+-- match. Returns the candidate and the message, or nil when nobody is close
+-- enough or nothing is left to send.
+-- TODO(perf): candidates x MAX_NAME_WORDS bounded edit distances per send,
+-- measured in tools/test-diva.lua; prefilter by first letter if candidate
+-- lists ever reach thousands.
 function ns.resolveName(rest, candidates)
-    local w1, w2, after = rest:match("^(%S+)%s*(%S*)%s*(.*)$")
-    if not w1 then return nil end
-    w1, w2 = bare(w1), bare(w2)
+    local words = {}
+    for word in rest:gmatch("%S+") do words[#words + 1] = word end
+    if #words == 0 then return nil end
+    local spoken, joined = {}, ""
+    for k = 1, math.min(MAX_NAME_WORDS, #words) do
+        joined = joined .. ns.fold(words[k])
+        spoken[k] = joined
+    end
     local best, bestScore, bestWords
+    local function consider(full, score, k)
+        if not bestScore or score < bestScore then best, bestScore, bestWords = full, score, k end
+    end
     for _, full in ipairs(candidates) do
-        local first, surname = nameParts(full)
-        local d1 = distance(w1, first)
-        if d1 <= tolerance(first) then
-            -- A matched surname consumes the second word and wins over any
-            -- first-name-only match.
-            local score, words = d1 + 100, 1
-            if surname and w2 ~= "" then
-                local d2 = distance(w2, surname)
-                if d2 <= tolerance(surname) then score, words = d1 + d2, 2 end
+        local first, whole = nameKeys(full)
+        for k, said in ipairs(spoken) do
+            if whole then
+                local limit = tolerance(whole)
+                local d = distance(said, whole, limit)
+                if d <= limit then consider(full, d, k) end
             end
-            if not bestScore or score < bestScore then
-                best, bestScore, bestWords = full, score, words
+            if k == 1 then
+                local limit = tolerance(first)
+                local d = distance(said, first, limit)
+                if d <= limit then consider(full, d + 100, 1) end
             end
         end
     end
     if not best then return nil end
-    local message = bestWords == 2 and after or rest:match("^%S+%s*(.*)$")
-    message = message:gsub("^[%p%s]+", "")
+    local message = table.concat(words, " ", bestWords + 1):gsub("^[%p%s]+", "")
     if message == "" then return nil end
     return best, message
+end
+
+-- "target hello" / "Ziel, hallo" -> "hello": whisper whoever is targeted.
+ns.TARGET_WORDS = { target = true, ziel = true }
+function ns.targetMessage(rest)
+    local word, message = rest:match("^(%S+)%s*(.-)$")
+    if not word or not ns.TARGET_WORDS[bare(word)] then return nil end
+    message = message:gsub("^[%p%s]+", "")
+    return message ~= "" and message or nil
+end
+
+-- Known spellings (zone names) for dictation that splits or lower-cases them:
+-- "west fall" -> "Westfall". index maps ns.fold(term) -> term. Only whole
+-- runs of one to three words that fold to a term exactly are replaced, so a
+-- near miss never changes what I said.
+local MAX_TERM_WORDS = 3
+function ns.correctTerms(text, index)
+    local words = {}
+    for word in text:gmatch("%S+") do words[#words + 1] = word end
+    local out, i = {}, 1
+    while i <= #words do
+        local replaced = false
+        for n = math.min(MAX_TERM_WORDS, #words - i + 1), 1, -1 do
+            local tail = words[i + n - 1]:match("%p+$") or ""
+            local run = table.concat(words, " ", i, i + n - 1)
+            run = run:sub(1, #run - #tail)
+            local term = index[ns.fold(run)]
+            if term and (n > 1 or term ~= run) then
+                out[#out + 1] = term .. tail
+                i, replaced = i + n, true
+                break
+            end
+        end
+        if not replaced then
+            out[#out + 1] = words[i]
+            i = i + 1
+        end
+    end
+    return table.concat(out, " ")
 end
