@@ -20,11 +20,14 @@ local function knownSpells()
     local names = {}
     local bank = Enum.SpellBookSpellBank.Player
     for line = 1, C_SpellBook.GetNumSpellBookSkillLines() do
+        -- nil for a line the spellbook hasn't filled yet (seen once, early)
         local skill = C_SpellBook.GetSpellBookSkillLineInfo(line)
-        for index = skill.itemIndexOffset + 1, skill.itemIndexOffset + skill.numSpellBookItems do
-            local info = C_SpellBook.GetSpellBookItemInfo(index, bank)
-            if info and info.spellID and not info.isPassive then
-                names[info.name] = line
+        if skill then
+            for index = skill.itemIndexOffset + 1, skill.itemIndexOffset + skill.numSpellBookItems do
+                local info = C_SpellBook.GetSpellBookItemInfo(index, bank)
+                if info and info.spellID and not info.isPassive then
+                    names[info.name] = line
+                end
             end
         end
     end
