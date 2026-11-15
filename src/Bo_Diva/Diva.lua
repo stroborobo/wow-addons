@@ -22,10 +22,13 @@ local function settingsSection(name)
     return BoStuffSettings.category, BoStuffSettings.layout
 end
 
-local db -- BoDivaDB: { enabled = bool, recent = { whisper partners, newest first } }
+local db -- BoDivaDB: { enabled, recent = { whisper partners, newest first }, log = { sends, newest first } }
 local owner = CreateFrame("Frame")
 local DEFAULT_KEY = "CTRL-PADRSTICK" -- RT is Ctrl in Bo's ConsolePort setup; unbound
 local MAX_RECENT = 20
+-- Every send, so a mistake mid-encounter can be looked at later: about
+-- 250 bytes each, written to disk only on /reload or logout.
+local MAX_LOG = 500
 local SURNAME_SEP = Constants.CharacterNameSeparatorConsts
     and Constants.CharacterNameSeparatorConsts.CHARACTERNAME_SURNAME_SEPARATOR or " "
 
@@ -156,6 +159,11 @@ end
 local function beforeSend(_, box)
     if not enabled() then return end
     local original = box:GetText()
+    -- said: as dictated; keyword: what Diva recognized; sent, channel, to:
+    -- what left, or refused: why nothing did. Filled in below, the table is shared.
+    local entry = { time = time(), said = original }
+    table.insert(db.log, 1, entry)
+    while #db.log > MAX_LOG do table.remove(db.log) end
     local text = ns.repairJoins(original)
     local kind, rest = ns.parse(text)
     local function correct(message)
@@ -164,7 +172,9 @@ local function beforeSend(_, box)
     local function refuse(why)
         say(why .. " Not sent: " .. original)
         box:SetText("")
+        entry.refused = why
     end
+    entry.keyword = kind
     if not kind then
         text = correct(text)
         if text ~= original then box:SetText(text) end
@@ -196,6 +206,13 @@ local function beforeSend(_, box)
     else
         box:SetChatType(kind)
         box:SetText(correct(rest))
+    end
+    entry.sent = box:GetText()
+    entry.channel = box:GetChatType()
+    if entry.channel == "WHISPER" or entry.channel == "BN_WHISPER" then
+        entry.to = box:GetTellTarget()
+    elseif entry.channel == "CHANNEL" then
+        entry.to = box:GetChannelTarget()
     end
 end
 
@@ -240,6 +257,7 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2)
         BoDivaDB = type(BoDivaDB) == "table" and BoDivaDB or {}
         db = BoDivaDB
         db.recent = type(db.recent) == "table" and db.recent or {}
+        db.log = type(db.log) == "table" and db.log or {}
         options()
         EventRegistry:RegisterCallback("ChatFrame.OnEditBoxPreSendText", beforeSend, owner)
     elseif event == "PLAYER_LOGIN" then
