@@ -1,0 +1,8 @@
+## Interface: 16001
+## Category-enUS: Bo's stuff
+## Title: Diva
+## Notes: Chat by voice and controller: a keyword at the start picks the channel, the channel follows your group
+## Version: 0.1
+## SavedVariables: BoDivaDB
+Parse.lua
+Diva.lua

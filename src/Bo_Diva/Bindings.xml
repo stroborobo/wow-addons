@@ -1,0 +1,5 @@
+<Bindings>
+	<Binding name="BODIVA_CHAT" header="BODIVA" category="ADDONS">
+		BoDiva_Chat()
+	</Binding>
+</Bindings>

@@ -27,6 +27,10 @@ Symlinks `src/*` into each client's `Interface/AddOns`, so edits show up after
   macros whose name is in its generated `Data.lua`
   (`data/forever-spells/make-macros.py`); `/qm` reruns it and lists
   class spells it doesn't handle.
+- **Diva** (Forever): chat by voice and controller. macOS dictation types,
+  Diva picks the channel from a keyword at the start ("party, ...",
+  "whisper Kaal ...", "reply ..."), follows your group, and opens or sends the
+  chat on RT + right stick click (an override binding).
 - **Probe**: a remote eye for an agent. It runs the snippets in
   `src/Bo_Probe/Probes.lua` at login and on `/probe` and saves what they log
   in its SavedVariables, which the client writes on `/reload` or logout.
@@ -54,6 +58,7 @@ three sources, linked into the repo (not checked in):
 direnv exec . lua tools/api-check.lua              # calls Forever doesn't have
 direnv exec . lua-language-server --check="$PWD" --checklevel=Warning
 direnv exec . lua tools/probe-smoke.lua            # Probe outside the game
+direnv exec . lua tools/test-diva.lua              # Diva keywords and names
 direnv exec . lua tools/probe-results.lua _forever_ 1   # newest Probe run
 tools/wtf-backup.sh _forever_                       # archive WTF before a test session
 tools/pad.sh start                                 # virtual Xbox pad for end-to-end tests

@@ -1,6 +1,0 @@
-<Bindings>
-	<!-- P4 for Diva: does a controller binding fire while the chat edit box has focus? -->
-	<Binding name="BOPROBE_P4" header="BOPROBE" category="ADDONS">
-		BoProbe_P4()
-	</Binding>
-</Bindings>
