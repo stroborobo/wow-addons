@@ -31,7 +31,9 @@
         let pkgs = import nixpkgs { inherit system; };
         in {
           default = pkgs.mkShell {
-            packages = [ pkgs.lua5_1 pkgs.lua-language-server ];
+            # ffmpeg records the Diva test sentences from the microphone
+            # (tools/record-diva.sh); macOS has no recorder on the command line.
+            packages = [ pkgs.lua5_1 pkgs.lua-language-server pkgs.ffmpeg ];
             # .luarc.json and tools/ can't name a store path, so they use links.
             shellHook = ''
               ln -sfn ${inputs.wow-api} .wow-api
