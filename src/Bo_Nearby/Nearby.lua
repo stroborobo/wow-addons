@@ -64,6 +64,21 @@ local function settingsSection(name)
     return BoStuffSettings.category, BoStuffSettings.layout
 end
 
+-- Saves only what differs from the default: an untouched setting stays nil,
+-- so a changed default still reaches it. Values equal to the default (which
+-- Settings.RegisterAddOnSetting used to write on its own) are dropped.
+local function booleanSetting(category, variable, key, tbl, name, default)
+    if tbl[key] == default then tbl[key] = nil end
+    local function get()
+        if tbl[key] == nil then return default end
+        return tbl[key]
+    end
+    local function set(value)
+        if value == default then tbl[key] = nil else tbl[key] = value end
+    end
+    return Settings.RegisterProxySetting(category, variable, Settings.VarType.Boolean, name, default, get, set)
+end
+
 local TSU = C_TradeSkillUI
 local db          -- BoNearbyDB: { stations = {name -> recipe ID}, point = {...} }
 local lastSeen = {} -- station name -> GetTime() of the last check that found it in range
@@ -198,8 +213,7 @@ end
 -- Options → AddOns → Nearby: on/off, movable, position reset.
 local function options()
     local category, layout = settingsSection("Nearby")
-    local enabled = Settings.RegisterAddOnSetting(category, "BoNearby_enabled", "enabled", db,
-        Settings.VarType.Boolean, "Enabled", true)
+    local enabled = booleanSetting(category, "BoNearby_enabled", "enabled", db, "Enabled", true)
     enabled:SetValueChangedCallback(function() check() end)
     Settings.CreateCheckbox(category, enabled, "Shows which crafting stations of your professions are in range.")
     -- not saved: the bar is locked again after every login

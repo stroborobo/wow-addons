@@ -22,6 +22,21 @@ local function settingsSection(name)
     return BoStuffSettings.category, BoStuffSettings.layout
 end
 
+-- Saves only what differs from the default: an untouched setting stays nil,
+-- so a changed default still reaches it. Values equal to the default (which
+-- Settings.RegisterAddOnSetting used to write on its own) are dropped.
+local function booleanSetting(category, variable, key, tbl, name, default)
+    if tbl[key] == default then tbl[key] = nil end
+    local function get()
+        if tbl[key] == nil then return default end
+        return tbl[key]
+    end
+    local function set(value)
+        if value == default then tbl[key] = nil else tbl[key] = value end
+    end
+    return Settings.RegisterProxySetting(category, variable, Settings.VarType.Boolean, name, default, get, set)
+end
+
 local db -- BoDivaDB: { enabled, recent = { whisper partners, newest first }, log = { sends, newest first } }
 local owner = CreateFrame("Frame")
 local DEFAULT_KEY = "CTRL-PADRSTICK" -- RT is Ctrl in Bo's ConsolePort setup; unbound
@@ -306,8 +321,7 @@ end
 
 local function options()
     local category = settingsSection("Diva")
-    local setting = Settings.RegisterAddOnSetting(category, "BoDiva_enabled", "enabled", db,
-        Settings.VarType.Boolean, "Enabled", true)
+    local setting = booleanSetting(category, "BoDiva_enabled", "enabled", db, "Enabled", true)
     setting:SetValueChangedCallback(applyBinding)
     Settings.CreateCheckbox(category, setting,
         "Keywords pick the channel, the channel follows your group, RT + right stick opens or sends the chat.")
@@ -354,6 +368,7 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2)
         if arg1 ~= ADDON then return end
         BoDivaDB = type(BoDivaDB) == "table" and BoDivaDB or {}
         db = BoDivaDB
+        db.remindRecording = nil -- leftover of a removed setting
         db.recent = type(db.recent) == "table" and db.recent or {}
         db.log = type(db.log) == "table" and db.log or {}
         options()

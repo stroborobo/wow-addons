@@ -54,6 +54,21 @@ local function settingsSection(name)
     return BoStuffSettings.category, BoStuffSettings.layout
 end
 
+-- Saves only what differs from the default: an untouched setting stays nil,
+-- so a changed default still reaches it. Values equal to the default (which
+-- Settings.RegisterAddOnSetting used to write on its own) are dropped.
+local function booleanSetting(category, variable, key, tbl, name, default)
+    if tbl[key] == default then tbl[key] = nil end
+    local function get()
+        if tbl[key] == nil then return default end
+        return tbl[key]
+    end
+    local function set(value)
+        if value == default then tbl[key] = nil else tbl[key] = value end
+    end
+    return Settings.RegisterProxySetting(category, variable, Settings.VarType.Boolean, name, default, get, set)
+end
+
 -- Off on the options page: no automatic rewrites; /qm still runs by hand.
 function ns.enabled()
     return not BoQuartermasterDB or BoQuartermasterDB.enabled ~= false
@@ -296,8 +311,8 @@ frame:SetScript("OnEvent", function(_, event, isLogin, isReload)
             minimapButton()
             weaponsButton()
             local category = settingsSection("Quartermaster")
-            local enabled = Settings.RegisterAddOnSetting(category, "BoQuartermaster_enabled", "enabled",
-                BoQuartermasterDB, Settings.VarType.Boolean, "Update macros automatically", true)
+            local enabled = booleanSetting(category, "BoQuartermaster_enabled", "enabled",
+                BoQuartermasterDB, "Update macros automatically", true)
             Settings.CreateCheckbox(category, enabled,
                 "Off: Quartermaster no longer changes macros on its own; /qm still updates them by hand.")
                     end

@@ -44,6 +44,21 @@ local function settingsSection(name)
     return BoStuffSettings.category, BoStuffSettings.layout
 end
 
+-- Saves only what differs from the default: an untouched setting stays nil,
+-- so a changed default still reaches it. Values equal to the default (which
+-- Settings.RegisterAddOnSetting used to write on its own) are dropped.
+local function booleanSetting(category, variable, key, tbl, name, default)
+    if tbl[key] == default then tbl[key] = nil end
+    local function get()
+        if tbl[key] == nil then return default end
+        return tbl[key]
+    end
+    local function set(value)
+        if value == default then tbl[key] = nil else tbl[key] = value end
+    end
+    return Settings.RegisterProxySetting(category, variable, Settings.VarType.Boolean, name, default, get, set)
+end
+
 local function check()
     local now = C_PetJournal.GetSummonedPetGUID()
     if now then
@@ -88,8 +103,8 @@ f:SetScript("OnEvent", function(_, event, arg)
         state = BoFluffyDB[KEY]
         -- Options → AddOns → Fluffy; account-wide, next to the per-character keys
         local category = settingsSection("Fluffy")
-        local enabled = Settings.RegisterAddOnSetting(category, "BoFluffy_enabled", "enabled",
-            BoFluffyDB, Settings.VarType.Boolean, "Enabled", true)
+        local enabled = booleanSetting(category, "BoFluffy_enabled", "enabled",
+            BoFluffyDB, "Enabled", true)
         Settings.CreateCheckbox(category, enabled, "Brings back the companion pet you summoned last.")
             elseif not state then
         return
