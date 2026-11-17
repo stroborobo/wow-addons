@@ -93,7 +93,7 @@ review() {
         dir="$(dirname "$clip")"; id="$(basename "$clip" .wav)"
         [[ -f "$dir/$id.txt" || -f "$dir/$id.dropped" ]] && continue
         heard="$(cat "$dir/$id.heard.txt")"
-        printf '\n%s  %s\n' "$(basename "$dir")" "$(date -r "$id" +%H:%M:%S)"
+        printf '\n%s  %s\n' "$(basename "$dir")" "$(printf '%(%H:%M:%S)T' "$id")"
         while true; do
             afplay "$clip" & player=$!
             read -r -e -i "$heard" -p "> " answer </dev/tty || { kill "$player" 2>/dev/null; echo; echo "Stopped; run again to continue."; exit 0; }
