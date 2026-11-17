@@ -47,11 +47,15 @@ end
 -- Binding: open the chat, or send what is in it (an empty box just closes).
 BINDING_HEADER_BODIVA = "Diva"
 BINDING_NAME_BODIVA_CHAT = "Open or send chat"
+-- When the binding last opened the box: the log keeps it next to the send
+-- time, so a session recording can be cut into one clip per sentence.
+local openedAt
 function BoDiva_Chat()
     local box = ChatFrameUtil.GetActiveWindow()
     if box and box:HasFocus() then
         box:SendMessage()
     else
+        openedAt = time()
         ChatFrameUtil.OpenChat("")
     end
 end
@@ -197,9 +201,11 @@ end
 local function beforeSend(_, box)
     local original = box:GetText()
     if not enabled() or original == "" then return end -- empty: the binding just closes the box
-    -- said: as dictated; keyword: what Diva recognized; sent, channel, to:
-    -- what left, or refused: why nothing did. Filled in below, the table is shared.
-    local entry = { time = time(), said = original }
+    -- opened: when the binding opened the box, if it did; said: as dictated;
+    -- keyword: what Diva recognized; sent, channel, to: what left, or
+    -- refused: why nothing did. Filled in below, the table is shared.
+    local entry = { time = time(), opened = openedAt, said = original }
+    openedAt = nil
     table.insert(db.log, 1, entry)
     while #db.log > MAX_LOG do table.remove(db.log) end
     local text = ns.repairJoins(original)

@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+# Records the microphone through a whole play session, cuts it into one clip
+# per Diva send, and lets me correct what I really said, so speech recognizers
+# can be compared on real play audio. The cut points come from Diva's log
+# (BoDivaDB.log: opened = binding opened the box, time = sent), which WoW
+# writes to disk only on /reload or logout: cut after that.
+#
+# Usage (from the repo root): direnv exec . tools/diva-live.sh <command>
+#   record    record until Ctrl-C (or q); start it before playing
+#   cut       cut every recorded session into clips, for sends not cut yet
+#   review    play each clip without a transcript, edit the prefilled text
+#             (what dictation heard) into what I said; Enter saves it, an
+#             empty line plays it again, "-" drops the clip
+#   status    count clips per session: transcribed / open / dropped
+#   devices   list the microphones ffmpeg sees
+# DIVA_MIC picks the microphone by name or index (default: the system input).
+#
+# Per session testdata/diva-live/<start>/: session.wav, start (epoch seconds),
+# and per send <time>.wav, <time>.heard.txt (what dictation typed, Apple's
+# result), <time>.txt (what I said, from review) or <time>.dropped.
+# testdata/ is not in git: it is my voice. session.wav stays for re-cutting;
+# delete it by hand once the clips are reviewed.
+set -euo pipefail
+
+OUT="testdata/diva-live"
+LOG="${DIVA_LOG:-/Applications/World of Warcraft/_forever_/WTF/Account/ACCOUNT/SavedVariables/Bo_Diva.lua}"
+MIC="${DIVA_MIC:-default}"
+PAD=1        # seconds of audio kept before opening and after sending
+NO_OPEN=20   # seconds before the send when the log has no usable opening time
+MAX_OPEN=60  # an opening longer ago than this belongs to an earlier, unsent box
+
+usage() { sed -n '8,16p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+
+# Diva's log as "time<TAB>opened<TAB>said", oldest first; opened is 0 when
+# the box was not opened by the binding. Tabs and newlines in said become
+# spaces.
+sends() {
+    [[ -f "$LOG" ]] || { echo "Diva log not found: $LOG (set DIVA_LOG)" >&2; exit 1; }
+    lua - "$LOG" <<'EOF'
+dofile(arg[1])
+local log = BoDivaDB and BoDivaDB.log or {}
+for i = #log, 1, -1 do
+    local e = log[i]
+    if e.time and e.said then
+        print(string.format("%d\t%d\t%s", e.time, e.opened or 0, (e.said:gsub("[\t\n]", " "))))
+    end
+end
+EOF
+}
+
+record() {
+    local dir
+    dir="$OUT/$(date +%Y-%m-%d_%H%M%S)"
+    mkdir -p "$dir"
+    echo "Recording to $dir - Ctrl-C or q to stop."
+    # Written right before ffmpeg starts; its startup delay is well inside PAD.
+    date +%s >"$dir/start"
+    ffmpeg -hide_banner -loglevel error -f avfoundation -i ":$MIC" -ac 1 -ar 16000 "$dir/session.wav" || true
+    [[ -s "$dir/session.wav" ]] || { echo "Nothing recorded (microphone permission for this terminal?)" >&2; exit 1; }
+    echo "Stopped: $(du -h "$dir/session.wav" | cut -f1). After /reload or logout: tools/diva-live.sh cut"
+}
+
+cut_all() {
+    local list dir start length end new=0
+    list="$(sends)"
+    for dir in "$OUT"/*/; do
+        dir="${dir%/}"
+        [[ -s "$dir/session.wav" && -f "$dir/start" ]] || continue
+        start="$(cat "$dir/start")"
+        length="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$dir/session.wav")"
+        end=$((start + ${length%.*}))
+        while IFS=$'\t' read -r sent opened said; do
+            [[ -n "$sent" ]] || continue
+            (( sent >= start && sent <= end )) || continue
+            [[ -f "$dir/$sent.wav" ]] && continue
+            (( opened > 0 && sent - opened <= MAX_OPEN )) || opened=$((sent - NO_OPEN))
+            local from=$((opened - start - PAD)) to=$((sent - start + PAD))
+            (( from < 0 )) && from=0
+            ffmpeg -hide_banner -loglevel error -ss "$from" -to "$to" -i "$dir/session.wav" "$dir/.$sent.wav" </dev/null
+            mv "$dir/.$sent.wav" "$dir/$sent.wav"
+            printf '%s' "$said" >"$dir/$sent.heard.txt"
+            new=$((new + 1))
+        done <<<"$list"
+    done
+    echo "$new new clips. Next: tools/diva-live.sh review"
+}
+
+review() {
+    local clip id dir heard answer player
+    for clip in "$OUT"/*/[0-9]*.wav; do
+        [[ -f "$clip" ]] || continue
+        dir="$(dirname "$clip")"; id="$(basename "$clip" .wav)"
+        [[ -f "$dir/$id.txt" || -f "$dir/$id.dropped" ]] && continue
+        heard="$(cat "$dir/$id.heard.txt")"
+        printf '\n%s  %s\n' "$(basename "$dir")" "$(date -r "$id" +%H:%M:%S)"
+        while true; do
+            afplay "$clip" & player=$!
+            read -r -e -i "$heard" -p "> " answer </dev/tty || { kill "$player" 2>/dev/null; echo; echo "Stopped; run again to continue."; exit 0; }
+            kill "$player" 2>/dev/null || true
+            wait "$player" 2>/dev/null || true
+            case "$answer" in
+                "") continue ;;
+                -) : >"$dir/$id.dropped"; break ;;
+                *) printf '%s' "$answer" >"$dir/$id.txt"; break ;;
+            esac
+        done
+    done
+    echo "Every clip is reviewed."
+}
+
+status() {
+    local dir all transcribed dropped
+    for dir in "$OUT"/*/; do
+        [[ -d "$dir" ]] || continue
+        all=$(find "$dir" -maxdepth 1 -name '[0-9]*.wav' | wc -l)
+        transcribed=$(find "$dir" -maxdepth 1 -name '[0-9]*.txt' ! -name '*.heard.txt' | wc -l)
+        dropped=$(find "$dir" -maxdepth 1 -name '*.dropped' | wc -l)
+        printf '%s  %d clips: %d transcribed, %d open, %d dropped\n' \
+            "$(basename "$dir")" "$all" "$transcribed" $((all - transcribed - dropped)) "$dropped"
+    done
+}
+
+mkdir -p "$OUT"
+case "${1:-}" in
+    record) record ;;
+    cut) cut_all ;;
+    review) review ;;
+    status) status ;;
+    devices) ffmpeg -hide_banner -f avfoundation -list_devices true -i "" 2>&1 | sed -n '/audio devices/,$p' | grep '^\[AVF' || true ;;
+    *) usage ;;
+esac
