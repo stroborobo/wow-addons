@@ -87,11 +87,11 @@ cut_all() {
 }
 
 # Plays a clip and counts the seconds, so silence is visibly silence. Quiet
-# clips are raised to full level for listening only; the file stays as
+# clips are raised to -6 dB peak for listening only; the file stays as
 # recorded, which is what recognizers get.
 play() { # clip seconds loudest-dB
     local player start=$SECONDS file="$1" gain
-    gain="$(awk -v l="$3" 'BEGIN { g = -1 - l; if (g > 0) printf "%.1f", g }')"
+    gain="$(awk -v l="$3" 'BEGIN { g = -6 - l; if (g > 0) printf "%.1f", g }')"
     if [[ -n "$gain" ]]; then
         file="${TMPDIR:-/tmp}/diva-review.wav"
         ffmpeg -hide_banner -loglevel error -y -i "$1" -af "volume=${gain}dB" "$file" </dev/null
