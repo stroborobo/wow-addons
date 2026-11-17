@@ -8,9 +8,9 @@
 # Usage: direnv exec <repo> <repo>/tools/diva-live.sh <command>, from anywhere
 #   record    record until Ctrl-C (or q); start it before playing
 #   cut       cut every recorded session into clips, for sends not cut yet
-#   review    play each clip without a transcript, edit the prefilled text
-#             (what dictation heard) into what I said; Enter saves it, an
-#             empty line plays it again, "-" drops the clip
+#   review    play each clip without a transcript, show what dictation
+#             heard, and save what I really said (Enter: heard it right,
+#             r: again, -: drop, q: stop, any text: the correction)
 #   status    count clips per session: transcribed / open / dropped
 #   devices   list the microphones ffmpeg sees
 # DIVA_MIC picks the microphone by name or index (default: the system input).
@@ -86,23 +86,50 @@ cut_all() {
     echo "$new new clips. Next: tools/diva-live.sh review"
 }
 
+# Plays a clip and counts the seconds, so silence is visibly silence.
+play() { # clip seconds
+    local player start=$SECONDS
+    afplay "$1" & player=$!
+    while kill -0 "$player" 2>/dev/null; do
+        printf '\r  > playing %d of %s s ' $((SECONDS - start)) "$2"
+        sleep 0.2
+    done
+    printf '\r  - played %s s          \n' "$2"
+}
+
 review() {
-    local clip id dir heard answer player
+    local clip dir id clips=()
     for clip in "$OUT"/*/[0-9]*.wav; do
         [[ -f "$clip" ]] || continue
         dir="$(dirname "$clip")"; id="$(basename "$clip" .wav)"
-        [[ -f "$dir/$id.txt" || -f "$dir/$id.dropped" ]] && continue
+        [[ -f "$dir/$id.txt" || -f "$dir/$id.dropped" ]] || clips+=("$clip")
+    done
+    (( ${#clips[@]} )) || { echo "Every clip is reviewed."; return; }
+    echo "After each clip: Enter = dictation heard it right, r = play again,"
+    echo "- = drop (nothing said, unusable), q = stop; anything else is saved"
+    echo "as what I really said."
+    local n=0 heard length loud answer
+    for clip in "${clips[@]}"; do
+        n=$((n + 1))
+        dir="$(dirname "$clip")"; id="$(basename "$clip" .wav)"
         heard="$(cat "$dir/$id.heard.txt")"
-        printf '\n%s  %s\n' "$(basename "$dir")" "$(printf '%(%H:%M:%S)T' "$id")"
+        length="$(printf '%.0f' "$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$clip")")"
+        loud="$(ffmpeg -hide_banner -i "$clip" -af volumedetect -f null - 2>&1 </dev/null | sed -n 's/.*max_volume: \(.*\) dB/\1/p')"
+        printf '\n[%d/%d] %s %s, loudest %s dB\n' "$n" "${#clips[@]}" \
+            "$(basename "$dir")" "$(printf '%(%H:%M:%S)T' "$id")" "$loud"
+        if [[ -n "$heard" ]]; then printf '  heard: %s\n' "$heard"
+        else printf '  heard: nothing, the box stayed empty\n'; fi
+        play "$clip" "$length"
         while true; do
-            afplay "$clip" & player=$!
-            read -r -e -i "$heard" -p "> " answer </dev/tty || { kill "$player" 2>/dev/null; echo; echo "Stopped; run again to continue."; exit 0; }
-            kill "$player" 2>/dev/null || true
-            wait "$player" 2>/dev/null || true
+            read -r -p "  > " answer </dev/tty || answer=q
             case "$answer" in
-                "") continue ;;
-                -) : >"$dir/$id.dropped"; break ;;
-                *) printf '%s' "$answer" >"$dir/$id.txt"; break ;;
+                r) play "$clip" "$length" ;;
+                q) echo "Stopped; run again to continue."; return ;;
+                -) : >"$dir/$id.dropped"; echo "  dropped"; break ;;
+                "")
+                    if [[ -z "$heard" ]]; then echo "  nothing was heard: type what you said, or - to drop"; continue; fi
+                    printf '%s' "$heard" >"$dir/$id.txt"; echo "  saved as heard"; break ;;
+                *) printf '%s' "$answer" >"$dir/$id.txt"; echo "  saved"; break ;;
             esac
         done
     done
