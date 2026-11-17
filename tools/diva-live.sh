@@ -158,11 +158,13 @@ play_until_key() { # session.wav from to
     KEY=""
     while kill -0 "$player" 2>/dev/null; do
         printf '\r  > playing %d s ' $((SECONDS - start))
-        # SIGKILL: afplay can ignore a polite stop right after it starts,
-        # and the wait below then never returns.
         if read_key 0.1; then kill -KILL "$player" 2>/dev/null || true; break; fi
     done
-    wait "$player" 2>/dev/null || true
+    # Never wait for afplay without a limit: with keys pressed fast, one
+    # hung and the review stopped reading keys.
+    local tries=0
+    while kill -0 "$player" 2>/dev/null && (( tries < 10 )); do sleep 0.1; tries=$((tries + 1)); done
+    kill -KILL "$player" 2>/dev/null || true
     printf '\r  - played          \r'
     [[ -n "$KEY" ]] || read_key
 }
