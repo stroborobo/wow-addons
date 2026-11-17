@@ -123,12 +123,19 @@ find_segments() { # session.wav
 # One key press into KEY: arrows as left/right/up/down, Enter as enter.
 # Returns 1 when a timeout passed without a key.
 KEY=""
+# Playback runs in the background, where Ctrl-C doesn't reach it: stop it
+# whenever the script ends.
+PLAYER=""
+trap '[[ -n "$PLAYER" ]] && kill "$PLAYER" 2>/dev/null; true' EXIT
+trap 'exit 130' INT TERM
 read_key() { # [timeout]
     local c rest
     if [[ -n "${1:-}" ]]; then IFS= read -rsn1 -t "$1" c </dev/tty || return 1
     else IFS= read -rsn1 c </dev/tty; fi
     if [[ "$c" == $'\e' ]]; then
-        IFS= read -rsn2 -t 0.05 rest </dev/tty || true
+        # The rest of an arrow's sequence; generous, as keys pressed fast
+        # pile up while a clip is being prepared.
+        IFS= read -rsn2 -t 0.3 rest </dev/tty || true
         case "$rest" in '[A') c=up ;; '[B') c=down ;; '[C') c=right ;; '[D') c=left ;; *) c=esc ;; esac
     elif [[ -z "$c" ]]; then c=enter
     fi
@@ -147,6 +154,7 @@ play_until_key() { # session.wav from to
         ffmpeg -hide_banner -loglevel error -y -ss "$2" -to "$3" -i "$1" -af "volume=${gain}dB" "$tmp" </dev/null
     fi
     afplay "$tmp" & player=$!
+    PLAYER=$player
     KEY=""
     while kill -0 "$player" 2>/dev/null; do
         printf '\r  > playing %d s ' $((SECONDS - start))
