@@ -15,8 +15,9 @@
 #   devices   list the microphones ffmpeg sees
 # DIVA_MIC picks the microphone by name or index (default: the system input).
 #
-# Per session testdata/diva-live/<start>/: session.wav, start (epoch seconds),
-# and per send <time>.wav, <time>.heard.txt (what dictation typed, Apple's
+# Per session testdata/diva-live/<start>/: session.wav, start and stop (epoch
+# seconds; stop is missing where the recording had no gap filling), and per
+# send <time>.wav, <time>.heard.txt (what dictation typed, Apple's
 # result), <time>.txt (what I said, from review) or <time>.dropped.
 # testdata/ is not in git: it is my voice. session.wav stays for re-cutting;
 # delete it by hand once the clips are reviewed.
@@ -56,27 +57,42 @@ record() {
     echo "Recording to $dir - Ctrl-C or q to stop."
     # Written right before ffmpeg starts; its startup delay is well inside PAD.
     date +%s >"$dir/start"
-    ffmpeg -hide_banner -loglevel error -f avfoundation -i ":$MIC" -ac 1 -ar 16000 "$dir/session.wav" || true
+    # The microphone delivers about 11% fewer samples than its timestamps
+    # say (measured: 17.9 s of audio per 20 s). aresample fills those gaps
+    # with silence from the timestamps, so audio time stays wall-clock time
+    # and the log's times cut at the right place.
+    ffmpeg -hide_banner -loglevel error -f avfoundation -i ":$MIC" \
+        -af aresample=async=1:first_pts=0 -ac 1 -ar 16000 "$dir/session.wav" || true
+    date +%s >"$dir/stop"
     [[ -s "$dir/session.wav" ]] || { echo "Nothing recorded (microphone permission for this terminal?)" >&2; exit 1; }
     echo "Stopped: $(du -h "$dir/session.wav" | cut -f1). After /reload or logout: tools/diva-live.sh cut"
 }
 
 cut_all() {
-    local list dir start length end new=0
+    local list dir start stop length scale new=0
     list="$(sends)"
     for dir in "$OUT"/*/; do
         dir="${dir%/}"
         [[ -s "$dir/session.wav" && -f "$dir/start" ]] || continue
         start="$(cat "$dir/start")"
         length="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$dir/session.wav")"
-        end=$((start + ${length%.*}))
+        # Sessions without a stop file were recorded before the gap filling:
+        # their audio runs short of the clock, so clock seconds are scaled
+        # down to audio seconds. The file's last write is the stop time.
+        if [[ -f "$dir/stop" ]]; then
+            stop="$(cat "$dir/stop")"; scale=1
+        else
+            stop="$(/usr/bin/stat -f %m "$dir/session.wav")" # BSD stat; GNU stat may come first on the PATH
+            scale="$(awk -v l="$length" -v w=$((stop - start)) 'BEGIN { print l / w }')"
+        fi
         while IFS=$'\t' read -r sent opened said; do
             [[ -n "$sent" ]] || continue
-            (( sent >= start && sent <= end )) || continue
+            (( sent >= start && sent <= stop )) || continue
             [[ -f "$dir/$sent.wav" ]] && continue
             (( opened > 0 && sent - opened <= MAX_OPEN )) || opened=$((sent - NO_OPEN))
-            local from=$((opened - start - PAD)) to=$((sent - start + PAD))
-            (( from < 0 )) && from=0
+            local from to
+            from="$(awk -v t=$((opened - start - PAD)) -v s="$scale" 'BEGIN { t *= s; printf "%.2f", t < 0 ? 0 : t }')"
+            to="$(awk -v t=$((sent - start + PAD)) -v s="$scale" 'BEGIN { printf "%.2f", t * s }')"
             ffmpeg -hide_banner -loglevel error -ss "$from" -to "$to" -i "$dir/session.wav" "$dir/.$sent.wav" </dev/null
             mv "$dir/.$sent.wav" "$dir/$sent.wav"
             printf '%s' "$said" >"$dir/$sent.heard.txt"
