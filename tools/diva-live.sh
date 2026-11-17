@@ -5,7 +5,7 @@
 # (BoDivaDB.log: opened = binding opened the box, time = sent), which WoW
 # writes to disk only on /reload or logout: cut after that.
 #
-# Usage (from the repo root): direnv exec . tools/diva-live.sh <command>
+# Usage: direnv exec <repo> <repo>/tools/diva-live.sh <command>, from anywhere
 #   record    record until Ctrl-C (or q); start it before playing
 #   cut       cut every recorded session into clips, for sends not cut yet
 #   review    play each clip without a transcript, edit the prefilled text
@@ -21,6 +21,7 @@
 # testdata/ is not in git: it is my voice. session.wav stays for re-cutting;
 # delete it by hand once the clips are reviewed.
 set -euo pipefail
+cd "$(dirname "$0")/.." # paths below are from the repo root, wherever it is started
 
 OUT="testdata/diva-live"
 LOG="${DIVA_LOG:-/Applications/World of Warcraft/_forever_/WTF/Account/ACCOUNT/SavedVariables/Bo_Diva.lua}"

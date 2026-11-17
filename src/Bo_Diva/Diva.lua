@@ -22,7 +22,7 @@ local function settingsSection(name)
     return BoStuffSettings.category, BoStuffSettings.layout
 end
 
-local db -- BoDivaDB: { enabled, recent = { whisper partners, newest first }, log = { sends, newest first } }
+local db -- BoDivaDB: { enabled, remindRecording, recent = { whisper partners, newest first }, log = { sends, newest first } }
 local owner = CreateFrame("Frame")
 local DEFAULT_KEY = "CTRL-PADRSTICK" -- RT is Ctrl in Bo's ConsolePort setup; unbound
 local MAX_RECENT = 20
@@ -303,6 +303,24 @@ local function options()
     setting:SetValueChangedCallback(applyBinding)
     Settings.CreateCheckbox(category, setting,
         "Keywords pick the channel, the channel follows your group, RT + right stick opens or sends the chat.")
+    local remind = Settings.RegisterAddOnSetting(category, "BoDiva_remindRecording", "remindRecording", db,
+        Settings.VarType.Boolean, "Remind to record", true)
+    Settings.CreateCheckbox(category, remind,
+        "At login, remind me to start tools/diva-live.sh record, which collects test audio for speech recognizers.")
+end
+
+-- Test audio is recorded outside the game (tools/diva-live.sh); easy to
+-- forget, so login says it loudly, in the middle of the screen and in chat.
+-- Delayed: right at login the screen is still busy loading.
+local REMIND_DELAY = 8
+local function remindRecording()
+    if not enabled() or db.remindRecording == false then return end
+    C_Timer.After(REMIND_DELAY, function()
+        local text = "Diva: start the recording - tools/diva-live.sh record"
+        RaidWarningUtil.AddMessage(text, ChatTypeInfo.RAID_WARNING, 15)
+        say("|cffffff00Recording reminder:|r start |cffffff00tools/diva-live.sh record|r now, "
+            .. "after playing /reload, then cut and review. Off: Options, Bo's stuff, Diva.")
+    end)
 end
 
 local function seePlayer(unit)
@@ -368,6 +386,9 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2)
         questsChanged = true
     elseif NPC_EVENTS[event] then
         seeNpc("npc")
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        if arg1 then remindRecording() end -- initial login, not /reload or zoning
+        followGroup()
     else
         followGroup()
     end
