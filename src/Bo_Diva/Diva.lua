@@ -200,14 +200,22 @@ end
 -- it is printed so nothing dictated is lost.
 local function beforeSend(_, box)
     local original = box:GetText()
-    if not enabled() or original == "" then return end -- empty: the binding just closes the box
+    if not enabled() then return end
     -- opened: when the binding opened the box, if it did; said: as dictated;
     -- keyword: what Diva recognized; sent, channel, to: what left, or
     -- refused: why nothing did. Filled in below, the table is shared.
     local entry = { time = time(), opened = openedAt, said = original }
     openedAt = nil
+    -- Empty: the binding just closes the box. Logged when the binding had
+    -- opened it, as dictation then typed nothing: the recording keeps a clip
+    -- of what it missed.
+    if original == "" and not entry.opened then return end
     table.insert(db.log, 1, entry)
     while #db.log > MAX_LOG do table.remove(db.log) end
+    if original == "" then
+        entry.refused = "empty"
+        return
+    end
     local text = ns.repairJoins(original)
     local kind, rest = ns.parse(text)
     local function correct(message)
