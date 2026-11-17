@@ -126,7 +126,7 @@ KEY=""
 # Playback runs in the background, where Ctrl-C doesn't reach it: stop it
 # whenever the script ends.
 PLAYER=""
-trap '[[ -n "$PLAYER" ]] && kill "$PLAYER" 2>/dev/null; true' EXIT
+trap '[[ -n "$PLAYER" ]] && kill -KILL "$PLAYER" 2>/dev/null; true' EXIT
 trap 'exit 130' INT TERM
 read_key() { # [timeout]
     local c rest
@@ -158,7 +158,9 @@ play_until_key() { # session.wav from to
     KEY=""
     while kill -0 "$player" 2>/dev/null; do
         printf '\r  > playing %d s ' $((SECONDS - start))
-        if read_key 0.1; then kill "$player" 2>/dev/null || true; break; fi
+        # SIGKILL: afplay can ignore a polite stop right after it starts,
+        # and the wait below then never returns.
+        if read_key 0.1; then kill -KILL "$player" 2>/dev/null || true; break; fi
     done
     wait "$player" 2>/dev/null || true
     printf '\r  - played          \r'
