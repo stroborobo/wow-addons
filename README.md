@@ -62,7 +62,7 @@ direnv exec . lua tools/test-diva.lua              # Diva keywords and names
 direnv exec . tools/record-diva.sh                 # record the Diva test sentences (--status, --devices)
 direnv exec . tools/diva-live.sh record            # record a play session; then review (status, devices)
 swift build -c release --package-path tools/asr-bench   # speech recognizer comparison, once
-tools/asr-bench/.build/release/asr-bench           # four recognizers live side by side (space, q; --lang de, replay FILE)
+tools/asr-bench/.build/release/asr-bench           # four recognizers side by side (space, q; --lang de, --words FILE, replay FILE... [--fast])
 direnv exec . lua tools/probe-results.lua _forever_ 1   # newest Probe run
 tools/wtf-backup.sh _forever_                       # archive WTF before a test session
 tools/pad.sh start                                 # virtual Xbox pad for end-to-end tests
