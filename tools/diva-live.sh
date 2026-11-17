@@ -1,37 +1,36 @@
 #!/usr/bin/env bash
-# Records the microphone through a whole play session, cuts it into one clip
-# per Diva send, and lets me correct what I really said, so speech recognizers
-# can be compared on real play audio. The cut points come from Diva's log
-# (BoDivaDB.log: opened = binding opened the box, time = sent), which WoW
-# writes to disk only on /reload or logout: cut after that.
+# Records the microphone through a whole play session, then pairs each Diva
+# send with the stretch of audio where I said it, and lets me correct what I
+# really said, so speech recognizers can be compared on real play audio.
+# The sends come from Diva's log (BoDivaDB.log: opened = binding opened the
+# box, time = sent), which WoW writes to disk only on /reload or logout:
+# review after that.
 #
 # Usage: direnv exec <repo> <repo>/tools/diva-live.sh <command>, from anywhere
 #   record    record until Ctrl-C (or q); start it before playing
-#   cut       cut every recorded session into clips, for sends not cut yet
-#   review    play each clip without a transcript, show what dictation
-#             heard, and save what I really said (Enter: heard it right,
-#             r: again, -: drop, q: stop, any text: the correction)
-#   status    count clips per session: transcribed / open / dropped
+#   review    for each send: pick the stretch of speech it was said in, then
+#             confirm or correct the text (keys are shown on screen)
+#   status    count sends per session: transcribed / open / dropped
 #   devices   list the microphones ffmpeg sees
 # DIVA_MIC picks the microphone by name or index (default: the system input).
 #
 # Per session testdata/diva-live/<start>/: session.wav, start and stop (epoch
-# seconds; stop is missing where the recording had no gap filling), and per
-# send <time>.wav, <time>.heard.txt (what dictation typed, Apple's
-# result), <time>.txt (what I said, from review) or <time>.dropped.
-# testdata/ is not in git: it is my voice. session.wav stays for re-cutting;
-# delete it by hand once the clips are reviewed.
+# seconds; stop is missing where the recording had no gap filling),
+# segments (stretches of speech, found once), and per send <time>.wav (the
+# clip), <time>.heard.txt (what dictation typed, Apple's result), <time>.txt
+# (what I said) or <time>.dropped, <time>.seg (stretches picked).
+# testdata/ is not in git: it is my voice.
 set -euo pipefail
 cd "$(dirname "$0")/.." # paths below are from the repo root, wherever it is started
 
 OUT="testdata/diva-live"
 LOG="${DIVA_LOG:-/Applications/World of Warcraft/_forever_/WTF/Account/ACCOUNT/SavedVariables/Bo_Diva.lua}"
 MIC="${DIVA_MIC:-default}"
-PAD=1        # seconds of audio kept before opening and after sending
-NO_OPEN=20   # seconds before the send when the log has no usable opening time
-MAX_OPEN=60  # an opening longer ago than this belongs to an earlier, unsent box
+CLIP_PAD=0.3   # seconds kept around a stretch of speech in the clip
+LOOK_BACK=8    # the first guess may start this many seconds before the box
+               # opened: sessions without gap filling are off by a few seconds
 
-usage() { sed -n '8,16p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '9,15p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 # Diva's log as "time<TAB>opened<TAB>said", oldest first; opened is 0 when
 # the box was not opened by the binding. Tabs and newlines in said become
@@ -55,118 +54,190 @@ record() {
     dir="$OUT/$(date +%Y-%m-%d_%H%M%S)"
     mkdir -p "$dir"
     echo "Recording to $dir - Ctrl-C or q to stop."
-    # Written right before ffmpeg starts; its startup delay is well inside PAD.
     date +%s >"$dir/start"
     # The microphone delivers about 11% fewer samples than its timestamps
     # say (measured: 17.9 s of audio per 20 s). aresample fills those gaps
-    # with silence from the timestamps, so audio time stays wall-clock time
-    # and the log's times cut at the right place.
+    # with silence from the timestamps, so audio time stays wall-clock time.
     ffmpeg -hide_banner -loglevel error -f avfoundation -i ":$MIC" \
         -af aresample=async=1:first_pts=0 -ac 1 -ar 16000 "$dir/session.wav" || true
     date +%s >"$dir/stop"
     [[ -s "$dir/session.wav" ]] || { echo "Nothing recorded (microphone permission for this terminal?)" >&2; exit 1; }
-    echo "Stopped: $(du -h "$dir/session.wav" | cut -f1). After /reload or logout: tools/diva-live.sh cut"
+    echo "Stopped: $(du -h "$dir/session.wav" | cut -f1). After /reload or logout: tools/diva-live.sh review"
 }
 
-cut_all() {
-    local list dir start stop length scale new=0
+duration() { ffprobe -v error -show_entries format=duration -of csv=p=0 "$1"; }
+
+# Stretches of speech as "start end" lines, seconds into the file: whatever
+# is 7 dB louder than the session's average, with pauses under 0.8 s
+# bridged and blips under 0.4 s (clicks) left out. Coarse on purpose: I step
+# past what isn't speech.
+find_segments() { # session.wav
+    local mean
+    mean="$(ffmpeg -hide_banner -i "$1" -af volumedetect -f null - </dev/null 2>&1 | sed -n 's/.*mean_volume: \(.*\) dB/\1/p')"
+    ffmpeg -hide_banner -i "$1" -af "silencedetect=noise=$(awk -v m="$mean" 'BEGIN { print m + 7 }')dB:d=0.5" \
+        -f null - </dev/null 2>&1 |
+        awk -v total="$(duration "$1")" '
+            function flush() { if (n && e - st >= 0.4) printf "%.2f %.2f\n", st, e }
+            function span(a, b) {
+                if (n && a - e < 0.8) { e = b; return }
+                flush(); st = a; e = b; n = 1
+            }
+            /silence_start/ { s = $NF + 0; if (s > from) span(from, s) }
+            /silence_end/ { sub(/ \|.*/, ""); from = $NF + 0 }
+            END { if (total > from) span(from, total); flush() }'
+}
+
+# One key press into KEY: arrows as left/right/up/down, Enter as enter.
+# Returns 1 when a timeout passed without a key.
+KEY=""
+read_key() { # [timeout]
+    local c rest
+    if [[ -n "${1:-}" ]]; then IFS= read -rsn1 -t "$1" c </dev/tty || return 1
+    else IFS= read -rsn1 c </dev/tty; fi
+    if [[ "$c" == $'\e' ]]; then
+        IFS= read -rsn2 -t 0.05 rest </dev/tty || true
+        case "$rest" in '[A') c=up ;; '[B') c=down ;; '[C') c=right ;; '[D') c=left ;; *) c=esc ;; esac
+    elif [[ -z "$c" ]]; then c=enter
+    fi
+    KEY="$c"
+}
+
+# Plays from..to of the session, raised to -6 dB peak for listening only,
+# showing the running second; a key stops it. Leaves the key in KEY, waiting
+# for one after the end.
+play_until_key() { # session.wav from to
+    local tmp="${TMPDIR:-/tmp}/diva-review.wav" loud gain player start=$SECONDS
+    ffmpeg -hide_banner -loglevel error -y -ss "$2" -to "$3" -i "$1" "$tmp" </dev/null
+    loud="$(ffmpeg -hide_banner -i "$tmp" -af volumedetect -f null - </dev/null 2>&1 | sed -n 's/.*max_volume: \(.*\) dB/\1/p')"
+    gain="$(awk -v l="$loud" 'BEGIN { g = -6 - l; if (g > 0) printf "%.1f", g }')"
+    if [[ -n "$gain" ]]; then
+        ffmpeg -hide_banner -loglevel error -y -ss "$2" -to "$3" -i "$1" -af "volume=${gain}dB" "$tmp" </dev/null
+    fi
+    afplay "$tmp" & player=$!
+    KEY=""
+    while kill -0 "$player" 2>/dev/null; do
+        printf '\r  > playing %d s ' $((SECONDS - start))
+        if read_key 0.1; then kill "$player" 2>/dev/null || true; break; fi
+    done
+    wait "$player" 2>/dev/null || true
+    printf '\r  - played          \r'
+    [[ -n "$KEY" ]] || read_key
+}
+
+mmss() { awk -v t="$1" 'BEGIN { printf "%d:%04.1f", t / 60, t - int(t / 60) * 60 }'; }
+
+# What I really said: Enter keeps what dictation heard, e types it new.
+confirm_text() { # dir sent heard
+    local line
+    while true; do
+        if [[ -n "$3" ]]; then echo "  text: Enter = heard it right, e = type what I said"
+        else echo "  text: e = type what I said"; fi
+        read_key
+        if [[ "$KEY" == enter && -n "$3" ]]; then printf '%s' "$3" >"$1/$2.txt"; echo "  saved as heard"; return; fi
+        if [[ "$KEY" == e ]]; then
+            read -r -p "  said: " line </dev/tty
+            [[ -n "$line" ]] || continue
+            printf '%s' "$line" >"$1/$2.txt"; echo "  saved"; return
+        fi
+    done
+}
+
+session_stop() { # dir: the stop file, else the recording's last write
+    if [[ -f "$1/stop" ]]; then cat "$1/stop"
+    else /usr/bin/stat -f %m "$1/session.wav"; fi # BSD stat; GNU stat may come first on the PATH
+}
+
+review_session() { # dir sends-list
+    local dir="$1" wav="$1/session.wav" start stop scale=1
+    start="$(cat "$dir/start")"
+    stop="$(session_stop "$dir")"
+    # Without gap filling the audio runs short of the clock; clock seconds
+    # are scaled down, for the first guess only.
+    [[ -f "$dir/stop" ]] || scale="$(awk -v l="$(duration "$wav")" -v w=$((stop - start)) 'BEGIN { print l / w }')"
+    [[ -s "$dir/segments" ]] || find_segments "$wav" >"$dir/segments"
+    local -a ss se
+    mapfile -t ss < <(cut -d' ' -f1 "$dir/segments")
+    mapfile -t se < <(cut -d' ' -f2 "$dir/segments")
+    local count=${#ss[@]} cursor=0 sent opened said i j guess from to
+    (( count > 0 )) || { echo "$(basename "$dir"): no speech found"; return; }
+
+    while IFS=$'\t' read -r sent opened said; do
+        [[ -n "$sent" ]] || continue
+        (( sent >= start && sent <= stop )) || continue
+        [[ -f "$dir/$sent.dropped" ]] && continue
+        if [[ -f "$dir/$sent.txt" ]]; then
+            # the next send's speech comes after this one's
+            [[ -f "$dir/$sent.seg" ]] && cursor=$(( $(cut -d' ' -f2 "$dir/$sent.seg") + 1 ))
+            continue
+        fi
+        (( opened > 0 )) || opened=$((sent - 20))
+        guess="$(awk -v t=$((opened - start)) -v s="$scale" -v b="$LOOK_BACK" 'BEGIN { print t * s - b }')"
+        i=$cursor
+        while (( i < count - 1 )) && awk -v e="${se[$i]}" -v g="$guess" 'BEGIN { exit !(e < g) }'; do
+            i=$((i + 1))
+        done
+        j=$i
+
+        printf '\n%s %s\n' "$(basename "$dir")" "$(printf '%(%H:%M:%S)T' "$sent")"
+        if [[ -n "$said" ]]; then printf '  heard: %s\n' "$said"
+        else printf '  heard: nothing, the box stayed empty\n'; fi
+        echo "  keys: Enter = this is it, right/left = next/previous stretch,"
+        echo "        down/up = add/remove the following stretch, space = again,"
+        echo "        - = drop this send, q = stop"
+        while true; do
+            printf '  stretch %d-%d of %d at %s, %.1f s\n' $((i + 1)) $((j + 1)) "$count" \
+                "$(mmss "${ss[$i]}")" "$(awk -v a="${ss[$i]}" -v b="${se[$j]}" 'BEGIN { print b - a }')"
+            play_until_key "$wav" "${ss[$i]}" "${se[$j]}"
+            case "$KEY" in
+                right) if (( j < count - 1 )); then i=$((j + 1)); j=$i; fi ;;
+                left) if (( i > 0 )); then i=$((i - 1)); j=$i; fi ;;
+                down) if (( j < count - 1 )); then j=$((j + 1)); fi ;;
+                up) if (( j > i )); then j=$((j - 1)); fi ;;
+                q) echo; echo "Stopped; run again to continue."; exit 0 ;;
+                -) : >"$dir/$sent.dropped"; echo "  dropped"; break ;;
+                enter)
+                    from="$(awk -v a="${ss[$i]}" -v p="$CLIP_PAD" 'BEGIN { a -= p; printf "%.2f", a < 0 ? 0 : a }')"
+                    to="$(awk -v b="${se[$j]}" -v p="$CLIP_PAD" 'BEGIN { printf "%.2f", b + p }')"
+                    ffmpeg -hide_banner -loglevel error -y -ss "$from" -to "$to" -i "$wav" "$dir/.$sent.wav" </dev/null
+                    mv "$dir/.$sent.wav" "$dir/$sent.wav"
+                    printf '%s' "$said" >"$dir/$sent.heard.txt"
+                    echo "$i $j" >"$dir/$sent.seg"
+                    confirm_text "$dir" "$sent" "$said"
+                    cursor=$((j + 1))
+                    break ;;
+            esac
+        done
+    done <<<"$2"
+}
+
+review() {
+    local list dir
+    list="$(sends)"
+    for dir in "$OUT"/*/; do
+        dir="${dir%/}"
+        [[ -s "$dir/session.wav" && -f "$dir/start" ]] || continue
+        review_session "$dir" "$list"
+    done
+    echo "Every send is reviewed."
+}
+
+status() {
+    local list dir start stop sent opened said all transcribed dropped
     list="$(sends)"
     for dir in "$OUT"/*/; do
         dir="${dir%/}"
         [[ -s "$dir/session.wav" && -f "$dir/start" ]] || continue
         start="$(cat "$dir/start")"
-        length="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$dir/session.wav")"
-        # Sessions without a stop file were recorded before the gap filling:
-        # their audio runs short of the clock, so clock seconds are scaled
-        # down to audio seconds. The file's last write is the stop time.
-        if [[ -f "$dir/stop" ]]; then
-            stop="$(cat "$dir/stop")"; scale=1
-        else
-            stop="$(/usr/bin/stat -f %m "$dir/session.wav")" # BSD stat; GNU stat may come first on the PATH
-            scale="$(awk -v l="$length" -v w=$((stop - start)) 'BEGIN { print l / w }')"
-        fi
+        stop="$(session_stop "$dir")"
+        all=0 transcribed=0 dropped=0
         while IFS=$'\t' read -r sent opened said; do
             [[ -n "$sent" ]] || continue
             (( sent >= start && sent <= stop )) || continue
-            [[ -f "$dir/$sent.wav" ]] && continue
-            (( opened > 0 && sent - opened <= MAX_OPEN )) || opened=$((sent - NO_OPEN))
-            local from to
-            from="$(awk -v t=$((opened - start - PAD)) -v s="$scale" 'BEGIN { t *= s; printf "%.2f", t < 0 ? 0 : t }')"
-            to="$(awk -v t=$((sent - start + PAD)) -v s="$scale" 'BEGIN { printf "%.2f", t * s }')"
-            ffmpeg -hide_banner -loglevel error -ss "$from" -to "$to" -i "$dir/session.wav" "$dir/.$sent.wav" </dev/null
-            mv "$dir/.$sent.wav" "$dir/$sent.wav"
-            printf '%s' "$said" >"$dir/$sent.heard.txt"
-            new=$((new + 1))
+            all=$((all + 1))
+            if [[ -f "$dir/$sent.txt" ]]; then transcribed=$((transcribed + 1)); fi
+            if [[ -f "$dir/$sent.dropped" ]]; then dropped=$((dropped + 1)); fi
         done <<<"$list"
-    done
-    echo "$new new clips. Next: tools/diva-live.sh review"
-}
-
-# Plays a clip and counts the seconds, so silence is visibly silence. Quiet
-# clips are raised to -6 dB peak for listening only; the file stays as
-# recorded, which is what recognizers get.
-play() { # clip seconds loudest-dB
-    local player start=$SECONDS file="$1" gain
-    gain="$(awk -v l="$3" 'BEGIN { g = -6 - l; if (g > 0) printf "%.1f", g }')"
-    if [[ -n "$gain" ]]; then
-        file="${TMPDIR:-/tmp}/diva-review.wav"
-        ffmpeg -hide_banner -loglevel error -y -i "$1" -af "volume=${gain}dB" "$file" </dev/null
-    fi
-    afplay "$file" & player=$!
-    while kill -0 "$player" 2>/dev/null; do
-        printf '\r  > playing %d of %s s ' $((SECONDS - start)) "$2"
-        sleep 0.2
-    done
-    printf '\r  - played %s s          \n' "$2"
-}
-
-review() {
-    local clip dir id clips=()
-    for clip in "$OUT"/*/[0-9]*.wav; do
-        [[ -f "$clip" ]] || continue
-        dir="$(dirname "$clip")"; id="$(basename "$clip" .wav)"
-        [[ -f "$dir/$id.txt" || -f "$dir/$id.dropped" ]] || clips+=("$clip")
-    done
-    (( ${#clips[@]} )) || { echo "Every clip is reviewed."; return; }
-    echo "After each clip: Enter = dictation heard it right, r = play again,"
-    echo "- = drop (nothing said, unusable), q = stop; anything else is saved"
-    echo "as what I really said."
-    local n=0 heard length loud answer
-    for clip in "${clips[@]}"; do
-        n=$((n + 1))
-        dir="$(dirname "$clip")"; id="$(basename "$clip" .wav)"
-        heard="$(cat "$dir/$id.heard.txt")"
-        length="$(printf '%.0f' "$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$clip")")"
-        loud="$(ffmpeg -hide_banner -i "$clip" -af volumedetect -f null - 2>&1 </dev/null | sed -n 's/.*max_volume: \(.*\) dB/\1/p')"
-        printf '\n[%d/%d] %s %s, loudest %s dB\n' "$n" "${#clips[@]}" \
-            "$(basename "$dir")" "$(printf '%(%H:%M:%S)T' "$id")" "$loud"
-        if [[ -n "$heard" ]]; then printf '  heard: %s\n' "$heard"
-        else printf '  heard: nothing, the box stayed empty\n'; fi
-        play "$clip" "$length" "$loud"
-        while true; do
-            read -r -p "  > " answer </dev/tty || answer=q
-            case "$answer" in
-                r) play "$clip" "$length" "$loud" ;;
-                q) echo "Stopped; run again to continue."; return ;;
-                -) : >"$dir/$id.dropped"; echo "  dropped"; break ;;
-                "")
-                    if [[ -z "$heard" ]]; then echo "  nothing was heard: type what you said, or - to drop"; continue; fi
-                    printf '%s' "$heard" >"$dir/$id.txt"; echo "  saved as heard"; break ;;
-                *) printf '%s' "$answer" >"$dir/$id.txt"; echo "  saved"; break ;;
-            esac
-        done
-    done
-    echo "Every clip is reviewed."
-}
-
-status() {
-    local dir all transcribed dropped
-    for dir in "$OUT"/*/; do
-        [[ -d "$dir" ]] || continue
-        all=$(find "$dir" -maxdepth 1 -name '[0-9]*.wav' | wc -l)
-        transcribed=$(find "$dir" -maxdepth 1 -name '[0-9]*.txt' ! -name '*.heard.txt' | wc -l)
-        dropped=$(find "$dir" -maxdepth 1 -name '*.dropped' | wc -l)
-        printf '%s  %d clips: %d transcribed, %d open, %d dropped\n' \
+        printf '%s  %d sends: %d transcribed, %d open, %d dropped\n' \
             "$(basename "$dir")" "$all" "$transcribed" $((all - transcribed - dropped)) "$dropped"
     done
 }
@@ -174,7 +245,6 @@ status() {
 mkdir -p "$OUT"
 case "${1:-}" in
     record) record ;;
-    cut) cut_all ;;
     review) review ;;
     status) status ;;
     devices) ffmpeg -hide_banner -f avfoundation -list_devices true -i "" 2>&1 | sed -n '/audio devices/,$p' | grep '^\[AVF' || true ;;

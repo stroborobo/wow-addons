@@ -60,7 +60,7 @@ direnv exec . lua-language-server --check="$PWD" --checklevel=Warning
 direnv exec . lua tools/probe-smoke.lua            # Probe outside the game
 direnv exec . lua tools/test-diva.lua              # Diva keywords and names
 direnv exec . tools/record-diva.sh                 # record the Diva test sentences (--status, --devices)
-direnv exec . tools/diva-live.sh record            # record a play session; then cut, review (status, devices)
+direnv exec . tools/diva-live.sh record            # record a play session; then review (status, devices)
 direnv exec . lua tools/probe-results.lua _forever_ 1   # newest Probe run
 tools/wtf-backup.sh _forever_                       # archive WTF before a test session
 tools/pad.sh start                                 # virtual Xbox pad for end-to-end tests
