@@ -86,10 +86,17 @@ cut_all() {
     echo "$new new clips. Next: tools/diva-live.sh review"
 }
 
-# Plays a clip and counts the seconds, so silence is visibly silence.
-play() { # clip seconds
-    local player start=$SECONDS
-    afplay "$1" & player=$!
+# Plays a clip and counts the seconds, so silence is visibly silence. Quiet
+# clips are raised to full level for listening only; the file stays as
+# recorded, which is what recognizers get.
+play() { # clip seconds loudest-dB
+    local player start=$SECONDS file="$1" gain
+    gain="$(awk -v l="$3" 'BEGIN { g = -1 - l; if (g > 0) printf "%.1f", g }')"
+    if [[ -n "$gain" ]]; then
+        file="${TMPDIR:-/tmp}/diva-review.wav"
+        ffmpeg -hide_banner -loglevel error -y -i "$1" -af "volume=${gain}dB" "$file" </dev/null
+    fi
+    afplay "$file" & player=$!
     while kill -0 "$player" 2>/dev/null; do
         printf '\r  > playing %d of %s s ' $((SECONDS - start)) "$2"
         sleep 0.2
@@ -119,11 +126,11 @@ review() {
             "$(basename "$dir")" "$(printf '%(%H:%M:%S)T' "$id")" "$loud"
         if [[ -n "$heard" ]]; then printf '  heard: %s\n' "$heard"
         else printf '  heard: nothing, the box stayed empty\n'; fi
-        play "$clip" "$length"
+        play "$clip" "$length" "$loud"
         while true; do
             read -r -p "  > " answer </dev/tty || answer=q
             case "$answer" in
-                r) play "$clip" "$length" ;;
+                r) play "$clip" "$length" "$loud" ;;
                 q) echo "Stopped; run again to continue."; return ;;
                 -) : >"$dir/$id.dropped"; echo "  dropped"; break ;;
                 "")
