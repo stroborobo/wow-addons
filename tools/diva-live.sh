@@ -18,7 +18,8 @@
 # seconds; stop is missing where the recording had no gap filling),
 # segments (stretches of speech, found once), and per send <time>.wav (the
 # clip), <time>.heard.txt (what dictation typed, Apple's result), <time>.txt
-# (what I said) or <time>.dropped, <time>.seg (stretches picked).
+# (what I said) or <time>.dropped, <time>.seg (start and end of what I
+# picked, seconds into the session).
 # testdata/ is not in git: it is my voice.
 set -euo pipefail
 cd "$(dirname "$0")/.." # paths below are from the repo root, wherever it is started
@@ -67,17 +68,17 @@ record() {
 
 duration() { ffprobe -v error -show_entries format=duration -of csv=p=0 "$1"; }
 
-# Stretches of speech as "start end" lines, seconds into the file: whatever
-# is 7 dB louder than the session's average, with pauses under 0.8 s
-# bridged and blips under 0.4 s (clicks) left out. Coarse on purpose: I step
-# past what isn't speech.
-find_segments() { # session.wav
+# Stretches of speech as "start end" lines, seconds into the file, between
+# from and to: whatever is 7 dB louder than that range's average, with
+# pauses under 0.8 s bridged and blips under 0.4 s (clicks) left out.
+spans() { # wav from to min-silence
     local mean
-    mean="$(ffmpeg -hide_banner -i "$1" -af volumedetect -f null - </dev/null 2>&1 | sed -n 's/.*mean_volume: \(.*\) dB/\1/p')"
-    ffmpeg -hide_banner -i "$1" -af "silencedetect=noise=$(awk -v m="$mean" 'BEGIN { print m + 7 }')dB:d=0.5" \
-        -f null - </dev/null 2>&1 |
-        awk -v total="$(duration "$1")" '
-            function flush() { if (n && e - st >= 0.4) printf "%.2f %.2f\n", st, e }
+    mean="$(ffmpeg -hide_banner -ss "$2" -to "$3" -i "$1" -af volumedetect -f null - </dev/null 2>&1 |
+        sed -n 's/.*mean_volume: \(.*\) dB/\1/p')"
+    ffmpeg -hide_banner -ss "$2" -to "$3" -i "$1" \
+        -af "silencedetect=noise=$(awk -v m="$mean" 'BEGIN { print m + 7 }')dB:d=$4" -f null - </dev/null 2>&1 |
+        awk -v off="$2" -v total="$(awk -v a="$2" -v b="$3" 'BEGIN { print b - a }')" '
+            function flush() { if (n && e - st >= 0.4) printf "%.2f %.2f\n", off + st, off + e }
             function span(a, b) {
                 if (n && a - e < 0.8) { e = b; return }
                 flush(); st = a; e = b; n = 1
@@ -85,6 +86,38 @@ find_segments() { # session.wav
             /silence_start/ { s = $NF + 0; if (s > from) span(from, s) }
             /silence_end/ { sub(/ \|.*/, ""); from = $NF + 0 }
             END { if (total > from) span(from, total); flush() }'
+}
+
+# Game sound can keep a whole minute above the session's threshold. A
+# stretch longer than MAX_STRETCH is looked at again with a threshold from
+# its own average and shorter pauses; what stays too long is cut into
+# CHUNK pieces, so every send still finds its own piece.
+MAX_STRETCH=8
+CHUNK=5
+refine() { # wav from to depth
+    if (( $4 >= 2 )); then
+        awk -v a="$2" -v b="$3" -v c="$CHUNK" 'BEGIN { for (t = a; t < b; t += c) printf "%.2f %.2f\n", t, (t + c < b ? t + c : b) }'
+        return
+    fi
+    local a b
+    while read -r a b; do
+        if awk -v a="$a" -v b="$b" -v m="$MAX_STRETCH" 'BEGIN { exit !(b - a > m) }'; then
+            refine "$1" "$a" "$b" $(($4 + 1))
+        else
+            echo "$a $b"
+        fi
+    done < <(spans "$1" "$2" "$3" 0.3)
+}
+
+find_segments() { # session.wav
+    local a b
+    while read -r a b; do
+        if awk -v a="$a" -v b="$b" -v m="$MAX_STRETCH" 'BEGIN { exit !(b - a > m) }'; then
+            refine "$1" "$a" "$b" 0
+        else
+            echo "$a $b"
+        fi
+    done < <(spans "$1" 0 "$(duration "$1")" 0.5)
 }
 
 # One key press into KEY: arrows as left/right/up/down, Enter as enter.
@@ -129,6 +162,7 @@ mmss() { awk -v t="$1" 'BEGIN { printf "%d:%04.1f", t / 60, t - int(t / 60) * 60
 # What I really said: Enter keeps what dictation heard, e types it new.
 confirm_text() { # dir sent heard
     local line
+    echo "  clip saved. Now the text, step 2 of 2:"
     while true; do
         if [[ -n "$3" ]]; then echo "  text: Enter = heard it right, e = type what I said"
         else echo "  text: e = type what I said"; fi
@@ -167,7 +201,13 @@ review_session() { # dir sends-list
         [[ -f "$dir/$sent.dropped" ]] && continue
         if [[ -f "$dir/$sent.txt" ]]; then
             # the next send's speech comes after this one's
-            [[ -f "$dir/$sent.seg" ]] && cursor=$(( $(cut -d' ' -f2 "$dir/$sent.seg") + 1 ))
+            if [[ -f "$dir/$sent.seg" ]]; then
+                local done_at
+                done_at="$(cut -d' ' -f2 "$dir/$sent.seg")"
+                while (( cursor < count )) && awk -v s="${ss[$cursor]}" -v d="$done_at" 'BEGIN { exit !(s < d - 0.01) }'; do
+                    cursor=$((cursor + 1))
+                done
+            fi
             continue
         fi
         (( opened > 0 )) || opened=$((sent - 20))
@@ -201,7 +241,7 @@ review_session() { # dir sends-list
                     ffmpeg -hide_banner -loglevel error -y -ss "$from" -to "$to" -i "$wav" "$dir/.$sent.wav" </dev/null
                     mv "$dir/.$sent.wav" "$dir/$sent.wav"
                     printf '%s' "$said" >"$dir/$sent.heard.txt"
-                    echo "$i $j" >"$dir/$sent.seg"
+                    echo "${ss[$i]} ${se[$j]}" >"$dir/$sent.seg"
                     confirm_text "$dir" "$sent" "$said"
                     cursor=$((j + 1))
                     break ;;
