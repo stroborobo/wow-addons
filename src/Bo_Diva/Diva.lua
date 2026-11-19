@@ -62,6 +62,10 @@ end
 -- No default key: the Diva Mac app sends a real shortcut, which I bind
 -- myself in the key bindings, section "Diva".
 BINDING_NAME_BODIVA_CHAT = "Open or send chat"
+-- A controller combo that Telekin turns into a shortcut still reaches WoW
+-- itself; unbound, CTRL-PADRSTICK falls back to PADRSTICK (jump). Binding
+-- the combo to this do-nothing action stops that.
+BINDING_NAME_BODIVA_BLOCK = "Block button (does nothing)"
 -- When the binding last opened the box: the log keeps it next to the send
 -- time, so a session recording can be cut into one clip per sentence.
 local openedAt

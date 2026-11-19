@@ -2,4 +2,7 @@
 	<Binding name="BODIVA_CHAT" category="Diva">
 		BoDiva_Chat()
 	</Binding>
+	<Binding name="BODIVA_BLOCK" category="Diva">
+		-- intentionally empty, see BINDING_NAME_BODIVA_BLOCK
+	</Binding>
 </Bindings>
