@@ -1,6 +1,6 @@
 -- Diva: chat by voice and controller in Forever. macOS dictation types into
 -- the chat edit box; Diva does the rest:
--- - one binding opens the chat or sends it (RT + right stick click by default),
+-- - one binding opens the chat or sends it (no default key; I bind it),
 -- - the channel follows my group when I join, leave or it turns into a raid,
 -- - a keyword at the start ("party, ...", "whisper Kaal ...") picks the
 --   channel when the message is sent, not while dictating: dictation types
@@ -39,7 +39,6 @@ end
 
 local db -- BoDivaDB: { enabled, recent = { whisper partners, newest first }, log = { sends, newest first } }
 local owner = CreateFrame("Frame")
-local DEFAULT_KEY = "CTRL-PADRSTICK" -- RT is Ctrl in Bo's ConsolePort setup; unbound
 local MAX_RECENT = 20
 -- Every send, so a mistake mid-encounter can be looked at later: about
 -- 250 bytes each, written to disk only on /reload or logout.
@@ -60,7 +59,8 @@ local function editBox()
 end
 
 -- Binding: open the chat, or send what is in it (an empty box just closes).
-BINDING_HEADER_BODIVA = "Diva"
+-- No default key: the Diva Mac app sends a real shortcut, which I bind
+-- myself in the key bindings, section "Diva".
 BINDING_NAME_BODIVA_CHAT = "Open or send chat"
 -- When the binding last opened the box: the log keeps it next to the send
 -- time, so a session recording can be cut into one clip per sentence.
@@ -72,21 +72,6 @@ function BoDiva_Chat()
     else
         openedAt = time()
         ChatFrameUtil.OpenChat("")
-    end
-end
-
--- The default button is an override: not saved in my bindings, gone when
--- Diva is off. Overrides can't change in combat, so it waits for the end.
-local pendingBinding = false
-local function applyBinding()
-    if InCombatLockdown() then
-        pendingBinding = true
-        return
-    end
-    pendingBinding = false
-    ClearOverrideBindings(owner)
-    if enabled() then
-        SetOverrideBinding(owner, true, DEFAULT_KEY, "BODIVA_CHAT")
     end
 end
 
@@ -322,9 +307,8 @@ end
 local function options()
     local category = settingsSection("Diva")
     local setting = booleanSetting(category, "BoDiva_enabled", "enabled", db, "Enabled", true)
-    setting:SetValueChangedCallback(applyBinding)
     Settings.CreateCheckbox(category, setting,
-        "Keywords pick the channel, the channel follows your group, RT + right stick opens or sends the chat.")
+        "Keywords pick the channel, the channel follows your group.")
 end
 
 local function seePlayer(unit)
@@ -374,11 +358,8 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2)
         options()
         EventRegistry:RegisterCallback("ChatFrame.OnEditBoxPreSendText", beforeSend, owner)
     elseif event == "PLAYER_LOGIN" then
-        applyBinding()
         followGroup()
         buildTerms()
-    elseif event == "PLAYER_REGEN_ENABLED" then
-        if pendingBinding then applyBinding() end
     elseif event == "CHAT_MSG_WHISPER" or event == "CHAT_MSG_WHISPER_INFORM" then
         pushFront(db.recent, arg2, MAX_RECENT)
     elseif event:find("^CHAT_MSG_") then
@@ -395,7 +376,7 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2)
         followGroup()
     end
 end)
-for _, event in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE",
+for _, event in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "GROUP_ROSTER_UPDATE",
     "PLAYER_ENTERING_WORLD", "CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM", "CHAT_MSG_SAY", "CHAT_MSG_YELL",
     "CHAT_MSG_EMOTE", "CHAT_MSG_CHANNEL", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT",
     "PLAYER_SOFT_FRIEND_CHANGED", "QUEST_LOG_UPDATE", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE",

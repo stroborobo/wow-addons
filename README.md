@@ -30,7 +30,7 @@ Symlinks `src/*` into each client's `Interface/AddOns`, so edits show up after
 - **Diva** (Forever): chat by voice and controller. macOS dictation types,
   Diva picks the channel from a keyword at the start ("party, ...",
   "whisper Kaal ...", "reply ..."), follows your group, and opens or sends the
-  chat on RT + right stick click (an override binding).
+  chat on a key binding of your own (section "Diva").
 - **Probe**: a remote eye for an agent. It runs the snippets in
   `src/Bo_Probe/Probes.lua` at login and on `/probe` and saves what they log
   in its SavedVariables, which the client writes on `/reload` or logout.
