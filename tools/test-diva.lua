@@ -31,6 +31,11 @@ check("cancel", tostring(ns.cancelled("Party, Zelle hello cancel.")), "true")
 check("abbrechen", tostring(ns.cancelled("bla bla Abbrechen")), "true")
 check("cancel mid text", tostring(ns.cancelled("cancel the pull now")), "false")
 
+check("final period", ns.dropFinalPeriod("See you there."), "See you there")
+check("final period, space", ns.dropFinalPeriod("Okay. Go. "), "Okay. Go")
+check("ellipsis stays", ns.dropFinalPeriod("Well..."), "Well...")
+check("question stays", ns.dropFinalPeriod("Ready?"), "Ready?")
+check("inner period stays", ns.dropFinalPeriod("Wait. Now"), "Wait. Now")
 check("seam", ns.repairJoins("HelloWhat is it"), "Hello What is it")
 check("no seam", ns.repairJoins("Hello What is it"), "Hello What is it")
 

@@ -274,6 +274,8 @@ local function beforeSend(_, box)
         box:SetChatType(kind)
         box:SetText(correct(rest))
     end
+    local final = ns.dropFinalPeriod(box:GetText())
+    if final ~= box:GetText() then box:SetText(final) end
     entry.sent = box:GetText()
     entry.channel = box:GetChatType()
     if entry.channel == "WHISPER" or entry.channel == "BN_WHISPER" then

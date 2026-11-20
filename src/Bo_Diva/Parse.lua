@@ -68,6 +68,13 @@ function ns.cancelled(text)
     return last ~= nil and ns.CANCEL_WORDS[bare(last)] == true
 end
 
+-- Dictation ends every sentence with a period, which reads stiff in chat.
+-- Only a single one goes: "..." , "?" and "!" stay.
+function ns.dropFinalPeriod(text)
+    if text:match("%.%.%s*$") then return text end
+    return (text:gsub("%.%s*$", ""))
+end
+
 -- Dictation started again after a pause appends without a space:
 -- "HelloWhat is it". A lower-case letter right before a capital marks the
 -- seam. TODO(fix): also splits names with an inner capital (McAllister); WoW
