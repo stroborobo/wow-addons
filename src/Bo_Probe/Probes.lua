@@ -563,8 +563,9 @@ local function dumpSpellbook()
             end
         end
     end
-    local key = UnitName("player") .. "-" .. GetRealmName()
-    ns.store("spellbook")[key] = { class = select(2, UnitClass("player")), level = UnitLevel("player"),
+    -- GUID, not name-realm: see Store.lua in Quartermaster
+    ns.store("spellbook")[UnitGUID("player")] = { name = UnitName("player"),
+        class = select(2, UnitClass("player")), level = UnitLevel("player"),
         date = date("%Y-%m-%d %H:%M"), spells = spells }
 end
 

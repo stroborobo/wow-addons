@@ -2,11 +2,10 @@
 -- again when it went missing (zoning, death, taxi, stealth). A pet Bo
 -- dismisses stays dismissed until they summon one again.
 
-local KEY = UnitName("player") .. "-" .. GetRealmName()
 local THROTTLE = 3        -- seconds between restore attempts
 local ZONING_GRACE = 10   -- seconds after a loading screen in which a lost pet counts as lost, not dismissed
 
-local state             -- BoFluffyDB[KEY]: { guid = petGUID|nil, dismissed = bool }
+local state             -- BoFluffyDB[characterGUID]: { guid = petGUID|nil, dismissed = bool }
 local current           -- pet GUID out right now, as of the last check
 local dismissIntent     -- set by the dismiss hooks before the pet vanishes
 local restoring         -- our own SummonPetByGUID call is running
@@ -89,6 +88,27 @@ hooksecurefunc(C_PetJournal, "SummonPetByGUID", function(guid)
     if not restoring and guid and guid == current then dismissIntent = true end
 end)
 
+-- Keyed by the character's GUID, not name and realm: Forever's UnitName gives
+-- only the first name, and GetRealmName is empty early in the login, which
+-- split one character into "Gelmni-" and "Gelmni-<realm>". The old entry
+-- moves over once, the one with the full realm first. Stays nil until the
+-- character has a GUID.
+local function loadState()
+    local guid = UnitGUID("player")
+    if not guid then return end
+    if not BoFluffyDB[guid] then
+        local name = UnitName("player")
+        for _, old in ipairs({ name .. "-" .. GetRealmName(), name .. "-" }) do
+            if old ~= guid and type(BoFluffyDB[old]) == "table" then
+                BoFluffyDB[guid] = BoFluffyDB[guid] or BoFluffyDB[old]
+                BoFluffyDB[old] = nil
+            end
+        end
+    end
+    BoFluffyDB[guid] = BoFluffyDB[guid] or { dismissed = false }
+    state = BoFluffyDB[guid]
+end
+
 local f = CreateFrame("Frame")
 f:RegisterEvent("ADDON_LOADED")
 f:RegisterEvent("PLAYER_ENTERING_WORLD")
@@ -99,14 +119,13 @@ f:SetScript("OnEvent", function(_, event, arg)
     if event == "ADDON_LOADED" then
         if arg ~= "Bo_Fluffy" then return end
         BoFluffyDB = BoFluffyDB or {}
-        BoFluffyDB[KEY] = BoFluffyDB[KEY] or { dismissed = false }
-        state = BoFluffyDB[KEY]
+        loadState()
         -- Options → AddOns → Fluffy; account-wide, next to the per-character keys
         local category = settingsSection("Fluffy")
         local enabled = booleanSetting(category, "BoFluffy_enabled", "enabled",
             BoFluffyDB, "Enabled", true)
         Settings.CreateCheckbox(category, enabled, "Brings back the companion pet you summoned last.")
-            elseif not state then
+            elseif not state and (loadState() or not state) then
         return
     elseif event == "PLAYER_ENTERING_WORLD" or event == "LOADING_SCREEN_DISABLED" then
         lastLoading = GetTime()
@@ -123,6 +142,7 @@ end)
 
 SLASH_BOFLUFFY1 = "/fluffy"
 SlashCmdList.BOFLUFFY = function()
+    if not state then return end
     local name = state.guid and select(8, C_PetJournal.GetPetInfoByPetID(state.guid))
     print(("Fluffy: %s%s"):format(name or "no pet remembered",
         state.dismissed and " (dismissed, stays away)" or ""))
