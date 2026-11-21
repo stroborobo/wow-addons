@@ -230,10 +230,7 @@ local function equipped(slot)
 end
 
 local function weaponSets()
-    BoQuartermasterDB.weapons = BoQuartermasterDB.weapons or {}
-    local key = UnitName("player") .. "-" .. GetRealmName()
-    BoQuartermasterDB.weapons[key] = BoQuartermasterDB.weapons[key] or {}
-    return BoQuartermasterDB.weapons[key]
+    return ns.characterStore("weapons") or {}
 end
 
 local function weaponsBody(sets)

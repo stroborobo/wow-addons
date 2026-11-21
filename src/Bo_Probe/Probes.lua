@@ -889,7 +889,9 @@ ns.add("actionbars", function()
         end
         local _, class = UnitClass("player")
         local _, race = UnitRace("player")
-        ns.store("actionbars")[UnitName("player") .. "-" .. GetRealmName()] = {
+        -- GUID, not name-realm: see Store.lua in Quartermaster
+        ns.store("actionbars")[UnitGUID("player")] = {
+            name = UnitName("player"), realm = GetRealmName(),
             class = class, race = race, level = UnitLevel("player"),
             project = WOW_PROJECT_ID, time = date("%Y-%m-%d %H:%M"), slots = slots,
         }

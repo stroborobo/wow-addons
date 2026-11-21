@@ -71,6 +71,12 @@ tools/sim.sh OPie                                  # load addons offline in wow-
 nix flake update wow-ui-source wow-resources       # after a client patch
 ```
 
+Per-character data in SavedVariables is keyed by `UnitGUID("player")`, not
+by name and realm: Forever's `UnitName` gives only the first name, and early
+in the login `GetRealmName` is still empty. Quartermaster's
+`ns.characterStore` (`src/Bo_Quartermaster/Store.lua`) shows the pattern,
+including moving entries from old name-realm keys.
+
 `tools/sim.sh` runs [wow-ui-sim](https://github.com/Osso/wow-ui-sim) in Docker
 with the install mounted read-only; `sim/!BoSimShim` fills client APIs the
 simulator lacks and is never linked into the game.

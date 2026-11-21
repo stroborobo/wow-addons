@@ -12,6 +12,7 @@ Connoisseur/Healthstones.lua
 Connoisseur/Mana-Gems.lua
 Connoisseur/Bandages.lua
 Connoisseur/Well-Fed-Buffs.lua
+Store.lua
 Data.lua
 Consumables.lua
 Toggles.lua

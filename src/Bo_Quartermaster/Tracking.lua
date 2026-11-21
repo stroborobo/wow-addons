@@ -16,16 +16,8 @@ local _, ns = ...
 local PREFIX = "|cff88ccffQuartermaster:|r "
 local TRIES, INTERVAL = 10, 1 -- seconds between tries
 
--- Keyed by GUID: early in the login GetRealmName is still empty, so a
--- name-realm key saved "Gelmni-" and looked up "Gelmni-<realm>" later.
--- nil before the character exists.
 local function saved()
-    local guid = UnitGUID("player")
-    if not guid then return nil end
-    BoQuartermasterDB = BoQuartermasterDB or {}
-    BoQuartermasterDB.tracking = BoQuartermasterDB.tracking or {}
-    BoQuartermasterDB.tracking[guid] = BoQuartermasterDB.tracking[guid] or { name = UnitName("player") }
-    return BoQuartermasterDB.tracking[guid]
+    return ns.characterStore("tracking")
 end
 
 -- name -> index and active state of every tracking type

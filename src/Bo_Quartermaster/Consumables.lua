@@ -408,11 +408,7 @@ end
 
 -- kind -> item id this character's macro last used, kept across sessions
 local function lastItems()
-    BoQuartermasterDB = BoQuartermasterDB or {}
-    BoQuartermasterDB.lastItem = BoQuartermasterDB.lastItem or {}
-    local key = UnitName("player") .. "-" .. GetRealmName()
-    BoQuartermasterDB.lastItem[key] = BoQuartermasterDB.lastItem[key] or {}
-    return BoQuartermasterDB.lastItem[key]
+    return ns.characterStore("lastItem") or {}
 end
 
 -- The text for items: the chosen ones, else a greyed stand-in.
