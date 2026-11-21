@@ -4,8 +4,8 @@
 -- several types at once, so all of them are restored.
 --
 -- From PLAYER_DEAD until the restore, nothing is remembered: the tracking
--- may switch off before UnitIsDeadOrGhost says so. The restore retries for a
--- while, since the character may still count as dead when the event comes.
+-- may switch off before UnitIsDeadOrGhost says so. The restore waits while
+-- the character still counts as dead and switches on one type per step.
 -- It says in chat what it switched on, so a silent failure shows.
 --
 -- Untested assumption: C_Minimap.SetTracking needs no key press (it has none
@@ -14,7 +14,8 @@
 local _, ns = ...
 
 local PREFIX = "|cff88ccffQuartermaster:|r "
-local TRIES, INTERVAL = 10, 1 -- seconds between tries
+local STEP = 1.7 -- seconds between steps, above the 1.5 s global cooldown
+local STEPS = 15
 
 local function saved()
     return ns.characterStore("tracking")
@@ -43,46 +44,56 @@ local function remember()
     end
 end
 
--- true once alive and every remembered type was switched on
-local function restore()
-    if UnitIsDeadOrGhost("player") then return false end
+-- Remembered types that are off right now, sorted; nil while dead or before
+-- the character exists.
+local function missing()
+    if UnitIsDeadOrGhost("player") then return nil end
     local names = saved()
-    if not names then return false end
-    local missing = {}
+    if not names then return nil end
+    local off = {}
     for name, t in pairs(current()) do
-        if names[name] == true and not t.active then
-            C_Minimap.SetTracking(t.index, true)
-            missing[#missing + 1] = name
-        end
+        if names[name] == true and not t.active then off[#off + 1] = name end
     end
-    if #missing > 0 then
-        table.sort(missing)
-        print(PREFIX .. "tracking on: " .. table.concat(missing, ", "))
-    end
-    return true
+    table.sort(off)
+    return off
 end
 
 local running = false
 
+-- One type per step: the tracking spells trigger the global cooldown, so a
+-- second one switched on in the same moment failed silently, and was then
+-- remembered as off. Each step checks what is still off, so a type that
+-- failed is simply tried again.
 local function restoreSoon()
     if running then return end
     running = true
-    local tries = 0
+    local steps = 0
     local ticker
-    ticker = C_Timer.NewTicker(INTERVAL, function()
-        tries = tries + 1
-        if restore() then
+    ticker = C_Timer.NewTicker(STEP, function()
+        steps = steps + 1
+        local off = missing()
+        if off and #off == 0 then
             ticker:Cancel()
             running = false
-            -- the switched-on types report back later; remember them then
-            C_Timer.After(INTERVAL, function() died = false end)
-        elseif tries >= TRIES then
+            -- the last type reports back later; remember from then on
+            C_Timer.After(STEP, function() died = false end)
+        elseif off then
+            local t = current()[off[1]]
+            C_Minimap.SetTracking(t.index, true)
+            print(PREFIX .. "tracking on: " .. off[1])
+        end
+        if running and steps >= STEPS then
+            ticker:Cancel()
+            running = false
+            if off then
+                -- alive but types stay off: say so, and remember again
+                died = false
+                print(PREFIX .. "|cffff6666tracking still off|r: " .. table.concat(off, ", "))
+            end
             -- still a ghost (PLAYER_ALIVE on release): PLAYER_UNGHOST
             -- starts it again, so `died` stays set
-            ticker:Cancel()
-            running = false
         end
-    end, TRIES)
+    end, STEPS)
 end
 
 local frame = CreateFrame("Frame")
