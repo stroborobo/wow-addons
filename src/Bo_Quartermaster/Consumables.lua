@@ -53,8 +53,8 @@ local ICON = 134400
 local MACROS = {
     { name = "0C Food", kind = "food", default = 4540 },        -- Tough Hunk of Bread
     { name = "0C Water", kind = "water", default = 159 },       -- Refreshing Spring Water
-    { name = "0C Health", kind = "health", default = 5512 },    -- Minor Healthstone
-    { name = "0C Mana", kind = "mana", default = 5514 },        -- Mana Agate
+    { name = "0C Health", kind = "health", default = 118 },     -- Minor Healing Potion
+    { name = "0C Mana", kind = "mana", default = 2455 },        -- Minor Mana Potion
     { name = "0C Bandage", kind = "bandage", default = 1251 },  -- Linen Bandage
     { name = "0C Weapon", kind = "weapon", default = 2862 },    -- Rough Sharpening Stone
     { name = "0B Open", kind = "open", default = 7973 },        -- Big-mouth Clam
