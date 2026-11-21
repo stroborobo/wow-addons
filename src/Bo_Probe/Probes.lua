@@ -864,3 +864,38 @@ ns.add("taintlog", function(log)
     store.checked = date("%Y-%m-%d %H:%M:%S")
     log("taintLog", store.value)
 end)
+
+-- What lies on every action slot, per character, kept across runs: the data
+-- for default action bar layouts (global, per class, per level range). Read
+-- again at logout, so the file holds the bars as I left them. ConsolePort's
+-- combos point to these same slots; which combo is which slot comes from its
+-- own SavedVariables.
+ns.add("actionbars", function()
+    local spellName = C_Spell and C_Spell.GetSpellName or function(id) return (GetSpellInfo(id)) end
+    local itemName = C_Item and C_Item.GetItemNameByID or function(id) return (GetItemInfo(id)) end
+    local hasAction = C_ActionBar and C_ActionBar.HasAction or HasAction
+    local function snapshot()
+        local slots = {}
+        for slot = 1, 200 do
+            if hasAction(slot) then
+                local kind, id, subType = GetActionInfo(slot)
+                local name
+                if kind == "spell" then name = spellName(id)
+                elseif kind == "item" then name = itemName(id)
+                elseif kind == "macro" then name = GetMacroInfo(id)
+                end
+                slots[slot] = string.format("%s:%s:%s:%s", tostring(kind), tostring(id), tostring(subType), tostring(name))
+            end
+        end
+        local _, class = UnitClass("player")
+        local _, race = UnitRace("player")
+        ns.store("actionbars")[UnitName("player") .. "-" .. GetRealmName()] = {
+            class = class, race = race, level = UnitLevel("player"),
+            project = WOW_PROJECT_ID, time = date("%Y-%m-%d %H:%M"), slots = slots,
+        }
+    end
+    snapshot()
+    local frame = CreateFrame("Frame")
+    frame:RegisterEvent("PLAYER_LOGOUT")
+    frame:SetScript("OnEvent", snapshot)
+end)
