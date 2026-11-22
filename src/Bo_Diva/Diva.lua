@@ -37,7 +37,8 @@ local function booleanSetting(category, variable, key, tbl, name, default)
     return Settings.RegisterProxySetting(category, variable, Settings.VarType.Boolean, name, default, get, set)
 end
 
-local db -- BoDivaDB: { enabled, recent = { whisper partners, newest first }, log = { sends, newest first } }
+local db -- BoDivaDB: { enabled, recent = { whisper partners, newest first }, log = { sends, newest first },
+         --   channel = { [characterGUID] = { type, target } } }
 local owner = CreateFrame("Frame")
 local MAX_RECENT = 20
 -- Every send, so a mistake mid-encounter can be looked at later: about
@@ -310,6 +311,46 @@ local function followGroup()
     end
 end
 
+-- WoW starts every login and /reload in Say. So the channel is saved at
+-- logout (which a /reload also fires) per character, by GUID (Forever's
+-- UnitName gives only the first name), and set again at login. Unless the
+-- group changed meanwhile: a saved group channel I'm no longer in gives way
+-- to the one that fits now. Guild and channels aren't checked, as they may
+-- not be known yet at login; a wrong one says so on send.
+local GROUP_CHANNELS = { PARTY = true, RAID = true, INSTANCE_CHAT = true, SAY = true }
+
+local function saveChannel()
+    local guid = UnitGUID("player")
+    if not (db and guid) then return end
+    local box = editBox()
+    local chatType = box:GetChatType()
+    local saved = { type = chatType }
+    if chatType == "WHISPER" or chatType == "BN_WHISPER" then
+        saved.target = box:GetTellTarget()
+    elseif chatType == "CHANNEL" then
+        saved.target = box:GetChannelTarget()
+    end
+    db.channel = type(db.channel) == "table" and db.channel or {}
+    db.channel[guid] = saved
+end
+
+local function restoreChannel()
+    local saved = db.channel and db.channel[UnitGUID("player")]
+    local chatType = saved and saved.type
+    if not chatType or (GROUP_CHANNELS[chatType] and chatType ~= groupChannel()) then
+        chatType = groupChannel()
+    end
+    local box = editBox()
+    box:SetChatType(chatType)
+    box:SetStickyType(chatType)
+    if chatType == "WHISPER" or chatType == "BN_WHISPER" then
+        box:SetTellTarget(saved.target)
+    elseif chatType == "CHANNEL" then
+        box:SetChannelTarget(saved.target)
+    end
+    box:UpdateHeader()
+end
+
 local function options()
     local category = settingsSection("Diva")
     local setting = booleanSetting(category, "BoDiva_enabled", "enabled", db, "Enabled", true)
@@ -366,6 +407,10 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2)
     elseif event == "PLAYER_LOGIN" then
         followGroup()
         buildTerms()
+        -- a frame later, in case the chat frames set up their own Say after us
+        if enabled() then C_Timer.After(0, restoreChannel) end
+    elseif event == "PLAYER_LOGOUT" then
+        saveChannel()
     elseif event == "CHAT_MSG_WHISPER" or event == "CHAT_MSG_WHISPER_INFORM" then
         pushFront(db.recent, arg2, MAX_RECENT)
     elseif event:find("^CHAT_MSG_") then
@@ -382,7 +427,7 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2)
         followGroup()
     end
 end)
-for _, event in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "GROUP_ROSTER_UPDATE",
+for _, event in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_LOGOUT", "GROUP_ROSTER_UPDATE",
     "PLAYER_ENTERING_WORLD", "CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM", "CHAT_MSG_SAY", "CHAT_MSG_YELL",
     "CHAT_MSG_EMOTE", "CHAT_MSG_CHANNEL", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT",
     "PLAYER_SOFT_FRIEND_CHANGED", "QUEST_LOG_UPDATE", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE",
