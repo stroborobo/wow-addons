@@ -9,12 +9,13 @@ local RULES = {
         id = "fishingSound",
         situation = "fishing",
         action = ns.actions.cvars("fishingSound", {
+            -- the splash follows Sound Effects only; Gameplay Sound Effects
+            -- made no difference (tested in Forever, 22 Nov)
             Sound_SFXVolume = "1",
-            Sound_GameplaySFX = "1",
             Sound_EnableSoundWhenGameIsInBG = "1",
         }),
         label = "Louder effects while fishing",
-        tooltip = "Sound effects at full volume while Fishing channels, so the splash stands out; ambience and master stay.",
+        tooltip = "Sound Effects at full volume while Fishing channels, so the splash stands out; gameplay effects, ambience and master stay.",
     },
     {
         id = "combatHighlight",
