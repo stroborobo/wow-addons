@@ -31,6 +31,9 @@ Symlinks `src/*` into each client's `Interface/AddOns`, so edits show up after
   Diva picks the channel from a keyword at the start ("party, ...",
   "whisper Kaal ...", "reply ..."), follows your group, and opens or sends the
   chat on a key binding of your own (section "Diva").
+- **Déjà-vu** (Forever, `Bo_DejaVu`): friend and ignore lists shared by
+  all characters on the account, friend notes included. Removing someone on
+  one character removes them everywhere; who brought a friend in is kept.
 - **Reflex** (Forever): if this, then that. Situations (fishing, in combat,
   dead) are joined to actions (change sound or other console variables and
   put them back afterwards, switch the minimap tracking on again) by rules,
