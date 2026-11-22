@@ -31,7 +31,7 @@ function CreateSettingsListSectionHeaderInitializer() end
 -- a login reloads the addon state: only the saved variables carry over
 local function login(c, events)
   char = chars[c]
-  frames = {}; assert(loadfile("src/Bo_DejaVu/DejaVu.lua"))("Bo_DejaVu", {}); fire("ADDON_LOADED", "Bo_DejaVu")
+  frames = {}; assert(loadfile("wip/Bo_DejaVu/DejaVu.lua"))("Bo_DejaVu", {}); fire("ADDON_LOADED", "Bo_DejaVu")
   fire("PLAYER_LOGIN")
   for _, e in ipairs(events or { "FRIENDLIST_UPDATE", "IGNORELIST_UPDATE" }) do fire(e) end
   for _, e in ipairs(events or { "FRIENDLIST_UPDATE", "IGNORELIST_UPDATE" }) do fire(e) end -- the server answers our adds
