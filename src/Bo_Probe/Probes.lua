@@ -966,7 +966,11 @@ ns.add("friends", function()
     local guid = UnitGUID("player")
     if not guid then return end
     local start = GetTime()
-    local out = { name = UnitName("player"), events = {} }
+    -- Forever may run friends through Battle.net ("title friends") instead
+    -- of the per-character list; these say which system is on
+    local out = { name = UnitName("player"), events = {},
+        legacy = C_FriendList.IsLegacyFriendSystemEnabled and C_FriendList.IsLegacyFriendSystemEnabled(),
+        titleFriends = C_BattleNet and C_BattleNet.AreTitleFriendsEnabled and C_BattleNet.AreTitleFriendsEnabled() }
     ns.store("friends")[guid] = out
     local function sizes()
         return string.format("friends %d, ignores %d", C_FriendList.GetNumFriends(), C_FriendList.GetNumIgnores())
@@ -987,10 +991,9 @@ ns.add("friends", function()
             out.allies = "system off"
             return
         end
-        if not C_RecentAllies.IsRecentAllyDataReady() then
-            C_RecentAllies.TryRequestRecentAlliesData()
-            return
-        end
+        -- TryRequestRecentAlliesData is protected (ADDON_ACTION_FORBIDDEN in
+        -- Forever); the data comes once the game asks, RECENT_ALLIES_DATA_READY
+        if not C_RecentAllies.IsRecentAllyDataReady() then return end
         local list = C_RecentAllies.GetRecentAllies()
         local ally = list and list[1]
         if not ally then out.allies = "none"; return end
