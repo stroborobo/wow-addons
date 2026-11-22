@@ -1,4 +1,4 @@
--- Déjà-vu: the friend and ignore lists are the same on every character of the
+-- Deja-vu: the friend and ignore lists are the same on every character of the
 -- account, friend notes included. WoW keeps both per character; Battle.net
 -- friends are account-wide already and not touched.
 --
@@ -21,7 +21,7 @@
 -- with several realms.
 local ADDON = ...
 
-local PREFIX = "|cffbb99ffDéjà-vu:|r "
+local PREFIX = "|cffbb99ffDeja-vu:|r "
 local PENDING = 30 -- seconds an add of ours may take to show before it is tried again
 
 local db -- BoDejaVuDB: { friends = { [key] = entry }, ignores = { [key] = entry },
@@ -158,7 +158,7 @@ local function booleanSetting(category, variable, key, tbl, label, default)
 end
 
 local function options()
-    local category = settingsSection("Déjà-vu")
+    local category = settingsSection("Deja-vu")
     for _, item in ipairs({
         { "friends", "Share friends", "Friends and their notes are the same on every character." },
         { "ignores", "Share ignore list", "Ignored players are the same on every character." },

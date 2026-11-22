@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Category-enUS: Bo's stuff
-## Title: Déjà-vu
+## Title: Deja-vu
 ## Notes: Friend and ignore lists shared by all characters on the account, notes included
 ## Version: 0.1
 ## SavedVariables: BoDejaVuDB

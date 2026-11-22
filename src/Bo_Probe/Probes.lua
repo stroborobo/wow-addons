@@ -952,3 +952,67 @@ ns.add("weather", function()
         startWeather()
     end
 end)
+
+-- Friend lists for Deja-vu, the parts it assumes without having seen them:
+--   * events: which list events come after login, in what order and how
+--     many seconds in, with the list sizes at that moment (does
+--     IGNORELIST_UPDATE come at login, or only FRIENDLIST_UPDATE?)
+--   * friend: how GetFriendInfoByIndex spells a name (surname with space
+--     or hyphen?), and whether guid is there for offline friends too
+--   * allies: one Recent Allies entry's interactions (type, description,
+--     time), for a tooltip later
+-- Per character by GUID, the newest login only.
+ns.add("friends", function()
+    local guid = UnitGUID("player")
+    if not guid then return end
+    local start = GetTime()
+    local out = { name = UnitName("player"), events = {} }
+    ns.store("friends")[guid] = out
+    local function sizes()
+        return string.format("friends %d, ignores %d", C_FriendList.GetNumFriends(), C_FriendList.GetNumIgnores())
+    end
+    local function sample()
+        for i = 1, C_FriendList.GetNumFriends() do
+            local info = C_FriendList.GetFriendInfoByIndex(i)
+            if info then
+                out.friend = string.format("name %q, guid %s, connected %s, notes %d chars",
+                    tostring(info.name), info.guid and "yes" or "no", tostring(info.connected),
+                    #(info.notes or ""))
+                if not info.connected then return end -- an offline one says most
+            end
+        end
+    end
+    local function allies()
+        if not (C_RecentAllies and C_RecentAllies.IsSystemEnabled and C_RecentAllies.IsSystemEnabled()) then
+            out.allies = "system off"
+            return
+        end
+        if not C_RecentAllies.IsRecentAllyDataReady() then
+            C_RecentAllies.TryRequestRecentAlliesData()
+            return
+        end
+        local list = C_RecentAllies.GetRecentAllies()
+        local ally = list and list[1]
+        if not ally then out.allies = "none"; return end
+        local interactions = {}
+        for i, it in ipairs(ally.interactionData and ally.interactionData.interactions or {}) do
+            if i > 5 then break end
+            interactions[i] = string.format("%s | %s | %s", tostring(it.type), tostring(it.description),
+                it.timestamp and date("%Y-%m-%d %H:%M", it.timestamp) or "?")
+        end
+        out.allies = { count = #list, interactions = interactions }
+    end
+    local frame = CreateFrame("Frame")
+    for _, event in ipairs({ "FRIENDLIST_UPDATE", "IGNORELIST_UPDATE", "RECENT_ALLIES_DATA_READY" }) do
+        pcall(frame.RegisterEvent, frame, event)
+    end
+    frame:SetScript("OnEvent", function(_, event)
+        if #out.events < 20 then
+            out.events[#out.events + 1] = string.format("%.1f s %s: %s", GetTime() - start, event, sizes())
+        end
+        if event == "FRIENDLIST_UPDATE" then sample() end
+        allies()
+    end)
+    C_FriendList.ShowFriends()
+    allies()
+end)
