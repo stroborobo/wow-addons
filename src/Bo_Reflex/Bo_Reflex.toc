@@ -1,0 +1,11 @@
+## Interface: 16001
+## Category-enUS: Bo's stuff
+## Title: Reflex
+## Notes: If this, then that: in a situation (fishing, combat, after death) a setting changes, and comes back afterwards
+## Version: 0.1
+## SavedVariables: BoReflexDB
+
+Situations.lua
+Actions.lua
+Tracking.lua
+Rules.lua

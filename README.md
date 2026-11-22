@@ -31,9 +31,12 @@ Symlinks `src/*` into each client's `Interface/AddOns`, so edits show up after
   Diva picks the channel from a keyword at the start ("party, ...",
   "whisper Kaal ...", "reply ..."), follows your group, and opens or sends the
   chat on a key binding of your own (section "Diva").
-- **Fishy** (Forever): sound effects at full volume while Fishing channels,
-  so the bobber's splash stands out; ambience and master stay. The old
-  values come back afterwards, also after a disconnect mid-cast.
+- **Reflex** (Forever): if this, then that. Situations (fishing, in combat,
+  dead) are joined to actions (change sound or other console variables and
+  put them back afterwards, switch the minimap tracking on again) by rules,
+  each a checkbox in its options. Today: louder effects while fishing, self
+  highlight in combat, tracking back after death. A new rule is one line in
+  `src/Bo_Reflex/Rules.lua`.
 - **Probe**: a remote eye for an agent. It runs the snippets in
   `src/Bo_Probe/Probes.lua` at login and on `/probe` and saves what they log
   in its SavedVariables, which the client writes on `/reload` or logout.

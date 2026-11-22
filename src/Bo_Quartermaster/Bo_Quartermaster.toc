@@ -16,5 +16,4 @@ Store.lua
 Data.lua
 Consumables.lua
 Toggles.lua
-Tracking.lua
 Quartermaster.lua

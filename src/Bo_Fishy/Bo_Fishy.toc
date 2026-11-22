@@ -1,8 +1,0 @@
-## Interface: 16001
-## Category-enUS: Bo's stuff
-## Title: Fishy
-## Notes: Louder sound effects while fishing, so the bobber's splash stands out; ambience stays as it is
-## Version: 0.1
-## SavedVariables: BoFishyDB
-
-Fishy.lua
