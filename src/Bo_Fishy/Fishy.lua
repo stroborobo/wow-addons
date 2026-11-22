@@ -6,9 +6,10 @@
 -- disconnect or /reload mid-cast doesn't leave the boost on: the next login
 -- puts them back. A slider moved while fishing is overwritten by the restore.
 --
--- Fishing is recognised by the spell's name, so only the English client.
--- TODO(feat): match the spell id once Probe has it for every version.
-local FISHING = "Fishing"
+-- Fishing by spell id, so any client language works. 7620 is measured in
+-- Forever (Probe, every cast from 0P Fishy); the higher Classic ranks are
+-- remembered, in case Forever switches rank as the skill grows.
+local FISHING = { [7620] = true, [7731] = true, [7732] = true, [18248] = true }
 local RESTORE_DELAY = 1.5 -- seconds; a recast right after the catch keeps the boost
 
 -- cvar -> value while fishing; a cvar the client doesn't have is skipped
@@ -73,7 +74,7 @@ local function enabled()
 end
 
 local function isFishing(spellID)
-    return spellID and C_Spell.GetSpellName(spellID) == FISHING
+    return spellID and FISHING[spellID]
 end
 
 local pendingRestore -- timer between the channel's end and the restore
