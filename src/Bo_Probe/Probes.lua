@@ -902,3 +902,53 @@ ns.add("actionbars", function()
     frame:RegisterEvent("PLAYER_LOGOUT")
     frame:SetScript("OnEvent", snapshot)
 end)
+
+-- Weather for Reflex (volume by weather, WoW Addons note). Forever has
+-- C_Weather.GetCurrentWeather and WEATHER_CHANGED; what either carries is
+-- unknown. Measured silently while playing:
+--   * seen: "<event args> | <GetCurrentWeather returns>" -> count, so each
+--     distinct weather shows once with how often it came.
+--   * recent: the newest 60 changes with zone and subzone, to match a value
+--     to what was on screen (rain, snow, sandstorm).
+-- Also read at login, as "login", to see the value before any change.
+local weather = { started = false }
+
+local function startWeather()
+    local store = ns.store("weather")
+    store.seen = type(store.seen) == "table" and store.seen or {}
+    local function pack(...) return { n = select("#", ...), ... } end
+    local function show(t)
+        local parts = {}
+        for i = 1, t.n do parts[i] = tostring(t[i]) end
+        return table.concat(parts, ", ")
+    end
+    local function record(source, ...)
+        local args = show(pack(...))
+        local now
+        if C_Weather and C_Weather.GetCurrentWeather then
+            local result = pack(pcall(C_Weather.GetCurrentWeather))
+            now = result[1] and show(pack(select(2, unpack(result, 1, result.n))))
+                or "error " .. tostring(result[2])
+        else
+            now = "no C_Weather"
+        end
+        local key = string.format("%s(%s) | %s", source, args, now)
+        store.seen[key] = (store.seen[key] or 0) + 1
+        ns.remember(store, 60, key, GetZoneText(), GetSubZoneText())
+    end
+    record("login")
+    local frame = CreateFrame("Frame")
+    -- RegisterEvent errors on an event the client doesn't know
+    if pcall(frame.RegisterEvent, frame, "WEATHER_CHANGED") then
+        frame:SetScript("OnEvent", function(_, _, ...) record("WEATHER_CHANGED", ...) end)
+    else
+        ns.remember(store, 60, "no WEATHER_CHANGED")
+    end
+end
+
+ns.add("weather", function()
+    if not weather.started then
+        weather.started = true
+        startWeather()
+    end
+end)
