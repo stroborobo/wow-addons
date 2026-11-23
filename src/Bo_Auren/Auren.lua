@@ -472,7 +472,6 @@ local RANKS = {
 -- item IDs, from the WeakAuras and from memory
 local HEALTHSTONES = { 5512, 5511, 5509, 5510, 9421, 22103, 22104, 22105,
     19004, 19005, 19006, 19007, 19008, 19009, 19010, 19011, 19012, 19013 }
-local SOULSTONES = { 5232, 16892, 16893, 16895, 16896, 22116 }
 local MANA_GEMS = { 5514, 5513, 8007, 8008, 22044 }
 
 local function concat(...)
@@ -510,15 +509,24 @@ local function offHandWeapon()
     return loc == "INVTYPE_WEAPON" or loc == "INVTYPE_WEAPONOFFHAND"
 end
 
+-- A fishing pole needs no enchant: classID 2 (weapon), subclass 20.
+local function fishingPole()
+    local id = GetInventoryItemID("player", INVSLOT_MAINHAND)
+    local class, subclass = select(6, C_Item.GetItemInfoInstant(id))
+    return class == 2 and subclass == 20
+end
+
 -- A weapon without enchant (shaman imbues, rogue poisons); only with a
--- weapon in hand, and the off hand only where it counts.
+-- weapon in hand, not while fishing, and the off hand only where it counts.
 local function noEnchant(icon, withOffHand)
     return {
         icon = icon,
         events = { "UNIT_INVENTORY_CHANGED" },
         poll = 2,
         missing = function()
-            if not GetInventoryItemID("player", INVSLOT_MAINHAND) then return false end
+            if not GetInventoryItemID("player", INVSLOT_MAINHAND) or fishingPole() then
+                return false
+            end
             local enchant = C_PaperDollInfo.GetTemporaryEnchantmentInfo
             return not enchant(INVSLOT_MAINHAND)
                 or (withOffHand and offHandWeapon() and not enchant(INVSLOT_OFFHAND)) or false
@@ -561,7 +569,6 @@ local function classMissing(class)
     elseif class == "WARLOCK" then
         buff(idsOf(known, "Demon Skin", "Demon Armor", "Fel Armor"))
         if knowsAny("Create Healthstone") then check(noneInBags(HEALTHSTONES)) end
-        if knowsAny("Create Soulstone") then check(noneInBags(SOULSTONES)) end
         local summon = knowsAny("Summon Imp", "Summon Voidwalker", "Summon Succubus",
             "Summon Felhunter", "Summon Felguard")
         if summon then check(noPet(texture(summon))) end
@@ -574,7 +581,6 @@ local function classMissing(class)
         buff(idsOf(known, unpack(aspects)))
         if knowsAny("Call Pet") then check(noPet(texture("Call Pet"))) end
     elseif class == "SHAMAN" then
-        buff(idsOf(known, "Lightning Shield", "Water Shield"))
         local imbue = knowsAny("Rockbiter Weapon", "Flametongue Weapon", "Frostbrand Weapon",
             "Windfury Weapon")
         if imbue then check(noEnchant(texture(imbue), false)) end
