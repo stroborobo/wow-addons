@@ -187,10 +187,24 @@ local function timerBar(parent, x, ids, colors, stacks)
 end
 
 -- Tracked buffs: the old group of bars, at the spot the prototype tested.
+-- Everything hangs on the PlayerFrame, so it follows its scale, place and
+-- visibility. Offsets are measured on the health bar from a TBC screenshot.
+local function healthBars()
+    local content = PlayerFrame.PlayerFrameContent
+    local main = content and content.PlayerFrameContentMain
+    return main and main.HealthBarsContainer
+end
+
+-- Tracked buffs: the old group of bars, up right of the health bar.
 local function trackedBuffs(seals, holyShield)
-    local group = CreateFrame("Frame", "BoAurenTracked", UIParent)
+    local group = CreateFrame("Frame", "BoAurenTracked", PlayerFrame)
     group:SetSize(112, BAR_H)
-    group:SetPoint("BOTTOMLEFT", UIParent, "CENTER", 220, -60)
+    local bars = healthBars()
+    if bars then
+        group:SetPoint("BOTTOMLEFT", bars, "TOPRIGHT", 27, 96)
+    else
+        group:SetPoint("CENTER", PlayerFrame, "CENTER", 160, 110)
+    end
     if #seals > 0 then timerBar(group, 0, seals, YELLOW) end
     if #holyShield > 0 then timerBar(group, 37, holyShield, ORANGE,
         { max = 8, w = 16, h = 18, tint = { 1, 0.71, 0.04, 1 } }) end
@@ -207,9 +221,7 @@ local function sealBackground(sealsByName)
     local anchor = CreateFrame("Frame", "BoAurenSeal", PlayerFrame)
     anchor:SetFrameStrata("BACKGROUND")
     anchor:SetSize(50, 50)
-    local content = PlayerFrame.PlayerFrameContent
-    local bars = content and content.PlayerFrameContentMain
-        and content.PlayerFrameContentMain.HealthBarsContainer
+    local bars = healthBars()
     if bars then
         anchor:SetPoint("CENTER", bars, "TOP", 0, 28)
     else
@@ -295,7 +307,12 @@ local function missingBuffs(entries)
     for i, entry in ipairs(entries) do
         local f = CreateFrame("Frame", nil, PlayerFrame)
         f:SetSize(size + 2 * pad, size + 2 * pad)
-        f:SetPoint("CENTER", PlayerFrame, "TOPLEFT", -24 - (i - 1) * (size + space), 50)
+        local bars = healthBars()
+        if bars then
+            f:SetPoint("CENTER", bars, "TOPLEFT", -146 - (i - 1) * (size + space), 96)
+        else
+            f:SetPoint("CENTER", PlayerFrame, "TOPLEFT", -24 - (i - 1) * (size + space), 50)
+        end
         whenMissing(f, entry.ids, function(clip, cell)
             local icon = clip:CreateTexture(nil, "ARTWORK")
             icon:SetSize(size, size)
@@ -327,9 +344,56 @@ local function auraMissing(auraIds)
     end)
 end
 
+-- The target's creature type as a round badge at the TargetFrame's top
+-- right corner. Creature type is not secret, so this is plain addon code.
+local CREATURE = { -- English client: UnitCreatureType names
+    Beast = { atlas = "WildBattlePet", color = { 1, 0.09, 0 } },
+    Demon = { atlas = "DemonInvasion5", color = { 1, 1, 1 }, add = true },
+    Dragonkin = { atlas = "nameplates-icon-elite-silver", color = { 0, 1, 0.42 } },
+    Elemental = { file = 166125, color = { 0.68, 0.17, 1 }, add = true },
+    Giant = { file = "Interface\\PVPFrame\\Icons\\PVP-Banner-Emblem-34", color = { 0.78, 0.9, 1 }, add = true },
+    Humanoid = { atlas = "charactercreate-gendericon-female", color = { 0.04, 0.8, 1 }, add = true },
+    Mechanical = { atlas = "Mobile-Enginnering", color = { 0.83, 0.68, 0.67 }, add = true },
+    Undead = { file = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8", color = { 0.83, 0.49, 0.36 } },
+}
+
+local function creatureBadge()
+    local badge = CreateFrame("Frame", "BoAurenCreature", TargetFrame)
+    badge:SetSize(34, 34)
+    badge:SetPoint("CENTER", TargetFrame, "TOPRIGHT", -10, 0)
+    badge:SetFrameLevel(TargetFrame:GetFrameLevel() + 10)
+    local disc = badge:CreateTexture(nil, "BACKGROUND")
+    disc:SetSize(32, 32)
+    disc:SetPoint("CENTER")
+    disc:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+    disc:SetVertexColor(0.145, 0.137, 0.11, 1)
+    local ring = badge:CreateTexture(nil, "BORDER")
+    ring:SetAllPoints(badge)
+    ring:SetAtlas("MainPet-PetFamilyFrame")
+    ring:SetDesaturated(true)
+    local icon = badge:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(22, 22)
+    icon:SetPoint("CENTER")
+    icon:SetDesaturated(true)
+    local function update()
+        local kind = UnitExists("target") and CREATURE[UnitCreatureType("target") or ""]
+        badge:SetShown(kind and true or false)
+        if not kind then return end
+        if kind.atlas then icon:SetAtlas(kind.atlas) else icon:SetTexture(kind.file) end
+        icon:SetVertexColor(unpack(kind.color))
+        icon:SetBlendMode(kind.add and "ADD" or "BLEND")
+    end
+    badge:RegisterEvent("PLAYER_TARGET_CHANGED")
+    badge:RegisterUnitEvent("UNIT_NAME_UPDATE", "target")
+    badge:SetScript("OnEvent", update)
+    update()
+end
+
 -- Each part on its own: one that the client refuses must not take the
 -- others down, and must say so.
 local function build()
+    local ok, err = pcall(creatureBadge) -- every class
+    if not ok then print(PREFIX .. "|cffff6666creature badge failed|r: " .. tostring(err)) end
     if select(2, UnitClass("player")) ~= "PALADIN" then return end
     local seals = knownSpells(function(n) return n:find("^Seal of") end)
     local auras = knownSpells(function(n) return n:find(" Aura$") end)
