@@ -1153,3 +1153,127 @@ ns.add("secrets", function()
     levels()
     sample("login")
 end)
+
+-- Secret values, round 2. Round 1 showed: in combat GetAuraDataByIndex
+-- refuses tainted callers outright. Left to try: the UNIT_AURA payload and
+-- the functions keyed by aura instance ID, with IDs remembered before the
+-- fight or taken from the payload, and whether their results (secret or
+-- not) still drive widgets: a stack text, a status bar timer, a cooldown
+-- swipe, a status bar value and a curve-driven alpha. Store "secrets2".
+ns.add("secrets2", function()
+    local store = ns.store("secrets2")
+    local secret = issecretvalue or function() return false end
+    local function show(v)
+        if secret(v) then return "SECRET" end
+        if issecrettable and type(v) == "table" and issecrettable(v) then return "SECRETTABLE" end
+        return tostring(v)
+    end
+    -- "ok <first result>" or "error <message>"
+    local function call(fn, ...)
+        if not fn then return "missing", nil end
+        local r = { pcall(fn, ...) }
+        if not r[1] then return "error " .. tostring(r[2]):sub(1, 70), nil end
+        return "ok " .. show(r[2]), r[2]
+    end
+
+    local bar = CreateFrame("StatusBar", nil, UIParent)
+    bar:SetMinMaxValues(0, 8)
+    bar:Hide()
+    local timer = CreateFrame("StatusBar", nil, UIParent)
+    timer:Hide()
+    local cd = CreateFrame("Cooldown", nil, UIParent, "CooldownFrameTemplate")
+    cd:Hide()
+    local tex = UIParent:CreateTexture()
+    tex:Hide()
+    local text = UIParent:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    text:Hide()
+    local curve = C_CurveUtil.CreateCurve()
+    curve:SetType(Enum.LuaCurveType.Step)
+    curve:AddPoint(0, 0)
+    curve:AddPoint(3, 1)
+
+    -- every way to get at one aura instance and put it on screen
+    local function probeInstance(id)
+        local out = {}
+        local r, data = call(C_UnitAuras.GetAuraDataByAuraInstanceID, "player", id)
+        out[#out + 1] = "data " .. r
+        if type(data) == "table" and not (issecrettable and issecrettable(data)) then
+            out[#out + 1] = "spell " .. show(data.spellId) .. " apps " .. show(data.applications)
+            local apps = data.applications
+            out[#out + 1] = "bar " .. (call(bar.SetValue, bar, apps))
+            local cr, y = call(curve.Evaluate, curve, apps)
+            out[#out + 1] = "curve " .. cr
+            if cr:find("^ok") then out[#out + 1] = "alpha " .. (call(tex.SetAlpha, tex, y)) end
+        end
+        local tr, s = call(C_UnitAuras.GetAuraApplicationDisplayCount, "player", id, 1, 9)
+        out[#out + 1] = "count " .. tr
+        if tr:find("^ok") then out[#out + 1] = "setText " .. (call(text.SetText, text, s)) end
+        local dr, dur = call(C_UnitAuras.GetAuraDuration, "player", id)
+        out[#out + 1] = "duration " .. dr
+        if dr:find("^ok") then
+            out[#out + 1] = "timer " .. (call(timer.SetTimerDuration, timer, dur))
+            out[#out + 1] = "swipe " .. (call(cd.SetCooldownFromDurationObject, cd, dur))
+        end
+        out[#out + 1] = "expires " .. (call(C_UnitAuras.DoesAuraHaveExpirationTime, "player", id))
+        return table.concat(out, ", ")
+    end
+
+    local known = {} -- instance IDs seen out of combat
+    local function rememberIDs()
+        known = {}
+        local ok, ids = pcall(C_UnitAuras.GetUnitAuraInstanceIDs, "player", "HELPFUL")
+        if ok and type(ids) == "table" then
+            for _, id in ipairs(ids) do known[#known + 1] = id end
+        end
+    end
+
+    local inFight, fight, lines = false, 0, 0
+    local function sample(source, info)
+        if lines >= 12 then return end -- per fight, keeps the log readable
+        lines = lines + 1
+        local parts = { source, "fight " .. fight }
+        parts[#parts + 1] = "instanceIDs " .. (call(C_UnitAuras.GetUnitAuraInstanceIDs, "player", "HELPFUL"))
+        if info then
+            parts[#parts + 1] = "payload " .. show(info) .. " full " .. show(info.isFullUpdate)
+            local added = info.addedAuras
+            parts[#parts + 1] = "added " .. (added and (#added .. " " .. show(added)) or "none")
+            for i, a in ipairs(added or {}) do
+                if i > 3 then break end
+                if issecrettable and issecrettable(a) then
+                    parts[#parts + 1] = "a" .. i .. " SECRETTABLE"
+                else
+                    parts[#parts + 1] = string.format("a%d id %s spell %s apps %s name %s", i,
+                        show(a.auraInstanceID), show(a.spellId), show(a.applications), show(a.name))
+                    if not secret(a.auraInstanceID) then
+                        parts[#parts + 1] = "a" .. i .. " -> " .. probeInstance(a.auraInstanceID)
+                    end
+                end
+            end
+            local upd = info.updatedAuraInstanceIDs
+            if upd and upd[1] then
+                parts[#parts + 1] = "updated " .. show(upd[1]) .. " -> "
+                    .. (secret(upd[1]) and "skipped" or probeInstance(upd[1]))
+            end
+        end
+        if known[1] then parts[#parts + 1] = "known " .. known[1] .. " -> " .. probeInstance(known[1]) end
+        ns.remember(store, 60, unpack(parts))
+    end
+
+    local frame = CreateFrame("Frame")
+    frame:RegisterEvent("PLAYER_REGEN_DISABLED")
+    frame:RegisterEvent("PLAYER_REGEN_ENABLED")
+    frame:RegisterUnitEvent("UNIT_AURA", "player")
+    frame:SetScript("OnEvent", function(_, event, _, info)
+        if event == "PLAYER_REGEN_DISABLED" then
+            inFight, fight, lines = true, fight + 1, 0
+            C_Timer.After(0.5, function() sample("combat start") end)
+        elseif event == "PLAYER_REGEN_ENABLED" then
+            inFight = false
+            C_Timer.After(0.5, function() lines = 0; sample("combat end"); rememberIDs() end)
+        elseif event == "UNIT_AURA" then
+            if inFight then sample("aura in combat", info) else rememberIDs() end
+        end
+    end)
+    rememberIDs()
+    sample("login")
+end)
