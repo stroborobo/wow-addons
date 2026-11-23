@@ -13,8 +13,7 @@
 
 local PREFIX = "|cff88ccffAuren:|r "
 local REDOUBT = 20128 -- the buff; the talent is 20127
--- TODO(fix): buff ID remembered, not checked; the talent is 20177
-local RECKONING = 20178
+local RECKONING = 20182 -- the buff, as in the WeakAuras
 local PIP_ATLAS = "groupfinder-icon-role-micro-tank"
 local BAR_W, BAR_H = 10, 125
 local PIP_STEP = 12
@@ -22,7 +21,8 @@ local PIP_STEP = 12
 -- colours from the WeakAuras: top, bottom
 local BLUE = { CreateColor(0.29, 0.73, 1, 1), CreateColor(0, 0.51, 1, 1) }
 local YELLOW = { CreateColor(1, 1, 0.51, 1), CreateColor(1, 0.91, 0, 1) }
-local GREY = { CreateColor(0.85, 0.85, 0.85, 1), CreateColor(0.6, 0.6, 0.6, 1) }
+local ORANGE = { CreateColor(1, 0.71, 0, 1), CreateColor(1, 0.32, 0, 1) }
+local PURPLE = { CreateColor(0.93, 0, 1, 1), CreateColor(0.65, 0.07, 1, 1) }
 
 -- the glow behind the seal icon, per seal: r, g, b, a (WeakAuras values)
 local SEAL_TINT = {
@@ -119,7 +119,7 @@ end
 -- as in the WeakAuras. An invisible application bar grows with the
 -- charges; a clip frame follows its fill and reveals the bright pips.
 -- Dim pips mark the charges already used.
-local function pips(button, maxPips, w, h)
+local function pips(button, maxPips, w, h, atlas, tint)
     local column = CreateFrame("Frame", nil, button)
     column:SetSize(w, maxPips * PIP_STEP)
     column:SetPoint("BOTTOM", button, "BOTTOMLEFT", -3, 0)
@@ -138,17 +138,21 @@ local function pips(button, maxPips, w, h)
     for k = 1, maxPips do
         local y = 8 + (k - 1) * PIP_STEP
         local dim = column:CreateTexture(nil, "ARTWORK")
-        dim:SetAtlas(PIP_ATLAS)
+        dim:SetAtlas(atlas)
         dim:SetSize(w, h)
         dim:SetPoint("CENTER", column, "BOTTOM", 0, y)
         dim:SetDesaturated(true)
         dim:SetAlpha(0.3)
         -- lower pips on top: the next pip's sliver above the fill hides
         local bright = clip:CreateTexture(nil, "OVERLAY", nil, 7 - k)
-        bright:SetAtlas(PIP_ATLAS)
+        bright:SetAtlas(atlas)
         bright:SetSize(w, h)
         bright:SetPoint("CENTER", column, "BOTTOM", 0, y)
         bright:SetDesaturated(true)
+        if tint then
+            bright:SetVertexColor(unpack(tint))
+            bright:SetBlendMode("ADD")
+        end
     end
     -- hidden without charges, and the clip with it
     button:SetApplicationBar(bar, { minApplications = 1, maxApplications = maxPips })
@@ -176,7 +180,9 @@ local function timerBar(parent, x, ids, colors, stacks)
         spark:SetPoint("CENTER", bar:GetStatusBarTexture(), "TOP")
         border(button, 0.45)
         button:SetDurationBar(bar, { direction = Enum.StatusBarTimerDirection.RemainingTime })
-        if stacks then pips(button, stacks.max, stacks.w, stacks.h) end
+        if stacks then
+            pips(button, stacks.max, stacks.w, stacks.h, stacks.atlas or PIP_ATLAS, stacks.tint)
+        end
     end)
 end
 
@@ -186,9 +192,11 @@ local function trackedBuffs(seals, holyShield)
     group:SetSize(112, BAR_H)
     group:SetPoint("BOTTOMLEFT", UIParent, "CENTER", 220, -60)
     if #seals > 0 then timerBar(group, 0, seals, YELLOW) end
-    if #holyShield > 0 then timerBar(group, 37, holyShield, GREY, { max = 8, w = 16, h = 18 }) end
+    if #holyShield > 0 then timerBar(group, 37, holyShield, ORANGE,
+        { max = 8, w = 16, h = 18, tint = { 1, 0.71, 0.04, 1 } }) end
     timerBar(group, 69, { REDOUBT }, BLUE, { max = 5, w = 14, h = 16 })
-    timerBar(group, 101, { RECKONING }, GREY, { max = 4, w = 18, h = 20 })
+    timerBar(group, 101, { RECKONING }, PURPLE,
+        { max = 4, w = 18, h = 20, atlas = "Ammunition", tint = { 1, 0.07, 0.81, 1 } })
 end
 
 -- Seal BG: the active seal's icon behind the PlayerFrame, with a ring and
@@ -279,19 +287,27 @@ local function pulse(region)
 end
 
 -- Missing buffs: a row of icons above the PlayerFrame's left edge, growing
--- left. Places are fixed: which icon shows depends on secret state, so the
--- row can't close its gaps.
+-- left, each in Blizzard's proc glow as in TBC. Places are fixed: which
+-- icon shows depends on secret state, so the row can't close its gaps.
+-- The cell is larger than the icon, so the clip leaves room for the glow.
 local function missingBuffs(entries)
-    local size, space = 40, 8
+    local size, space, pad = 40, 8, 10
     for i, entry in ipairs(entries) do
-        local f = CreateFrame("Frame", nil, UIParent)
-        f:SetSize(size, size)
-        f:SetPoint("BOTTOMRIGHT", PlayerFrame, "TOPLEFT", -(i - 1) * (size + space), 30)
+        local f = CreateFrame("Frame", nil, PlayerFrame)
+        f:SetSize(size + 2 * pad, size + 2 * pad)
+        f:SetPoint("CENTER", PlayerFrame, "TOPLEFT", -24 - (i - 1) * (size + space), 50)
         whenMissing(f, entry.ids, function(clip, cell)
             local icon = clip:CreateTexture(nil, "ARTWORK")
-            icon:SetAllPoints(cell)
+            icon:SetSize(size, size)
+            icon:SetPoint("CENTER", cell, "CENTER")
             icon:SetTexture(C_Spell.GetSpellTexture(entry.ids[1]))
-            pulse(icon)
+            local glow = CreateFrame("Frame", nil, clip, "ActionButtonSpellAlertTemplate")
+            glow:SetSize(size * 1.4, size * 1.4)
+            glow:SetPoint("CENTER", icon, "CENTER")
+            glow.ProcStartFlipbook:SetAlpha(0)
+            glow.animationPlaying = true -- the template restarts the loop on show
+            glow:Show()
+            glow.ProcLoop:Play()
         end)
     end
 end
