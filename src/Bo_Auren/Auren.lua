@@ -1,38 +1,77 @@
--- Auren, prototype. In combat Forever hides aura data from addons (secret
--- values), so nothing here reads a buff. Blizzard's CustomAuraContainer
--- does: the addon names buffs by spell ID and hands over its own widgets,
--- Blizzard's secure code fills them and shows the button only while the
--- buff is there. Idea from Musca Auras (GPL-2); no code taken from it.
+-- Auren: my TBC WeakAuras for the Paladin, rebuilt for Forever. In combat
+-- Forever hides aura data from addons (secret values), so nothing here
+-- reads a buff. Blizzard's CustomAuraContainer does: the addon names buffs
+-- by spell ID and hands over its own widgets, Blizzard's secure code fills
+-- them and shows the button only while the buff is there. Idea from Musca
+-- Auras (GPL-2); no code taken from it.
 --
--- Prototype: several variants side by side, each labelled, to see in
--- combat which ones work. Containers are built out of combat only.
+-- Not possible this way: anything keyed to the time left (the old "under
+-- 60 s", "last 7 s" glows). The container offers only Blizzard's own
+-- pandemic window, no thresholds of ours.
+--
+-- Containers are built out of combat only, once at login.
 
 local PREFIX = "|cff88ccffAuren:|r "
 local REDOUBT = 20128 -- the buff; the talent is 20127
-local RIGHTEOUS_FURY = 25780
+-- TODO(fix): buff ID remembered, not checked; the talent is 20177
+local RECKONING = 20178
 local PIP_ATLAS = "groupfinder-icon-role-micro-tank"
-local MAX_PIPS = 5 -- Redoubt has 5 charges
-local BAR_W, BAR_H = 10, 125 -- the WeakAuras bars
-local PIP_W, PIP_H = 14, 16
-local COLUMN = 34 -- space between variants
+local BAR_W, BAR_H = 10, 125
+local PIP_STEP = 12
 
 -- colours from the WeakAuras: top, bottom
 local BLUE = { CreateColor(0.29, 0.73, 1, 1), CreateColor(0, 0.51, 1, 1) }
 local YELLOW = { CreateColor(1, 1, 0.51, 1), CreateColor(1, 0.91, 0, 1) }
+local GREY = { CreateColor(0.85, 0.85, 0.85, 1), CreateColor(0.6, 0.6, 0.6, 1) }
 
-local root = CreateFrame("Frame", "BoAurenRoot", UIParent)
-root:SetSize(1, 1)
-root:SetPoint("CENTER", UIParent, "CENTER", 220, -60)
+-- the glow behind the seal icon, per seal: r, g, b, a (WeakAuras values)
+local SEAL_TINT = {
+    ["Seal of Righteousness"] = { 0, 1, 0.82, 0.61 },
+    ["Seal of the Crusader"] = { 1, 0.52, 0.04, 0.6 },
+    ["Seal of Light"] = { 1, 1, 0, 0.63 },
+    ["Seal of Wisdom"] = { 0, 0.43, 1, 1 },
+}
+local SEAL_TINT_OTHER = { 1, 1, 1, 0.6 }
 
--- A labelled slot for one variant, column i, given size.
-local function place(i, name, width, height)
-    local f = CreateFrame("Frame", nil, root)
-    f:SetSize(width, height)
-    f:SetPoint("BOTTOMLEFT", root, "BOTTOMLEFT", (i - 1) * COLUMN, 0)
-    local text = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    text:SetPoint("TOP", f, "BOTTOM", 0, -2)
-    text:SetText(name)
-    return f
+-- Spell IDs of the spells this character knows, by name. Self-cast buffs
+-- carry the ID of the rank cast. Returns name -> list of IDs.
+local function knownSpells(match)
+    local found = {}
+    for line = 1, C_SpellBook.GetNumSpellBookSkillLines() do
+        local skill = C_SpellBook.GetSpellBookSkillLineInfo(line)
+        if skill then
+            for index = skill.itemIndexOffset + 1, skill.itemIndexOffset + skill.numSpellBookItems do
+                local info = C_SpellBook.GetSpellBookItemInfo(index, Enum.SpellBookSpellBank.Player)
+                if info and info.spellID and info.name and match(info.name) then
+                    found[info.name] = found[info.name] or {}
+                    table.insert(found[info.name], info.spellID)
+                end
+            end
+        end
+    end
+    return found
+end
+
+local function idsOf(byName, ...)
+    local ids = {}
+    for _, name in ipairs({ ... }) do
+        for _, id in ipairs(byName[name] or {}) do ids[#ids + 1] = id end
+    end
+    return ids
+end
+
+local function allIds(byName)
+    local ids = {}
+    for _, list in pairs(byName) do
+        for _, id in ipairs(list) do ids[#ids + 1] = id end
+    end
+    return ids
+end
+
+local function spellSet(ids)
+    local set = {}
+    for _, id in ipairs(ids) do set[id] = true end
+    return set
 end
 
 local function border(frame, alpha)
@@ -46,20 +85,22 @@ local function border(frame, alpha)
     end
 end
 
-local function spellSet(ids)
-    local set = {}
-    for _, id in ipairs(ids) do set[id] = true end
-    return set
+local function fadeIn(button)
+    local group = button:CreateAnimationGroup()
+    local alpha = group:CreateAnimation("Alpha")
+    alpha:SetFromAlpha(0)
+    alpha:SetToAlpha(1)
+    alpha:SetDuration(0.3)
+    button:AddAuraShownAnimation(group)
 end
 
--- One aura slot on `parent`: the button covers the parent and exists only
--- while one of the spells is on the player. `build(button)` adds the
--- widgets and binds them.
-local function slot(parent, ids, build)
-    local c = CreateFrame("AuraContainer", nil, parent, "CustomAuraContainerTemplate")
+-- One aura slot covering `frame`: the button exists only while one of the
+-- spells is on the player. `build(button)` adds the widgets and binds them.
+local function slot(frame, ids, build)
+    local c = CreateFrame("AuraContainer", nil, frame, "CustomAuraContainerTemplate")
     c:SetEnabled(false) -- the client wants changes with the container off
     c:SetAuraProcessingPolicy(CustomAuraContainerAuraProcessingPolicy.None)
-    c:SetAllPoints(parent)
+    c:SetAllPoints(frame)
     pcall(c.EnableMouse, c, false)
     c:AddAuraSlot("aura", "HELPFUL", {
         candidateFilters = { includeSpellIDs = spellSet(ids) },
@@ -74,88 +115,50 @@ local function slot(parent, ids, build)
     return c
 end
 
-local function dimPip(button, offsetY)
-    local t = button:CreateTexture(nil, "BACKGROUND")
-    t:SetAtlas(PIP_ATLAS)
-    t:SetSize(PIP_W, PIP_H)
-    t:SetPoint("BOTTOM", button, "BOTTOM", 0, offsetY)
-    t:SetDesaturated(true)
-    t:SetAlpha(0.3)
-    return t
-end
-
-local function brightPip(parent, anchor, offsetY)
-    local t = parent:CreateTexture(nil, "ARTWORK")
-    t:SetAtlas(PIP_ATLAS)
-    t:SetSize(PIP_W, PIP_H)
-    t:SetPoint("BOTTOM", anchor, "BOTTOM", 0, offsetY)
-    return t
-end
-
--- A: one container per pip. Blizzard shows an application bar only while
--- the stack count reaches its minimum, so pip k is a bar with minimum k
--- that only carries the pip texture.
-local function variantGates(i)
-    local f = place(i, "A", PIP_W, MAX_PIPS * PIP_H)
-    for k = 1, MAX_PIPS do
-        local cell = CreateFrame("Frame", nil, f)
-        cell:SetSize(PIP_W, PIP_H)
-        cell:SetPoint("BOTTOM", f, "BOTTOM", 0, (k - 1) * PIP_H)
-        slot(cell, { REDOUBT }, function(button)
-            dimPip(button, 0)
-            local bar = CreateFrame("StatusBar", nil, button)
-            bar:SetAllPoints(button)
-            brightPip(bar, bar, 0)
-            button:SetApplicationBar(bar, { minApplications = k, maxApplications = MAX_PIPS })
-        end)
+-- Stack pips over the bar's left edge, one per charge from the bottom up,
+-- as in the WeakAuras. An invisible application bar grows with the
+-- charges; a clip frame follows its fill and reveals the bright pips.
+-- Dim pips mark the charges already used.
+local function pips(button, maxPips, w, h)
+    local column = CreateFrame("Frame", nil, button)
+    column:SetSize(w, maxPips * PIP_STEP)
+    column:SetPoint("BOTTOM", button, "BOTTOMLEFT", -3, 0)
+    local bar = CreateFrame("StatusBar", nil, column)
+    bar:SetAllPoints(column)
+    bar:SetOrientation("VERTICAL")
+    bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+    bar:GetStatusBarTexture():SetVertexColor(1, 1, 1, 0)
+    local clip = CreateFrame("Frame", nil, bar, "DisableUntrustedLayoutScriptsTemplate")
+    clip:SetClipsChildren(true)
+    clip:SetPoint("BOTTOMLEFT", column, "BOTTOMLEFT", 0, -h)
+    clip:SetPoint("BOTTOMRIGHT", column, "BOTTOMRIGHT", 0, -h)
+    -- the fill ends at charges * PIP_STEP; the top pip reaches h / 2 - 4
+    -- above that (its centre sits 8 above the bottom of its step)
+    clip:SetPoint("TOP", bar:GetStatusBarTexture(), "TOP", 0, h / 2 - 4)
+    for k = 1, maxPips do
+        local y = 8 + (k - 1) * PIP_STEP
+        local dim = column:CreateTexture(nil, "ARTWORK")
+        dim:SetAtlas(PIP_ATLAS)
+        dim:SetSize(w, h)
+        dim:SetPoint("CENTER", column, "BOTTOM", 0, y)
+        dim:SetDesaturated(true)
+        dim:SetAlpha(0.3)
+        -- lower pips on top: the next pip's sliver above the fill hides
+        local bright = clip:CreateTexture(nil, "OVERLAY", nil, 7 - k)
+        bright:SetAtlas(PIP_ATLAS)
+        bright:SetSize(w, h)
+        bright:SetPoint("CENTER", column, "BOTTOM", 0, y)
+        bright:SetDesaturated(true)
     end
+    -- hidden without charges, and the clip with it
+    button:SetApplicationBar(bar, { minApplications = 1, maxApplications = maxPips })
 end
 
--- B: one invisible bar grows with the stacks; a clip frame follows its
--- fill and reveals the bright pips stacked inside it.
-local function variantClip(i)
-    local f = place(i, "B", PIP_W, MAX_PIPS * PIP_H)
-    slot(f, { REDOUBT }, function(button)
-        local bar = CreateFrame("StatusBar", nil, button)
-        bar:SetAllPoints(button)
-        bar:SetOrientation("VERTICAL")
-        bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
-        bar:GetStatusBarTexture():SetVertexColor(1, 1, 1, 0)
-        local clip = CreateFrame("Frame", nil, button, "DisableUntrustedLayoutScriptsTemplate")
-        clip:SetClipsChildren(true)
-        clip:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT")
-        clip:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT")
-        clip:SetPoint("TOP", bar:GetStatusBarTexture(), "TOP")
-        for k = 1, MAX_PIPS do
-            dimPip(button, (k - 1) * PIP_H)
-            brightPip(clip, button, (k - 1) * PIP_H)
-        end
-        button:SetApplicationBar(bar, { minApplications = 0, maxApplications = MAX_PIPS })
-    end)
-end
-
--- C: the stack count as text; a rule formatter turns each count into a
--- column of pip icons.
-local function variantText(i)
-    local f = place(i, "C", PIP_W + 4, MAX_PIPS * PIP_H)
-    slot(f, { REDOUBT }, function(button)
-        local fs = button:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        fs:SetPoint("BOTTOM", button, "BOTTOM")
-        fs:SetJustifyV("BOTTOM")
-        local pip = "|A:" .. PIP_ATLAS .. ":" .. PIP_H .. ":" .. PIP_W .. "|a"
-        local rules = { { threshold = 0, format = "" } }
-        for k = 1, MAX_PIPS do
-            rules[#rules + 1] = { threshold = k, format = strtrim(string.rep(pip .. "\n", k)) }
-        end
-        local formatter = C_StringUtil.CreateNumericRuleFormatter()
-        formatter:SetBreakpoints(rules)
-        button:SetApplicationCount(fs, { formatter = formatter })
-    end)
-end
-
--- D, E: a vertical timer bar in the WeakAuras look.
-local function durationBar(i, name, ids, colors)
-    local f = place(i, name, BAR_W, BAR_H)
+-- A vertical timer bar in the WeakAuras look, optionally with stack pips.
+local function timerBar(parent, x, ids, colors, stacks)
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetSize(BAR_W, BAR_H)
+    f:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", x, 0)
     slot(f, ids, function(button)
         local bg = button:CreateTexture(nil, "BACKGROUND")
         bg:SetAllPoints(button)
@@ -173,80 +176,158 @@ local function durationBar(i, name, ids, colors)
         spark:SetPoint("CENTER", bar:GetStatusBarTexture(), "TOP")
         border(button, 0.45)
         button:SetDurationBar(bar, { direction = Enum.StatusBarTimerDirection.RemainingTime })
+        if stacks then pips(button, stacks.max, stacks.w, stacks.h) end
     end)
 end
 
--- F: an icon only while the buff is missing. A one-frame aura group sizes
--- its container to the button while the buff is there and shrinks to 1x1
--- without it; a clip frame starting at the container's right edge then
--- spans the slot and shows the icon.
-local function variantMissing(i, id)
-    local size = 32
-    local f = place(i, "F", size, size)
-    local c = CreateFrame("AuraContainer", nil, f, "CustomAuraContainerTemplate")
+-- Tracked buffs: the old group of bars, at the spot the prototype tested.
+local function trackedBuffs(seals, holyShield)
+    local group = CreateFrame("Frame", "BoAurenTracked", UIParent)
+    group:SetSize(112, BAR_H)
+    group:SetPoint("CENTER", UIParent, "CENTER", 220, -60)
+    if #seals > 0 then timerBar(group, 0, seals, YELLOW) end
+    if #holyShield > 0 then timerBar(group, 37, holyShield, GREY, { max = 8, w = 16, h = 18 }) end
+    timerBar(group, 69, { REDOUBT }, BLUE, { max = 5, w = 14, h = 16 })
+    timerBar(group, 101, { RECKONING }, GREY, { max = 4, w = 18, h = 20 })
+end
+
+-- Seal BG: the active seal's icon behind the PlayerFrame, with a ring and
+-- a glow tinted per seal. One slot per seal; only one seal is ever on.
+local function sealBackground(sealsByName)
+    local anchor = CreateFrame("Frame", "BoAurenSeal", UIParent)
+    anchor:SetFrameStrata("BACKGROUND")
+    anchor:SetSize(50, 50)
+    anchor:SetPoint("CENTER", PlayerFrame, "CENTER", 50, 40)
+    for name, ids in pairs(sealsByName) do
+        local tint = SEAL_TINT[name] or SEAL_TINT_OTHER
+        slot(anchor, ids, function(button)
+            local ring = button:CreateTexture(nil, "BACKGROUND", nil, 0)
+            ring:SetAtlas("ChallengeMode-KeystoneSlotFrameGlow")
+            ring:SetSize(120, 120)
+            ring:SetPoint("CENTER")
+            ring:SetDesaturated(true)
+            ring:SetVertexColor(0.72, 0.72, 0.72, 1)
+            local glow = button:CreateTexture(nil, "BACKGROUND", nil, 1)
+            glow:SetAtlas("BossBanner-RedFlash")
+            glow:SetSize(160, 160)
+            glow:SetPoint("CENTER")
+            glow:SetDesaturated(true)
+            glow:SetBlendMode("ADD")
+            glow:SetVertexColor(unpack(tint))
+            local icon = button:CreateTexture(nil, "ARTWORK")
+            icon:SetAllPoints(button)
+            icon:SetTexCoord(0.125, 0.875, 0.125, 0.875)
+            icon:SetBlendMode("ADD")
+            button:SetIcon(icon)
+            fadeIn(button)
+        end)
+    end
+end
+
+-- An icon only while none of the spells is on the player. A one-frame aura
+-- group sizes its container to the button while a buff is there and
+-- shrinks to 1x1 without it; a clip frame starting at the container's
+-- right edge then spans the slot and shows the icon.
+local function whenMissing(frame, ids, show)
+    local w, h = frame:GetSize()
+    local c = CreateFrame("AuraContainer", nil, frame, "CustomAuraContainerTemplate")
     c:SetEnabled(false)
     c:SetAuraProcessingPolicy(CustomAuraContainerAuraProcessingPolicy.None)
     c:SetSize(1, 1)
-    c:SetPoint("TOPLEFT", f, "TOPLEFT")
+    c:SetPoint("TOPLEFT", frame, "TOPLEFT")
     pcall(c.EnableMouse, c, false)
     c:AddAuraGroup("present", "HELPFUL", {
         maxFrameCount = 1,
-        candidateFilters = { includeSpellIDs = spellSet({ id }) },
-        layout = { elementWidth = size + 1, elementHeight = size },
+        candidateFilters = { includeSpellIDs = spellSet(ids) },
+        layout = { elementWidth = w + 1, elementHeight = h },
         initializeFrame = function(button)
-            button:SetSize(size + 1, size)
+            button:SetSize(w + 1, h)
             button:EnableMouse(false)
         end,
     })
     c:SetUnit("player")
     c:SetEnabled(true)
-    local clip = CreateFrame("Frame", nil, f, "DisableUntrustedLayoutScriptsTemplate")
+    local clip = CreateFrame("Frame", nil, frame, "DisableUntrustedLayoutScriptsTemplate")
     clip:SetClipsChildren(true)
     clip:SetPoint("TOPLEFT", c, "TOPRIGHT", -1, 0)
-    clip:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT")
-    local icon = clip:CreateTexture(nil, "ARTWORK")
-    icon:SetSize(size, size)
-    icon:SetPoint("TOPLEFT", f, "TOPLEFT")
-    icon:SetTexture(C_Spell.GetSpellTexture(id))
+    clip:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT")
+    show(clip, frame)
 end
 
--- Seal auras carry the seal's spell ID; the ranks this character knows.
-local function sealIDs()
-    local ids = {}
-    for line = 1, C_SpellBook.GetNumSpellBookSkillLines() do
-        local skill = C_SpellBook.GetSpellBookSkillLineInfo(line)
-        if skill then
-            for index = skill.itemIndexOffset + 1, skill.itemIndexOffset + skill.numSpellBookItems do
-                local info = C_SpellBook.GetSpellBookItemInfo(index, Enum.SpellBookSpellBank.Player)
-                if info and info.spellID and info.name and info.name:find("^Seal of") then
-                    ids[#ids + 1] = info.spellID
-                end
-            end
-        end
+local function pulse(region)
+    local group = region:CreateAnimationGroup()
+    group:SetLooping("BOUNCE")
+    local alpha = group:CreateAnimation("Alpha")
+    alpha:SetFromAlpha(1)
+    alpha:SetToAlpha(0.35)
+    alpha:SetDuration(0.8)
+    group:Play()
+end
+
+-- Missing buffs: a row of icons above the PlayerFrame's left edge, growing
+-- left. Places are fixed: which icon shows depends on secret state, so the
+-- row can't close its gaps.
+local function missingBuffs(entries)
+    local size, space = 40, 8
+    for i, entry in ipairs(entries) do
+        local f = CreateFrame("Frame", nil, UIParent)
+        f:SetSize(size, size)
+        f:SetPoint("BOTTOMRIGHT", PlayerFrame, "TOPLEFT", -(i - 1) * (size + space), 30)
+        whenMissing(f, entry.ids, function(clip, cell)
+            local icon = clip:CreateTexture(nil, "ARTWORK")
+            icon:SetAllPoints(cell)
+            icon:SetTexture(C_Spell.GetSpellTexture(entry.ids[1]))
+            pulse(icon)
+        end)
     end
-    return ids
 end
 
--- Each variant on its own: one that the client refuses must not take the
+-- No Paladin aura on: an orange glow pulsing at the stance bar.
+local function auraMissing(auraIds)
+    local f = CreateFrame("Frame", nil, UIParent)
+    f:SetSize(128, 244)
+    f:SetPoint("CENTER", StanceBar, "CENTER")
+    whenMissing(f, auraIds, function(clip, cell)
+        local glow = clip:CreateTexture(nil, "ARTWORK")
+        glow:SetAllPoints(cell)
+        glow:SetAtlas("BonusChest-OrangeGlow-Wide")
+        glow:SetBlendMode("ADD")
+        glow:SetVertexColor(1, 0.91, 0.69, 1)
+        pulse(glow)
+    end)
+end
+
+-- Each part on its own: one that the client refuses must not take the
 -- others down, and must say so.
 local function build()
-    local variants = {
-        { "A pips per container", function() variantGates(1) end },
-        { "B pips by clip", function() variantClip(2) end },
-        { "C pips as text", function() variantText(3) end },
-        { "D Redoubt timer bar", function() durationBar(4, "D", { REDOUBT }, BLUE) end },
-        { "E Seal timer bar", function() durationBar(5, "E", sealIDs(), YELLOW) end },
-        { "F Righteous Fury missing", function() variantMissing(6, RIGHTEOUS_FURY) end },
+    if select(2, UnitClass("player")) ~= "PALADIN" then return end
+    local seals = knownSpells(function(n) return n:find("^Seal of") end)
+    local auras = knownSpells(function(n) return n:find(" Aura$") end)
+    local others = knownSpells(function(n)
+        return n == "Righteous Fury" or n == "Holy Shield" or n:find("Blessing of")
+    end)
+    local blessing = idsOf(others, "Blessing of Might", "Blessing of Wisdom",
+        "Greater Blessing of Might", "Greater Blessing of Wisdom")
+    local sanctuary = idsOf(others, "Blessing of Sanctuary", "Greater Blessing of Sanctuary")
+    local missing = {}
+    for _, ids in ipairs({ idsOf(others, "Righteous Fury"), blessing, sanctuary }) do
+        if #ids > 0 then missing[#missing + 1] = { ids = ids } end
+    end
+    local parts = {
+        { "tracked buffs", function() trackedBuffs(allIds(seals), idsOf(others, "Holy Shield")) end },
+        { "seal background", function() sealBackground(seals) end },
+        { "missing buffs", function() missingBuffs(missing) end },
+        { "aura missing", function() if next(auras) then auraMissing(allIds(auras)) end end },
     }
-    for _, v in ipairs(variants) do
-        local ok, err = pcall(v[2])
-        if not ok then print(PREFIX .. "|cffff6666" .. v[1] .. " failed|r: " .. tostring(err)) end
+    for _, part in ipairs(parts) do
+        local ok, err = pcall(part[2])
+        if not ok then print(PREFIX .. "|cffff6666" .. part[1] .. " failed|r: " .. tostring(err)) end
     end
 end
 
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("PLAYER_LOGIN")
-frame:SetScript("OnEvent", function(self, event)
+frame:SetScript("OnEvent", function(self)
     if InCombatLockdown() then
         self:RegisterEvent("PLAYER_REGEN_ENABLED")
         return
