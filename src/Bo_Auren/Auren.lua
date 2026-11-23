@@ -306,8 +306,10 @@ local function build()
     local others = knownSpells(function(n)
         return n == "Righteous Fury" or n == "Holy Shield" or n:find("Blessing of")
     end)
+    -- one blessing of mine at a time: any of them fills the slot
     local blessing = idsOf(others, "Blessing of Might", "Blessing of Wisdom",
-        "Greater Blessing of Might", "Greater Blessing of Wisdom")
+        "Blessing of Kings", "Greater Blessing of Might",
+        "Greater Blessing of Wisdom", "Greater Blessing of Kings")
     local sanctuary = idsOf(others, "Blessing of Sanctuary", "Greater Blessing of Sanctuary")
     local missing = {}
     for _, ids in ipairs({ idsOf(others, "Righteous Fury"), blessing, sanctuary }) do
