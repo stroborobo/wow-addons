@@ -17,12 +17,25 @@ local RECKONING = 20182 -- the buff, as in the WeakAuras
 local PIP_ATLAS = "groupfinder-icon-role-micro-tank"
 local BAR_W, BAR_H = 10, 125
 local PIP_STEP = 12
+-- the pip atlas draws smaller in Forever than in TBC; measured on screenshots
+local PIP_ZOOM = 1.3
+-- Sizes are the WeakAuras values, but the Forever PlayerFrame is smaller
+-- next to them than the TBC one was: everything on the PlayerFrame shrinks
+-- by this (measured against the health bar's width), offsets stay put.
+local SCALE = 0.8
+
+-- The WeakAuras bar texture "Clean" darkened its colours; it's not in
+-- Forever, so the plain white texture gets muted colours instead.
+local function muted(r, g, b)
+    local k = 0.85
+    return CreateColor(r * k, g * k, b * k, 1)
+end
 
 -- colours from the WeakAuras: top, bottom
-local BLUE = { CreateColor(0.29, 0.73, 1, 1), CreateColor(0, 0.51, 1, 1) }
-local YELLOW = { CreateColor(1, 1, 0.51, 1), CreateColor(1, 0.91, 0, 1) }
-local ORANGE = { CreateColor(1, 0.71, 0, 1), CreateColor(1, 0.32, 0, 1) }
-local PURPLE = { CreateColor(0.93, 0, 1, 1), CreateColor(0.65, 0.07, 1, 1) }
+local BLUE = { muted(0.29, 0.73, 1), muted(0, 0.51, 1) }
+local YELLOW = { muted(1, 1, 0.51), muted(1, 0.91, 0) }
+local ORANGE = { muted(1, 0.71, 0), muted(1, 0.32, 0) }
+local PURPLE = { muted(0.93, 0, 1), muted(0.65, 0.07, 1) }
 
 -- the glow behind the seal icon, per seal: r, g, b, a (WeakAuras values)
 local SEAL_TINT = {
@@ -74,14 +87,18 @@ local function spellSet(ids)
     return set
 end
 
+-- A 2 px frame; the sides stop short of top and bottom, so the
+-- translucent corners aren't drawn twice and don't show brighter.
 local function border(frame, alpha)
-    for _, side in ipairs({ { "TOPLEFT", "TOPRIGHT", 0, 2 }, { "BOTTOMLEFT", "BOTTOMRIGHT", 0, 2 },
-        { "TOPLEFT", "BOTTOMLEFT", 2, 0 }, { "TOPRIGHT", "BOTTOMRIGHT", 2, 0 } }) do
+    for _, side in ipairs({ { "TOPLEFT", 0, 0, "TOPRIGHT", 0, 0, nil, 2 },
+        { "BOTTOMLEFT", 0, 0, "BOTTOMRIGHT", 0, 0, nil, 2 },
+        { "TOPLEFT", 0, -2, "BOTTOMLEFT", 0, 2, 2, nil },
+        { "TOPRIGHT", 0, -2, "BOTTOMRIGHT", 0, 2, 2, nil } }) do
         local t = frame:CreateTexture(nil, "OVERLAY")
         t:SetColorTexture(1, 1, 1, alpha)
-        t:SetPoint(side[1])
-        t:SetPoint(side[2])
-        if side[3] > 0 then t:SetWidth(side[3]) else t:SetHeight(side[4]) end
+        t:SetPoint(side[1], side[2], side[3])
+        t:SetPoint(side[4], side[5], side[6])
+        if side[7] then t:SetWidth(side[7]) else t:SetHeight(side[8]) end
     end
 end
 
@@ -120,6 +137,7 @@ end
 -- charges; a clip frame follows its fill and reveals the bright pips.
 -- Dim pips mark the charges already used.
 local function pips(button, maxPips, w, h, atlas, tint)
+    w, h = w * PIP_ZOOM, h * PIP_ZOOM
     local column = CreateFrame("Frame", nil, button)
     column:SetSize(w, maxPips * PIP_STEP)
     column:SetPoint("BOTTOM", button, "BOTTOMLEFT", -3, 0)
@@ -135,6 +153,8 @@ local function pips(button, maxPips, w, h, atlas, tint)
     -- the fill ends at charges * PIP_STEP; the top pip reaches h / 2 - 4
     -- above that (its centre sits 8 above the bottom of its step)
     clip:SetPoint("TOP", bar:GetStatusBarTexture(), "TOP", 0, h / 2 - 4)
+    -- behind the timer bar: as in TBC, the bar cuts off the pips' right edge
+    for _, f in ipairs({ column, bar, clip }) do f:SetFrameLevel(button:GetFrameLevel() + 1) end
     for k = 1, maxPips do
         local y = 8 + (k - 1) * PIP_STEP
         local dim = column:CreateTexture(nil, "ARTWORK")
@@ -178,7 +198,12 @@ local function timerBar(parent, x, ids, colors, stacks)
         spark:SetSize(BAR_W, 30)
         spark:SetRotation(math.pi / 2)
         spark:SetPoint("CENTER", bar:GetStatusBarTexture(), "TOP")
-        border(button, 0.45)
+        bar:SetFrameLevel(button:GetFrameLevel() + 3)
+        -- above the fill, so the border lightens its edges as in TBC
+        local frame = CreateFrame("Frame", nil, button)
+        frame:SetAllPoints(button)
+        frame:SetFrameLevel(button:GetFrameLevel() + 4)
+        border(frame, 0.45)
         button:SetDurationBar(bar, { direction = Enum.StatusBarTimerDirection.RemainingTime })
         if stacks then
             pips(button, stacks.max, stacks.w, stacks.h, stacks.atlas or PIP_ATLAS, stacks.tint)
@@ -198,12 +223,13 @@ end
 -- Tracked buffs: the old group of bars, up right of the health bar.
 local function trackedBuffs(seals, holyShield)
     local group = CreateFrame("Frame", "BoAurenTracked", PlayerFrame)
+    group:SetScale(SCALE)
     group:SetSize(112, BAR_H)
     local bars = healthBars()
     if bars then
-        group:SetPoint("BOTTOMLEFT", bars, "TOPRIGHT", 27, 96)
+        group:SetPoint("BOTTOMLEFT", bars, "TOPRIGHT", 27 / SCALE, 96 / SCALE)
     else
-        group:SetPoint("CENTER", PlayerFrame, "CENTER", 160, 110)
+        group:SetPoint("CENTER", PlayerFrame, "CENTER", 160 / SCALE, 110 / SCALE)
     end
     if #seals > 0 then timerBar(group, 0, seals, YELLOW) end
     if #holyShield > 0 then timerBar(group, 37, holyShield, ORANGE,
@@ -220,12 +246,13 @@ local function sealBackground(sealsByName)
     -- centred over the health bar, just above it (from a TBC screenshot)
     local anchor = CreateFrame("Frame", "BoAurenSeal", PlayerFrame)
     anchor:SetFrameStrata("BACKGROUND")
+    anchor:SetScale(SCALE)
     anchor:SetSize(50, 50)
     local bars = healthBars()
     if bars then
-        anchor:SetPoint("CENTER", bars, "TOP", 0, 28)
+        anchor:SetPoint("CENTER", bars, "TOP", 0, 28 / SCALE)
     else
-        anchor:SetPoint("CENTER", PlayerFrame, "CENTER", 50, 40)
+        anchor:SetPoint("CENTER", PlayerFrame, "CENTER", 50 / SCALE, 40 / SCALE)
     end
     for name, ids in pairs(sealsByName) do
         local tint = SEAL_TINT[name] or SEAL_TINT_OTHER
@@ -306,12 +333,14 @@ local function missingBuffs(entries)
     local size, space, pad = 40, 8, 10
     for i, entry in ipairs(entries) do
         local f = CreateFrame("Frame", nil, PlayerFrame)
+        f:SetScale(SCALE)
         f:SetSize(size + 2 * pad, size + 2 * pad)
+        -- the row's first place stays where it was; the steps shrink with it
         local bars = healthBars()
         if bars then
-            f:SetPoint("CENTER", bars, "TOPLEFT", -146 - (i - 1) * (size + space), 96)
+            f:SetPoint("CENTER", bars, "TOPLEFT", -146 / SCALE - (i - 1) * (size + space), 96 / SCALE)
         else
-            f:SetPoint("CENTER", PlayerFrame, "TOPLEFT", -24 - (i - 1) * (size + space), 50)
+            f:SetPoint("CENTER", PlayerFrame, "TOPLEFT", -24 / SCALE - (i - 1) * (size + space), 50 / SCALE)
         end
         whenMissing(f, entry.ids, function(clip, cell)
             local icon = clip:CreateTexture(nil, "ARTWORK")
@@ -360,7 +389,13 @@ local CREATURE = { -- English client: UnitCreatureType names
 local function creatureBadge()
     local badge = CreateFrame("Frame", "BoAurenCreature", TargetFrame)
     badge:SetSize(34, 34)
-    badge:SetPoint("CENTER", TargetFrame, "TOPRIGHT", -10, 0)
+    -- on the portrait, so it follows the frame's size; measured on TBC shots
+    local portrait = TargetFrame.TargetFrameContainer and TargetFrame.TargetFrameContainer.Portrait
+    if portrait then
+        badge:SetPoint("CENTER", portrait, "CENTER", 23, 42)
+    else
+        badge:SetPoint("CENTER", TargetFrame, "TOPRIGHT", -32, -6)
+    end
     badge:SetFrameLevel(TargetFrame:GetFrameLevel() + 10)
     local disc = badge:CreateTexture(nil, "BACKGROUND")
     disc:SetSize(32, 32)
