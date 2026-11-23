@@ -1256,6 +1256,18 @@ ns.add("secrets2", function()
             end
         end
         if known[1] then parts[#parts + 1] = "known " .. known[1] .. " -> " .. probeInstance(known[1]) end
+        -- the Cooldown Manager's own stack text: can an addon pass it on?
+        for _, viewer in ipairs({ BuffIconCooldownViewer, BuffBarCooldownViewer }) do
+            for _, item in ipairs(viewer and viewer.GetItemFrames and viewer:GetItemFrames() or {}) do
+                local fs = item.GetApplicationsFontString and item:GetApplicationsFontString()
+                if fs and item:IsShown() then
+                    local gr, t = call(fs.GetText, fs)
+                    parts[#parts + 1] = "viewer " .. show(item.GetSpellID and item:GetSpellID()) .. " text " .. gr
+                        .. " setText " .. (call(text.SetText, text, t)) .. " tonumber " .. (call(tonumber, t))
+                    break
+                end
+            end
+        end
         ns.remember(store, 60, unpack(parts))
     end
 
@@ -1274,6 +1286,22 @@ ns.add("secrets2", function()
             if inFight then sample("aura in combat", info) else rememberIDs() end
         end
     end)
+    -- which buffs the Cooldown Manager offers this character at all
+    local function offered(category)
+        local ok, ids = pcall(C_CooldownViewer.GetCooldownViewerCategorySet, category, true)
+        if not ok or type(ids) ~= "table" then return "error" end
+        local names = {}
+        for _, id in ipairs(ids) do
+            local info = C_CooldownViewer.GetCooldownViewerCooldownInfo(id)
+            local spell = info and info.spellID
+            names[#names + 1] = (spell and C_Spell.GetSpellName(spell) or "?") .. " " .. tostring(spell)
+        end
+        return table.concat(names, ", ")
+    end
+    if C_CooldownViewer and Enum.CooldownViewerCategory then
+        store.trackedBuff = offered(Enum.CooldownViewerCategory.TrackedBuff)
+        store.trackedBar = offered(Enum.CooldownViewerCategory.TrackedBar)
+    end
     rememberIDs()
     sample("login")
 end)
