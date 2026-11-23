@@ -325,10 +325,53 @@ local function pulse(region)
     group:Play()
 end
 
+-- An icon in Blizzard's proc glow, as the missing buffs had in TBC.
+local function procIcon(parent, cell, texture, size)
+    local icon = parent:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(size, size)
+    icon:SetPoint("CENTER", cell, "CENTER")
+    icon:SetTexture(texture)
+    local glow = CreateFrame("Frame", nil, parent, "ActionButtonSpellAlertTemplate")
+    glow:SetSize(size * 1.4, size * 1.4)
+    glow:SetPoint("CENTER", icon, "CENTER")
+    glow.ProcStartFlipbook:SetAlpha(0)
+    glow.animationPlaying = true -- the template restarts the loop on show
+    glow:Show()
+    glow.ProcLoop:Play()
+end
+
+-- What isn't a buff (items, pet, weapon enchant) is plain addon state:
+-- the cell shows while missing() says so. A secret answer keeps the last
+-- state, so the icon never flickers on what can't be known in combat.
+local function whenTrue(cell, entry, show)
+    local holder = CreateFrame("Frame", nil, cell)
+    holder:SetAllPoints(cell)
+    show(holder, cell)
+    local function update()
+        local ok, missing = pcall(entry.missing)
+        if not ok or (issecretvalue and issecretvalue(missing)) then return end
+        holder:SetShown(missing and true or false)
+    end
+    local events = CreateFrame("Frame", nil, cell)
+    for _, event in ipairs(entry.events) do
+        if event:find("^UNIT_") then
+            events:RegisterUnitEvent(event, "player")
+        else
+            events:RegisterEvent(event)
+        end
+    end
+    events:RegisterEvent("PLAYER_ENTERING_WORLD")
+    events:SetScript("OnEvent", update)
+    -- weapon enchants run out without an event
+    if entry.poll then C_Timer.NewTicker(entry.poll, update) end
+    update()
+end
+
 -- Missing buffs: a row of icons above the PlayerFrame's left edge, growing
 -- left, each in Blizzard's proc glow as in TBC. Places are fixed: which
 -- icon shows depends on secret state, so the row can't close its gaps.
 -- The cell is larger than the icon, so the clip leaves room for the glow.
+-- An entry is a buff ({ ids }) or a check ({ missing, events, icon }).
 local function missingBuffs(entries)
     local size, space, pad = 40, 8, 10
     for i, entry in ipairs(entries) do
@@ -342,19 +385,9 @@ local function missingBuffs(entries)
         else
             f:SetPoint("CENTER", PlayerFrame, "TOPLEFT", -24 / SCALE - (i - 1) * (size + space), 50 / SCALE)
         end
-        whenMissing(f, entry.ids, function(clip, cell)
-            local icon = clip:CreateTexture(nil, "ARTWORK")
-            icon:SetSize(size, size)
-            icon:SetPoint("CENTER", cell, "CENTER")
-            icon:SetTexture(C_Spell.GetSpellTexture(entry.ids[1]))
-            local glow = CreateFrame("Frame", nil, clip, "ActionButtonSpellAlertTemplate")
-            glow:SetSize(size * 1.4, size * 1.4)
-            glow:SetPoint("CENTER", icon, "CENTER")
-            glow.ProcStartFlipbook:SetAlpha(0)
-            glow.animationPlaying = true -- the template restarts the loop on show
-            glow:Show()
-            glow.ProcLoop:Play()
-        end)
+        local texture = entry.icon or C_Spell.GetSpellTexture(entry.ids[1])
+        local show = function(parent, cell) procIcon(parent, cell, texture, size) end
+        if entry.ids then whenMissing(f, entry.ids, show) else whenTrue(f, entry, show) end
     end
 end
 
@@ -426,10 +459,143 @@ end
 
 -- Each part on its own: one that the client refuses must not take the
 -- others down, and must say so.
+-- Group buffs come from other players too, in ranks I may not know: the
+-- spellbook gives my own ranks, these add the rest (Classic and TBC spell
+-- IDs, from memory; an ID Forever lacks only never matches).
+local RANKS = {
+    fortitude = { 1243, 1244, 1245, 2791, 10937, 10938, 25389, 21562, 21564, 25392 },
+    spirit = { 14752, 14818, 14819, 27841, 25312, 27681, 32999 },
+    wild = { 1126, 5232, 6756, 5234, 8907, 9884, 9885, 26990, 21849, 21850, 26991 },
+    intellect = { 1459, 1460, 1461, 10156, 10157, 27126, 23028, 27127 },
+}
+
+-- item IDs, from the WeakAuras and from memory
+local HEALTHSTONES = { 5512, 5511, 5509, 5510, 9421, 22103, 22104, 22105,
+    19004, 19005, 19006, 19007, 19008, 19009, 19010, 19011, 19012, 19013 }
+local SOULSTONES = { 5232, 16892, 16893, 16895, 16896, 22116 }
+local MANA_GEMS = { 5514, 5513, 8007, 8008, 22044 }
+
+local function concat(...)
+    local out = {}
+    for _, list in ipairs({ ... }) do
+        for _, v in ipairs(list) do out[#out + 1] = v end
+    end
+    return out
+end
+
+local function noneInBags(items)
+    return {
+        icon = C_Item.GetItemIconByID(items[1]),
+        events = { "BAG_UPDATE_DELAYED" },
+        missing = function()
+            for _, id in ipairs(items) do
+                if C_Item.GetItemCount(id) > 0 then return false end
+            end
+            return true
+        end,
+    }
+end
+
+local function noPet(icon)
+    return {
+        icon = icon,
+        events = { "UNIT_PET" },
+        missing = function() return not UnitExists("pet") or UnitIsDead("pet") end,
+    }
+end
+
+local function offHandWeapon()
+    local id = GetInventoryItemID("player", INVSLOT_OFFHAND)
+    local loc = id and select(9, C_Item.GetItemInfo(id))
+    return loc == "INVTYPE_WEAPON" or loc == "INVTYPE_WEAPONOFFHAND"
+end
+
+-- A weapon without enchant (shaman imbues, rogue poisons); only with a
+-- weapon in hand, and the off hand only where it counts.
+local function noEnchant(icon, withOffHand)
+    return {
+        icon = icon,
+        events = { "UNIT_INVENTORY_CHANGED" },
+        poll = 2,
+        missing = function()
+            if not GetInventoryItemID("player", INVSLOT_MAINHAND) then return false end
+            local enchant = C_PaperDollInfo.GetTemporaryEnchantmentInfo
+            return not enchant(INVSLOT_MAINHAND)
+                or (withOffHand and offHandWeapon() and not enchant(INVSLOT_OFFHAND)) or false
+        end,
+    }
+end
+
+-- Missing buffs per class: what the old WeakAuras had, plus what Bo picked
+-- on 23 November. Only what this character knows gets a place.
+local function classMissing(class)
+    local known = knownSpells(function() return true end)
+    local function texture(name) return known[name] and C_Spell.GetSpellTexture(known[name][1]) end
+    local function knowsAny(...)
+        for _, name in ipairs({ ... }) do if known[name] then return name end end
+    end
+    local list = {}
+    local function buff(ids) if #ids > 0 then list[#list + 1] = { ids = ids } end end
+    local function check(entry) list[#list + 1] = entry end
+    if class == "PRIEST" then
+        if knowsAny("Power Word: Fortitude") then
+            buff(concat(idsOf(known, "Power Word: Fortitude", "Prayer of Fortitude"), RANKS.fortitude))
+        end
+        buff(idsOf(known, "Inner Fire"))
+        if knowsAny("Divine Spirit") then
+            buff(concat(idsOf(known, "Divine Spirit", "Prayer of Spirit"), RANKS.spirit))
+        end
+    elseif class == "DRUID" then
+        if knowsAny("Mark of the Wild") then
+            buff(concat(idsOf(known, "Mark of the Wild", "Gift of the Wild"), RANKS.wild))
+        end
+    elseif class == "MAGE" then
+        if knowsAny("Arcane Intellect") then
+            buff(concat(idsOf(known, "Arcane Intellect", "Arcane Brilliance"), RANKS.intellect))
+        end
+        buff(idsOf(known, "Frost Armor", "Ice Armor", "Mage Armor", "Molten Armor"))
+        if knowsAny("Conjure Mana Agate", "Conjure Mana Jade", "Conjure Mana Citrine",
+                "Conjure Mana Ruby", "Conjure Mana Emerald") then
+            check(noneInBags(MANA_GEMS))
+        end
+    elseif class == "WARLOCK" then
+        buff(idsOf(known, "Demon Skin", "Demon Armor", "Fel Armor"))
+        if knowsAny("Create Healthstone") then check(noneInBags(HEALTHSTONES)) end
+        if knowsAny("Create Soulstone") then check(noneInBags(SOULSTONES)) end
+        local summon = knowsAny("Summon Imp", "Summon Voidwalker", "Summon Succubus",
+            "Summon Felhunter", "Summon Felguard")
+        if summon then check(noPet(texture(summon))) end
+    elseif class == "HUNTER" then
+        local aspects = {}
+        for name in pairs(known) do
+            if name:find("^Aspect of") then aspects[#aspects + 1] = name end
+        end
+        table.sort(aspects)
+        buff(idsOf(known, unpack(aspects)))
+        if knowsAny("Call Pet") then check(noPet(texture("Call Pet"))) end
+    elseif class == "SHAMAN" then
+        buff(idsOf(known, "Lightning Shield", "Water Shield"))
+        local imbue = knowsAny("Rockbiter Weapon", "Flametongue Weapon", "Frostbrand Weapon",
+            "Windfury Weapon")
+        if imbue then check(noEnchant(texture(imbue), false)) end
+    elseif class == "ROGUE" then
+        if knowsAny("Poisons") then check(noEnchant(texture("Poisons"), true)) end
+    end
+    return list
+end
+
+local function run(name, fn)
+    local ok, err = pcall(fn)
+    if not ok then print(PREFIX .. "|cffff6666" .. name .. " failed|r: " .. tostring(err)) end
+end
+
 local function build()
-    local ok, err = pcall(creatureBadge) -- every class
-    if not ok then print(PREFIX .. "|cffff6666creature badge failed|r: " .. tostring(err)) end
-    if select(2, UnitClass("player")) ~= "PALADIN" then return end
+    run("creature badge", creatureBadge) -- every class
+    local class = select(2, UnitClass("player"))
+    if class ~= "PALADIN" then
+        run("missing buffs", function() missingBuffs(classMissing(class)) end)
+        return
+    end
     local seals = knownSpells(function(n) return n:find("^Seal of") end)
     local auras = knownSpells(function(n) return n:find(" Aura$") end)
     local others = knownSpells(function(n)
@@ -444,16 +610,10 @@ local function build()
     for _, ids in ipairs({ idsOf(others, "Righteous Fury"), blessing, sanctuary }) do
         if #ids > 0 then missing[#missing + 1] = { ids = ids } end
     end
-    local parts = {
-        { "tracked buffs", function() trackedBuffs(allIds(seals), idsOf(others, "Holy Shield")) end },
-        { "seal background", function() sealBackground(seals) end },
-        { "missing buffs", function() missingBuffs(missing) end },
-        { "aura missing", function() if next(auras) then auraMissing(allIds(auras)) end end },
-    }
-    for _, part in ipairs(parts) do
-        local ok, err = pcall(part[2])
-        if not ok then print(PREFIX .. "|cffff6666" .. part[1] .. " failed|r: " .. tostring(err)) end
-    end
+    run("tracked buffs", function() trackedBuffs(allIds(seals), idsOf(others, "Holy Shield")) end)
+    run("seal background", function() sealBackground(seals) end)
+    run("missing buffs", function() missingBuffs(missing) end)
+    run("aura missing", function() if next(auras) then auraMissing(allIds(auras)) end end)
 end
 
 local frame = CreateFrame("Frame")
