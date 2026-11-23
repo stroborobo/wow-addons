@@ -194,10 +194,19 @@ end
 -- Seal BG: the active seal's icon behind the PlayerFrame, with a ring and
 -- a glow tinted per seal. One slot per seal; only one seal is ever on.
 local function sealBackground(sealsByName)
-    local anchor = CreateFrame("Frame", "BoAurenSeal", UIParent)
+    -- a child of the PlayerFrame, so it follows its scale and visibility;
+    -- centred over the health bar, just above it (from a TBC screenshot)
+    local anchor = CreateFrame("Frame", "BoAurenSeal", PlayerFrame)
     anchor:SetFrameStrata("BACKGROUND")
     anchor:SetSize(50, 50)
-    anchor:SetPoint("CENTER", PlayerFrame, "CENTER", 50, 40)
+    local content = PlayerFrame.PlayerFrameContent
+    local bars = content and content.PlayerFrameContentMain
+        and content.PlayerFrameContentMain.HealthBarsContainer
+    if bars then
+        anchor:SetPoint("CENTER", bars, "TOP", 0, 28)
+    else
+        anchor:SetPoint("CENTER", PlayerFrame, "CENTER", 50, 40)
+    end
     for name, ids in pairs(sealsByName) do
         local tint = SEAL_TINT[name] or SEAL_TINT_OTHER
         slot(anchor, ids, function(button)
@@ -218,6 +227,11 @@ local function sealBackground(sealsByName)
             icon:SetAllPoints(button)
             icon:SetTexCoord(0.125, 0.875, 0.125, 0.875)
             icon:SetBlendMode("ADD")
+            local round = button:CreateMaskTexture()
+            round:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask",
+                "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            round:SetAllPoints(icon)
+            icon:AddMaskTexture(round)
             button:SetIcon(icon)
             fadeIn(button)
         end)
