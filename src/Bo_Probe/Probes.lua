@@ -1027,6 +1027,11 @@ end)
 -- secret in combat, and whether a secret stack count still drives a status
 -- bar, a curve-driven alpha and a stack text (the ways a stack display could
 -- work without comparing the count). Store "secrets".
+-- Parent of the secret probes' test widgets. A Cooldown frame shows itself
+-- once it gets a value; under a hidden parent nothing of them ever draws.
+local hidden = CreateFrame("Frame", nil, UIParent)
+hidden:Hide()
+
 ns.add("secrets", function()
     local store = ns.store("secrets")
     store.secrecy = type(store.secrecy) == "table" and store.secrecy or {}
@@ -1058,12 +1063,12 @@ ns.add("secrets", function()
         end
     end
 
-    local bar = CreateFrame("StatusBar", nil, UIParent)
+    local bar = CreateFrame("StatusBar", nil, hidden)
     bar:SetMinMaxValues(0, 8)
     bar:Hide()
-    local tex = UIParent:CreateTexture()
+    local tex = hidden:CreateTexture()
     tex:Hide()
-    local text = UIParent:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    local text = hidden:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     text:Hide()
     local curve = C_CurveUtil and C_CurveUtil.CreateCurve and C_CurveUtil.CreateCurve()
     if curve then
@@ -1176,16 +1181,16 @@ ns.add("secrets2", function()
         return "ok " .. show(r[2]), r[2]
     end
 
-    local bar = CreateFrame("StatusBar", nil, UIParent)
+    local bar = CreateFrame("StatusBar", nil, hidden)
     bar:SetMinMaxValues(0, 8)
     bar:Hide()
-    local timer = CreateFrame("StatusBar", nil, UIParent)
+    local timer = CreateFrame("StatusBar", nil, hidden)
     timer:Hide()
-    local cd = CreateFrame("Cooldown", nil, UIParent, "CooldownFrameTemplate")
+    local cd = CreateFrame("Cooldown", nil, hidden, "CooldownFrameTemplate")
     cd:Hide()
-    local tex = UIParent:CreateTexture()
+    local tex = hidden:CreateTexture()
     tex:Hide()
-    local text = UIParent:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    local text = hidden:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     text:Hide()
     local curve = C_CurveUtil.CreateCurve()
     curve:SetType(Enum.LuaCurveType.Step)
