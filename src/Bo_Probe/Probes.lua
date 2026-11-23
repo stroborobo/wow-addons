@@ -1019,3 +1019,137 @@ ns.add("friends", function()
     C_FriendList.ShowFriends()
     allies()
 end)
+
+-- Secret values: Forever has Retail's addon restrictions (C_Secrets, secret
+-- predicates in the API docs). In combat, aura and cooldown values may come
+-- back secret: readable only by Blizzard widgets, not comparable in Lua.
+-- Records whether restrictions are on, which player auras and values turn
+-- secret in combat, and whether a secret stack count still drives a status
+-- bar, a curve-driven alpha and a stack text (the ways a stack display could
+-- work without comparing the count). Store "secrets".
+ns.add("secrets", function()
+    local store = ns.store("secrets")
+    store.secrecy = type(store.secrecy) == "table" and store.secrecy or {}
+    store.display = type(store.display) == "table" and store.display or {}
+    local secret = issecretvalue or function() return false end
+    local function show(v)
+        if secret(v) then return "SECRET" end
+        return tostring(v)
+    end
+    local function call(fn, ...)
+        if not fn then return "missing" end
+        local r = { pcall(fn, ...) }
+        if not r[1] then return "error " .. tostring(r[2]):sub(1, 80) end
+        return show(r[2])
+    end
+    local function restricted()
+        return call(C_Secrets and C_Secrets.HasSecretRestrictions)
+    end
+
+    -- out of combat: which secrecy level each player aura has
+    local function levels()
+        for i = 1, 40 do
+            local ok, a = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
+            if not ok or not a then break end
+            if not secret(a.spellId) and C_Secrets and C_Secrets.GetSpellAuraSecrecy then
+                store.secrecy[a.spellId] = (secret(a.name) and "?" or a.name) .. " | "
+                    .. call(C_Secrets.GetSpellAuraSecrecy, a.spellId)
+            end
+        end
+    end
+
+    local bar = CreateFrame("StatusBar", nil, UIParent)
+    bar:SetMinMaxValues(0, 8)
+    bar:Hide()
+    local tex = UIParent:CreateTexture()
+    tex:Hide()
+    local text = UIParent:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    text:Hide()
+    local curve = C_CurveUtil and C_CurveUtil.CreateCurve and C_CurveUtil.CreateCurve()
+    if curve then
+        pcall(curve.SetType, curve, Enum.LuaCurveType.Step)
+        curve:AddPoint(0, 0)
+        curve:AddPoint(3, 1) -- like a pip shown from 3 stacks
+    end
+
+    -- a stack count that is secret: does it still reach the widgets?
+    local function tryDisplay(a)
+        local apps = a.applications
+        local d = store.display
+        d.when = date("%Y-%m-%d %H:%M:%S")
+        d.spell = show(a.spellId)
+        d.applications = show(apps)
+        d.statusBar = call(bar.SetValue, bar, apps) .. " -> " .. call(bar.GetValue, bar)
+        if curve then
+            local ok, y = pcall(curve.Evaluate, curve, apps)
+            d.curve = ok and show(y) or ("error " .. tostring(y):sub(1, 80))
+            d.alpha = ok and call(tex.SetAlpha, tex, y) or "skipped"
+        else
+            d.curve = "no C_CurveUtil"
+        end
+        d.countText = call(C_UnitAuras.GetAuraApplicationDisplayCount, "player", a.auraInstanceID, 1, 9)
+        local ok, s = pcall(C_UnitAuras.GetAuraApplicationDisplayCount, "player", a.auraInstanceID, 1, 9)
+        d.setText = ok and call(text.SetText, text, s) or "skipped"
+    end
+
+    local fight = 0
+    local function sample(source)
+        local parts = {}
+        local shown = false
+        for i = 1, 40 do
+            local ok, a = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
+            if not ok then parts[#parts + 1] = "error " .. tostring(a):sub(1, 60); break end
+            if not a then break end
+            if issecrettable and issecrettable(a) then
+                parts[#parts + 1] = i .. ":SECRET TABLE"
+            else
+                parts[#parts + 1] = string.format("%d:%s x%s", i, show(a.spellId), show(a.applications))
+                -- the first aura with stacks, or else any aura, tests the widgets
+                if not shown and (secret(a.applications) or (a.applications or 0) > 1) then
+                    tryDisplay(a)
+                    shown = true
+                end
+            end
+        end
+        local byId = {}
+        for id in pairs(store.secrecy) do
+            local ok, a = pcall(C_UnitAuras.GetPlayerAuraBySpellID, id)
+            byId[#byId + 1] = id .. (not ok and "=err" or a and "=data" or "=nil")
+        end
+        table.sort(byId)
+        ns.remember(store, 40, source, "fight " .. fight, "restricted " .. restricted(),
+            "health " .. call(UnitHealth, "player"), "power " .. call(UnitPower, "player"),
+            "soulshards " .. call(C_Item.GetItemCount, 6265),
+            "spellpower " .. call(GetSpellBonusDamage, 2),
+            "targetType " .. call(UnitCreatureType, "target"),
+            "auras " .. table.concat(parts, " "), "byId " .. table.concat(byId, " "))
+    end
+
+    local lastAura = 0
+    local inFight = false
+    local frame = CreateFrame("Frame")
+    frame:RegisterEvent("PLAYER_REGEN_DISABLED")
+    frame:RegisterEvent("PLAYER_REGEN_ENABLED")
+    frame:RegisterUnitEvent("UNIT_AURA", "player")
+    frame:SetScript("OnEvent", function(_, event)
+        if event == "PLAYER_REGEN_DISABLED" then
+            inFight = true
+            fight = fight + 1
+            -- REGEN_DISABLED comes before the lockdown starts
+            C_Timer.After(0.5, function() sample("combat start") end)
+        elseif event == "PLAYER_REGEN_ENABLED" then
+            inFight = false
+            C_Timer.After(0.5, function() sample("combat end"); levels() end)
+        elseif event == "UNIT_AURA" and inFight and GetTime() - lastAura > 2 then
+            lastAura = GetTime()
+            sample("aura in combat")
+        elseif event == "UNIT_AURA" and not inFight then
+            levels()
+        end
+    end)
+    store.functions = string.format("issecretvalue %s, issecrettable %s, C_Secrets %s, C_CurveUtil %s",
+        tostring(issecretvalue ~= nil), tostring(issecrettable ~= nil),
+        tostring(C_Secrets ~= nil), tostring(C_CurveUtil ~= nil))
+    levels()
+    sample("login")
+end)
