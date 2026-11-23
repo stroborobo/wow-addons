@@ -362,8 +362,6 @@ local function whenTrue(cell, entry, show)
     end
     events:RegisterEvent("PLAYER_ENTERING_WORLD")
     events:SetScript("OnEvent", update)
-    -- weapon enchants run out without an event
-    if entry.poll then C_Timer.NewTicker(entry.poll, update) end
     update()
 end
 
@@ -521,8 +519,8 @@ end
 local function noEnchant(icon, withOffHand)
     return {
         icon = icon,
-        events = { "UNIT_INVENTORY_CHANGED" },
-        poll = 2,
+        -- the events Blizzard's BuffFrame uses for its enchant icons
+        events = { "WEAPON_ENCHANT_CHANGED", "WEAPON_SLOT_CHANGED" },
         missing = function()
             if not GetInventoryItemID("player", INVSLOT_MAINHAND) or fishingPole() then
                 return false
