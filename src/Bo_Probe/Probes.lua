@@ -1019,3 +1019,64 @@ ns.add("friends", function()
     C_FriendList.ShowFriends()
     allies()
 end)
+
+-- Can an addon read XP and the distance to the target in Forever, also in
+-- combat? Auren wants an XP bar and a range text at the TargetFrame. Each
+-- sample keeps, per value, whether it is secret and whether arithmetic and
+-- comparison work; secret values are never turned into text.
+ns.add("xprange", function()
+    local store = ns.store("xprange")
+    store.samples = type(store.samples) == "table" and store.samples or {}
+
+    local function inspect(fn, ...)
+        if type(fn) ~= "function" then return "missing" end
+        local ok, value = pcall(fn, ...)
+        if not ok then return "ERROR " .. tostring(value) end
+        local secret = issecretvalue and issecretvalue(value)
+        if secret then
+            local math = pcall(function() return value + 0 end)
+            local compare = pcall(function() return value == true or value > 0 end)
+            return string.format("secret %s, math %s, compare %s", type(value),
+                tostring(math), tostring(compare))
+        end
+        return type(value) .. " " .. tostring(value)
+    end
+
+    local judgement = C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo("Judgement")
+    local function sample(situation)
+        local out = {
+            combat = tostring(InCombatLockdown()),
+            target = UnitExists("target") and (UnitCanAttack("player", "target") and "hostile" or "friendly")
+                or "none",
+            xp = inspect(UnitXP, "player"),
+            xpMax = inspect(UnitXPMax, "player"),
+            rested = inspect(GetXPExhaustion),
+            spellRange = inspect(C_Spell and C_Spell.IsSpellInRange, judgement and judgement.spellID or "Judgement",
+                "target"),
+            interact = inspect(CheckInteractDistance, "target", 4),
+            inRange = inspect(UnitInRange, "target"),
+            distance = inspect(UnitDistanceSquared, "target"),
+            itemRange = inspect(C_Item and C_Item.IsItemInRange, 34368, "target"), -- Attuned Crystal Cores, 8 yd
+        }
+        -- one per situation and combat state: the first answer is the one
+        -- that matters, later ones only repeat it
+        local key = situation .. (InCombatLockdown() and " in combat" or "")
+        store.samples[key] = out
+        ns.remember(store, 30, key, out.xp, out.spellRange, out.interact, out.itemRange)
+    end
+
+    sample("login")
+    local frame = CreateFrame("Frame")
+    for _, event in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_XP_UPDATE", "PLAYER_TARGET_CHANGED" }) do
+        frame:RegisterEvent(event)
+    end
+    frame:SetScript("OnEvent", function(_, event)
+        if event == "PLAYER_REGEN_DISABLED" then
+            C_Timer.After(0.5, function() sample("combat start") end)
+        elseif event == "PLAYER_XP_UPDATE" then
+            sample("xp update")
+        else
+            sample("target changed")
+        end
+    end)
+end)
