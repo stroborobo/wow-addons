@@ -184,7 +184,7 @@ end
 local function trackedBuffs(seals, holyShield)
     local group = CreateFrame("Frame", "BoAurenTracked", UIParent)
     group:SetSize(112, BAR_H)
-    group:SetPoint("CENTER", UIParent, "CENTER", 220, -60)
+    group:SetPoint("BOTTOMLEFT", UIParent, "CENTER", 220, -60)
     if #seals > 0 then timerBar(group, 0, seals, YELLOW) end
     if #holyShield > 0 then timerBar(group, 37, holyShield, GREY, { max = 8, w = 16, h = 18 }) end
     timerBar(group, 69, { REDOUBT }, BLUE, { max = 5, w = 14, h = 16 })
