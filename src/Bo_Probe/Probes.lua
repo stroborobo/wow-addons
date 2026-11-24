@@ -1022,3 +1022,31 @@ ns.add("friends", function()
     C_FriendList.ShowFriends()
     allies()
 end)
+
+-- LFG search: can an addon call C_LFGList.Search itself? Blizzard's own
+-- auto-search after posting is blocked once anything tainted it, so a
+-- browser of our own works only if Search is merely hardware-event bound,
+-- not protected. Only on "/probe lfgsearch": pressing Enter on the slash
+-- command is a hardware event, so the first call has one; a second call 3 s
+-- later from a timer has none. The trace shows which got results and which
+-- were blocked or forbidden.
+ns.add("lfgsearch", function(log, run)
+    if run.trigger ~= "lfgsearch" then return end
+    local categories = C_LFGList.GetAvailableCategories and C_LFGList.GetAvailableCategories() or {}
+    local categoryID = categories[1]
+    log("categories", unpack(categories))
+    if not categoryID then return end
+    local activities = C_LFGList.GetAvailableActivities(categoryID) or {}
+    log("category", categoryID, "activities", #activities)
+    ns.trace(log, { "LFG_LIST_SEARCH_RESULTS_RECEIVED", "LFG_LIST_SEARCH_FAILED",
+        "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" }, 10)
+    local function search(label)
+        try(log, label, C_LFGList.Search, categoryID, 0, 0, nil, false, nil, activities)
+        if C_LFGList.GetSearchResults then
+            log(label .. " results now", (select(1, C_LFGList.GetSearchResults())))
+        end
+    end
+    search("search on Enter")
+    C_Timer.After(3, function() search("search from timer") end)
+    print("|cff88ccffProbe|r: LFG search test runs 10 s; /reload afterwards saves it")
+end)
