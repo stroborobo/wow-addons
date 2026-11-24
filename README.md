@@ -34,7 +34,8 @@ Symlinks `src/*` into each client's `Interface/AddOns`, so edits show up after
 - **Stay** (Forever, working title): Blizzard windows keep their state
   across `/reload`, per character. Objective tracker: collapsed or open,
   also each section (put back once, out of combat). Professions: the
-  recipe last selected in each profession. One rule per window.
+  recipe last selected in each profession. Group finder: the play style
+  of a new listing. One rule per window.
 - **Reflex** (Forever): if this, then that. Situations (fishing, in combat,
   dead) are joined to actions (change sound or other console variables and
   put them back afterwards, switch the minimap tracking on again) by rules,

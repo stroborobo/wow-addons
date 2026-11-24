@@ -85,6 +85,24 @@ local function hookProfessions()
     end)
 end
 
+-- Group finder (Forever's vanilla-style LFG): the required play style of a
+-- new listing. Blizzard keeps it only until /reload.
+local function hookGroupFinder()
+    local view = LFGListingFrame and LFGListingFrame.ActivityView
+    if not view or not view.PlayStyleDropdown then return end
+
+    hooksecurefunc("LFGListingActivityView_OnPlayStyleSelectedInternal", function(_, playstyle)
+        db.playstyle = playstyle
+    end)
+
+    -- OnShow is bound by name in the XML, so hook the script, not the global.
+    view:HookScript("OnShow", function(self)
+        if self.generalPlaystyle or not db.playstyle then return end
+        LFGListingActivityView_OnPlayStyleSelectedInternal(self, db.playstyle)
+        self.PlayStyleDropdown:GenerateMenu()
+    end)
+end
+
 local f = CreateFrame("Frame")
 local trackerDone = false
 
@@ -109,8 +127,11 @@ f:SetScript("OnEvent", function(_, event, name)
             db.tracker = db.tracker or {}
             db.recipe = db.recipe or {}
             if C_AddOns.IsAddOnLoaded("Blizzard_Professions") then hookProfessions() end
+            if C_AddOns.IsAddOnLoaded("Blizzard_GroupFinder_VanillaStyle") then hookGroupFinder() end
         elseif name == "Blizzard_Professions" and db then
             hookProfessions()
+        elseif name == "Blizzard_GroupFinder_VanillaStyle" and db then
+            hookGroupFinder()
         end
     else
         tryTracker()
