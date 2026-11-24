@@ -36,6 +36,11 @@ Symlinks `src/*` into each client's `Interface/AddOns`, so edits show up after
   also each section (put back once, out of combat). Professions: the
   recipe last selected in each profession. Group finder: the play style
   of a new listing. One rule per window.
+- **Rally** (Forever, working title): the group finder by controller. List
+  yourself with roles, play style and new-player friendly; the activities
+  you listed last are ticked again. Own buttons only, no dropdowns. Opens
+  with `/rally` or a key binding (category "Rally"). No comment: Blizzard's
+  comment box refuses addon text, so Custom is left out.
 - **Reflex** (Forever): if this, then that. Situations (fishing, in combat,
   dead) are joined to actions (change sound or other console variables and
   put them back afterwards, switch the minimap tracking on again) by rules,

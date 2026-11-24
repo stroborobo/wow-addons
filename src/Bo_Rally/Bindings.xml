@@ -1,0 +1,5 @@
+<Bindings>
+	<Binding name="BORALLY_TOGGLE" category="Rally">
+		BoRally_Toggle()
+	</Binding>
+</Bindings>
