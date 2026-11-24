@@ -1054,3 +1054,83 @@ ns.add("lfgsearch", function(log, run)
     print("|cff88ccffProbe|r: LFG search test runs 10 s; /reload afterwards saves it")
 end)
 ns.menu("lfgsearch", "LFG search test")
+
+-- LFG listing by controller: the last unknowns for an LFG browser of our
+-- own. A small window with our own buttons; pressing them through
+-- ConsolePort's cursor tests whether its click on an addon button counts as
+-- a hardware event (Search and CreateListing need one), whether
+-- CreateListing works from addon code, whether RemoveListing works from a
+-- timer (not restricted per LFGListInfoDocumentation), and what a search
+-- result reads like. "List 5 s" lists one activity and delists itself.
+local lfgWindow
+local function lfgFirstActivity()
+    local categoryID = (C_LFGList.GetAvailableCategories() or {})[1]
+    local activities = categoryID and C_LFGList.GetAvailableActivities(categoryID) or {}
+    return categoryID, activities
+end
+
+local function openLfgWindow(log)
+    if lfgWindow then lfgWindow.log = log; lfgWindow:Show(); return end
+    local w = CreateFrame("Frame", "BoProbeLfgWindow", UIParent, "BasicFrameTemplateWithInset")
+    w.log = log
+    w:SetSize(220, 150)
+    w:SetPoint("CENTER")
+    w:SetFrameStrata("DIALOG")
+    w.TitleText:SetText("Probe: LFG")
+    local function button(text, y, onClick)
+        local b = CreateFrame("Button", nil, w, "UIPanelButtonTemplate")
+        b:SetSize(160, 26)
+        b:SetPoint("TOP", 0, y)
+        b:SetText(text)
+        b:SetScript("OnClick", onClick)
+        return b
+    end
+    button("Search", -36, function()
+        local categoryID, activities = lfgFirstActivity()
+        try(w.log, "window search", C_LFGList.Search, categoryID, 0, 0, nil, false, nil, activities)
+    end)
+    button("List 5 s", -68, function()
+        local _, activities = lfgFirstActivity()
+        try(w.log, "window create", C_LFGList.CreateListing, {
+            activityIDs = { activities[1] },
+            newPlayerFriendly = false,
+            generalPlaystyle = Enum.LFGEntryGeneralPlaystyle.FunRelaxed,
+        })
+        C_Timer.After(5, function()
+            try(w.log, "timer remove", C_LFGList.RemoveListing)
+            C_Timer.After(1, function()
+                w.log("listed after remove", C_LFGList.HasActiveEntryInfo())
+            end)
+        end)
+    end)
+    button("Close", -100, function() w:Hide() end)
+
+    local events = CreateFrame("Frame", nil, w)
+    for _, e in ipairs({ "LFG_LIST_SEARCH_RESULTS_RECEIVED", "LFG_LIST_SEARCH_FAILED",
+        "LFG_LIST_ACTIVE_ENTRY_UPDATE", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" }) do
+        events:RegisterEvent(e)
+    end
+    events:SetScript("OnEvent", function(_, event, ...)
+        w.log(event, ...)
+        if event == "LFG_LIST_SEARCH_RESULTS_RECEIVED" then
+            local total, results = C_LFGList.GetSearchResults()
+            w.log("results", total)
+            local info = results and results[1] and C_LFGList.GetSearchResultInfo(results[1])
+            if info then
+                w.log("first result", info.leaderName, info.numMembers,
+                    info.activityIDs and info.activityIDs[1], info.generalPlaystyle, info.comment)
+            end
+        end
+    end)
+    if ConsolePort and ConsolePort.AddInterfaceCursorFrame then
+        ConsolePort:AddInterfaceCursorFrame(w)
+    end
+    w:Show()
+end
+
+ns.add("lfgwindow", function(log, run)
+    if run.trigger ~= "lfgwindow" then return end
+    openLfgWindow(log)
+    log("window open")
+end)
+ns.menu("lfgwindow", "LFG controller test")
