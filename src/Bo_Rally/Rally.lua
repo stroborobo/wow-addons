@@ -161,10 +161,74 @@ local function setTile(b, selected, enabled)
     if selected then bg, edge, text = COLORS.selBg, COLORS.selEdge, COLORS.selText end
     b:SetBackdropColor(unpack(bg))
     b:SetBackdropBorderColor(unpack(edge))
-    b.label:SetTextColor(unpack(text))
+    if not b.keepColor then b.label:SetTextColor(unpack(text)) end
     b.check:SetShown(selected and true or false)
     b:SetEnabled(enabled)
     b:SetAlpha(enabled and 1 or 0.4)
+end
+
+-- A segmented control: one bordered strip over columns firstCol..lastCol,
+-- one segment per column, thin dividers between. Each segment still spans
+-- its own column, so the ConsolePort grid holds. Selected means a gold fill
+-- and a white label.
+local function segmentedBox(parent, y, firstCol, lastCol, height)
+    local box = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    box:SetPoint("TOPLEFT", colX(firstCol), y)
+    box:SetSize(colX(lastCol) + COL_W - colX(firstCol), height)
+    box:SetBackdrop({
+        bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+        edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 },
+    })
+    box:SetBackdropColor(unpack(COLORS.bg))
+    box:SetBackdropBorderColor(unpack(COLORS.edge))
+    box.firstCol, box.lastCol = firstCol, lastCol
+    return box
+end
+
+local function segment(box, col, text, onClick)
+    local left = col == box.firstCol and 3 or colX(col) - colX(box.firstCol) - GAP / 2
+    local right = col == box.lastCol and box:GetWidth() - 3
+        or colX(col) - colX(box.firstCol) + COL_W + GAP / 2
+    local b = CreateFrame("Button", nil, box)
+    b:SetPoint("TOPLEFT", left, -3)
+    b:SetSize(right - left, box:GetHeight() - 6)
+    b.fill = b:CreateTexture(nil, "BACKGROUND")
+    b.fill:SetAllPoints()
+    b.fill:SetColorTexture(1, 0.82, 0, 0.3)
+    if col ~= box.firstCol then
+        local divider = b:CreateTexture(nil, "BORDER")
+        divider:SetColorTexture(unpack(COLORS.edge))
+        divider:SetPoint("TOPLEFT", 0, -2)
+        divider:SetPoint("BOTTOMLEFT", 0, 2)
+        divider:SetWidth(1)
+    end
+    b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    b.label:SetPoint("CENTER")
+    b.label:SetText(text or "")
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+    hl:SetBlendMode("ADD")
+    hl:SetAllPoints()
+    hl:SetAlpha(0.5)
+    b:SetScript("OnClick", onClick)
+    return b
+end
+
+local function setSegment(b, selected, enabled)
+    if enabled == nil then enabled = true end
+    b.fill:SetShown(selected and true or false)
+    b.label:SetTextColor(unpack(selected and COLORS.selText or COLORS.text))
+    b:SetEnabled(enabled)
+    b:SetAlpha(enabled and 1 or 0.4)
+end
+
+-- Blizzard's colours by level: grey below the player, red-orange above.
+local function difficultyFont(row)
+    local level = UnitLevel("player")
+    if row.maxLevel ~= 0 and row.maxLevel < level then return LFGActivityEntryTrivial end
+    if row.minLevel ~= 0 and row.minLevel > level then return LFGActivityEntryDifficult end
+    return LFGActivityEntry
 end
 
 local function rolesFromTiles()
@@ -201,19 +265,49 @@ local function buildActivityList(content)
     local usedRows, usedHeaders = 0, 0
     local selected = selectedSet()
     local y = 0
+    local header
     for _, row in ipairs(activityRows(db.category, db.showAll, selected)) do
         if row.header then
             usedHeaders = usedHeaders + 1
-            local text = frame.headerPool[usedHeaders]
-            if not text then
-                text = content:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-                frame.headerPool[usedHeaders] = text
+            local h = frame.headerPool[usedHeaders]
+            if not h then
+                -- Blizzard's group line: a check box that ticks every
+                -- activity of the group.
+                h = CreateFrame("Button", nil, content)
+                h:SetSize(FULL_W - 18, 26)
+                h.box = h:CreateTexture(nil, "ARTWORK")
+                h.box:SetTexture("Interface\\Buttons\\UI-CheckBox-Up")
+                h.box:SetSize(26, 26)
+                h.box:SetPoint("LEFT")
+                h.check = h:CreateTexture(nil, "OVERLAY")
+                h.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+                h.check:SetAllPoints(h.box)
+                h.label = h:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+                h.label:SetPoint("LEFT", h.box, "RIGHT", 4, 0)
+                local hl = h:CreateTexture(nil, "HIGHLIGHT")
+                hl:SetTexture("Interface\\Buttons\\UI-CheckBox-Highlight")
+                hl:SetBlendMode("ADD")
+                hl:SetAllPoints(h.box)
+                h:SetScript("OnClick", function(self)
+                    local all = self:AllSelected()
+                    for _, child in ipairs(self.children) do child.selected = not all end
+                    refresh()
+                end)
+                h.AllSelected = function(self)
+                    for _, child in ipairs(self.children) do
+                        if not child.selected then return false end
+                    end
+                    return #self.children > 0
+                end
+                frame.headerPool[usedHeaders] = h
             end
-            text:SetPoint("TOPLEFT", 2, -y - 4)
-            text:SetText(row.header)
-            text:Show()
-            frame.rows[#frame.rows + 1] = { widget = text }
-            y = y + 22
+            h:SetPoint("TOPLEFT", 0, -y)
+            h.label:SetText(row.header)
+            h.children = {}
+            h:Show()
+            header = h
+            frame.rows[#frame.rows + 1] = { widget = h, header = h }
+            y = y + 30
         else
             usedRows = usedRows + 1
             local b = frame.rowPool[usedRows]
@@ -233,6 +327,10 @@ local function buildActivityList(content)
             b:SetPoint("TOPLEFT", 0, -y)
             b.label:SetText(row.name)
             b.level:SetText(levelText(row))
+            b.label:SetFontObject(difficultyFont(row))
+            b.level:SetFontObject(difficultyFont(row))
+            b.keepColor = true
+            if header then header.children[#header.children + 1] = b end
             b.selected = selected[row.id] or false
             b:Show()
             frame.rows[#frame.rows + 1] = { widget = b, tile = b, id = row.id }
@@ -247,12 +345,13 @@ refresh = function()
     local entry = activeEntry()
     local roles = rolesFromTiles()
     for _, b in pairs(frame.roles) do setTile(b, b.selected, b.available) end
-    for _, b in ipairs(frame.playstyleButtons) do setTile(b, b.value == db.playstyle, not entry) end
-    for _, b in ipairs(frame.categoryButtons) do setTile(b, b.id == db.category, not entry) end
+    for _, b in ipairs(frame.playstyleButtons) do setSegment(b, b.value == db.playstyle, not entry) end
+    for _, b in ipairs(frame.categoryButtons) do setSegment(b, b.id == db.category, not entry) end
     setTile(frame.friendly, db.newPlayerFriendly)
     setTile(frame.showAll, db.showAll)
     for _, row in ipairs(frame.rows) do
         if row.tile then setTile(row.tile, row.tile.selected) end
+        if row.header then row.header.check:SetShown(row.header:AllSelected()) end
     end
 
     local ids = selectedIDs()
@@ -290,8 +389,7 @@ local function rebuild()
     for i, c in ipairs(cats) do
         local b = frame.categoryButtons[i]
         if not b and i <= 3 then
-            b = tile(frame, COL_W, 28)
-            b:SetPoint("TOPLEFT", colX(i), CATEGORY_Y)
+            b = segment(frame.categoryBox, i)
             frame.categoryButtons[i] = b
         end
         if b then
@@ -346,13 +444,13 @@ local function createFrame()
     end
 
     f.playstyleButtons = {}
+    local playstyleBox = segmentedBox(f, -94, 1, 4, 32)
     for i, p in ipairs(PLAYSTYLES) do
-        local b = tile(f, COL_W, 28, playstyleName(p), function()
+        local b = segment(playstyleBox, i, playstyleName(p), function()
             db.playstyle = p.value
             refresh()
         end)
         b.value = p.value
-        b:SetPoint("TOPLEFT", colX(i), -96)
         f.playstyleButtons[i] = b
     end
 
@@ -362,14 +460,22 @@ local function createFrame()
     end)
     f.friendly:SetHeight(48)
     f.friendly:SetPoint("TOPLEFT", colX(4), -34)
+    f.friendly.label:ClearAllPoints()
+    f.friendly.label:SetPoint("LEFT", 34, 0)
+    local flag = f.friendly:CreateTexture(nil, "ARTWORK")
+    flag:SetAtlas("newplayerchat-chaticon-newcomer")
+    flag:SetSize(24, 24)
+    flag:SetPoint("LEFT", 8, 0)
     f.showAll = tile(f, COL_W, 28, "All levels", function()
         db.showAll = not db.showAll
         buildActivityList(f.scroll:GetScrollChild())
         refresh()
     end)
+    f.showAll:SetHeight(32)
     f.showAll:SetPoint("TOPLEFT", colX(4), CATEGORY_Y)
 
     f.categoryButtons = {}
+    f.categoryBox = segmentedBox(f, CATEGORY_Y, 1, 3, 32)
     f.rows = {}
 
     f.scroll = CreateFrame("ScrollFrame", nil, f, "ScrollFrameTemplate")
