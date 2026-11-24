@@ -120,9 +120,8 @@ local MARGIN, COL_W, GAP = 16, 100, 8
 local WIDTH = MARGIN * 2 + COL_W * 4 + GAP * 3
 local FULL_W = COL_W * 4 + GAP * 3
 
--- Rows below the portrait frame's title bar; the side tabs set the first
--- row's height.
-local TOP_Y, PLAYSTYLE_Y, CATEGORY_Y = -64, -136, -176
+-- Rows below the portrait frame's title bar.
+local TOP_Y, PLAYSTYLE_Y, CATEGORY_Y = -64, -128, -168
 local LIST_W = FULL_W - 24
 
 local function colX(col) return MARGIN + (col - 1) * (COL_W + GAP) end
@@ -146,28 +145,26 @@ local function tile(parent, width, height, text, onClick)
     b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     b.label:SetPoint("CENTER")
     b.label:SetText(text or "")
-    b.check = b:CreateTexture(nil, "OVERLAY")
-    b.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
-    b.check:SetSize(16, 16)
-    b.check:SetPoint("TOPRIGHT", -2, -2)
+    b.glow = b:CreateTexture(nil, "OVERLAY")
+    b.glow:SetTexture("Interface\\Buttons\\CheckButtonHilight")
+    b.glow:SetBlendMode("ADD")
+    b.glow:SetPoint("TOPLEFT", 3, -3)
+    b.glow:SetPoint("BOTTOMRIGHT", -3, 3)
     local hl = b:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
-    hl:SetBlendMode("ADD")
-    hl:SetPoint("TOPLEFT", 4, -4)
-    hl:SetPoint("BOTTOMRIGHT", -4, 4)
-    hl:SetAlpha(0.5)
+    hl:SetColorTexture(1, 1, 1, 0.07)
+    hl:SetPoint("TOPLEFT", 3, -3)
+    hl:SetPoint("BOTTOMRIGHT", -3, 3)
     b:SetScript("OnClick", onClick)
     return b
 end
 
 local function setTile(b, selected, enabled)
     if enabled == nil then enabled = true end
-    local bg, edge, text = COLORS.bg, COLORS.edge, COLORS.text
-    if selected then bg, edge, text = COLORS.selBg, COLORS.selEdge, COLORS.selText end
-    b:SetBackdropColor(unpack(bg))
-    b:SetBackdropBorderColor(unpack(edge))
-    if not b.keepColor then b.label:SetTextColor(unpack(text)) end
-    b.check:SetShown(selected and true or false)
+    b:SetBackdropColor(unpack(COLORS.bg))
+    b:SetBackdropBorderColor(unpack(COLORS.edge))
+    b.label:SetTextColor(unpack(selected and COLORS.selText or COLORS.text))
+    b.glow:SetShown(selected and true or false)
+    if b.icon then b.icon:SetDesaturated(not selected) end
     b:SetEnabled(enabled)
     b:SetAlpha(enabled and 1 or 0.4)
 end
@@ -198,9 +195,10 @@ local function segment(box, col, text, onClick)
     local b = CreateFrame("Button", nil, box)
     b:SetPoint("TOPLEFT", left, -3)
     b:SetSize(right - left, box:GetHeight() - 6)
-    b.fill = b:CreateTexture(nil, "BACKGROUND")
+    b.fill = b:CreateTexture(nil, "OVERLAY")
+    b.fill:SetTexture("Interface\\Buttons\\CheckButtonHilight")
+    b.fill:SetBlendMode("ADD")
     b.fill:SetAllPoints()
-    b.fill:SetColorTexture(1, 0.82, 0, 0.3)
     if col ~= box.firstCol then
         local divider = b:CreateTexture(nil, "BORDER")
         divider:SetColorTexture(unpack(COLORS.edge))
@@ -212,10 +210,8 @@ local function segment(box, col, text, onClick)
     b.label:SetPoint("CENTER")
     b.label:SetText(text or "")
     local hl = b:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
-    hl:SetBlendMode("ADD")
+    hl:SetColorTexture(1, 1, 1, 0.07)
     hl:SetAllPoints()
-    hl:SetAlpha(0.5)
     b:SetScript("OnClick", onClick)
     return b
 end
@@ -228,35 +224,15 @@ local function setSegment(b, selected, enabled)
     b:SetAlpha(enabled and 1 or 0.4)
 end
 
--- A side tab in the look of the profession and group finder tabs: the
--- selected one glows inward, hovering brightens. Centred in its column.
-local function sideTab(parent, col, y, atlas, onClick)
-    local b = CreateFrame("Button", nil, parent)
-    b.bg = b:CreateTexture(nil, "BACKGROUND")
-    b.bg:SetAtlas("common-sidetab", true)
-    b.bg:SetPoint("CENTER")
-    b:SetSize(b.bg:GetSize())
+-- A tile with an icon instead of a label: roles and newcomers.
+local function iconTile(parent, col, y, atlas, onClick)
+    local b = tile(parent, COL_W, 56, nil, onClick)
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetAtlas(atlas)
     b.icon:SetSize(40, 40)
-    b.icon:SetPoint("CENTER", -3, 0)
-    b.selectedTex = b:CreateTexture(nil, "OVERLAY")
-    b.selectedTex:SetAtlas("common-sidetab-selected", true)
-    b.selectedTex:SetPoint("CENTER")
-    local hl = b:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetAtlas("common-sidetab-hover", true)
-    hl:SetPoint("CENTER")
-    b:SetPoint("TOP", parent, "TOPLEFT", colX(col) + COL_W / 2, y)
-    b:SetScript("OnClick", onClick)
+    b.icon:SetPoint("CENTER")
+    b:SetPoint("TOPLEFT", colX(col), y)
     return b
-end
-
-local function setTab(b, selected, enabled)
-    if enabled == nil then enabled = true end
-    b.selectedTex:SetShown(selected and true or false)
-    b.icon:SetDesaturated(not selected)
-    b:SetEnabled(enabled)
-    b:SetAlpha(enabled and 1 or 0.4)
 end
 
 -- Blizzard's colours by level: grey below the player, red-orange above.
@@ -309,18 +285,23 @@ local function buildActivityList(content)
             if not h then
                 -- Blizzard's group line: a check box that ticks every
                 -- activity of the group.
-                -- The profession list's category bar; its check mark on the
-                -- right replaces the collapse sign.
-                h = CreateFrame("Button", nil, content, "ListHeaderVisualTemplate")
-                h:SetSize(LIST_W, 28)
-                if h.CollapseButton then h.CollapseButton:Hide() end
-                h.label = h.ButtonText
-                h.label:ClearAllPoints()
-                h.label:SetPoint("LEFT", 10, 0)
+                -- Blizzard's group line: a check box that ticks every
+                -- activity of the group.
+                h = CreateFrame("Button", nil, content)
+                h:SetSize(FULL_W - 18, 26)
+                h.box = h:CreateTexture(nil, "ARTWORK")
+                h.box:SetTexture("Interface\\Buttons\\UI-CheckBox-Up")
+                h.box:SetSize(26, 26)
+                h.box:SetPoint("LEFT")
                 h.check = h:CreateTexture(nil, "OVERLAY")
                 h.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
-                h.check:SetSize(22, 22)
-                h.check:SetPoint("RIGHT", -8, 0)
+                h.check:SetAllPoints(h.box)
+                h.label = h:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+                h.label:SetPoint("LEFT", h.box, "RIGHT", 4, 0)
+                local hl = h:CreateTexture(nil, "HIGHLIGHT")
+                hl:SetTexture("Interface\\Buttons\\UI-CheckBox-Highlight")
+                hl:SetBlendMode("ADD")
+                hl:SetAllPoints(h.box)
                 h:SetScript("OnClick", function(self)
                     local all = self:AllSelected()
                     for _, child in ipairs(self.children) do child.selected = not all end
@@ -340,7 +321,7 @@ local function buildActivityList(content)
             h:Show()
             header = h
             frame.rows[#frame.rows + 1] = { widget = h, header = h }
-            y = y + 32
+            y = y + 30
         else
             usedRows = usedRows + 1
             local b = frame.rowPool[usedRows]
@@ -385,10 +366,10 @@ refresh = function()
     if not frame or not frame:IsShown() then return end
     local entry = activeEntry()
     local roles = rolesFromTiles()
-    for _, b in pairs(frame.roles) do setTab(b, b.selected, b.available) end
+    for _, b in pairs(frame.roles) do setTile(b, b.selected, b.available) end
     for _, b in ipairs(frame.playstyleButtons) do setSegment(b, b.value == db.playstyle, not entry) end
     for _, b in ipairs(frame.categoryButtons) do setSegment(b, b.id == db.category, not entry) end
-    setTab(frame.friendly, db.newPlayerFriendly)
+    setTile(frame.friendly, db.newPlayerFriendly)
     setTile(frame.showAll, db.showAll)
     for _, row in ipairs(frame.rows) do
         if row.tile then row.tile.selectedTex:SetShown(row.tile.selected and true or false) end
@@ -464,6 +445,12 @@ local function createFrame()
     f:SetScript("OnDragStart", f.StartMoving)
     f:SetScript("OnDragStop", f.StopMovingOrSizing)
     f:SetTitle("Rally")
+    -- The rock background alone is light; Blizzard's group finder darkens
+    -- it with its own panels.
+    local shade = f:CreateTexture(nil, "BACKGROUND", nil, 2)
+    shade:SetColorTexture(0, 0, 0, 0.6)
+    shade:SetPoint("TOPLEFT", 6, -24)
+    shade:SetPoint("BOTTOMRIGHT", -4, 4)
     f:SetPortraitToAsset("Interface\\ICONS\\INV_SideTab_GroupFinder_c60")
     tinsert(UISpecialFrames, f:GetName())
 
@@ -472,7 +459,7 @@ local function createFrame()
     local available = { tank = canTank, healer = canHeal, dps = canDps }
     f.roles = {}
     for i, key in ipairs({ "tank", "healer", "dps" }) do
-        local b = sideTab(f, i, TOP_Y, ROLE_ATLAS[key], function(self)
+        local b = iconTile(f, i, TOP_Y, ROLE_ATLAS[key], function(self)
             self.selected = not self.selected
             refresh()
         end)
@@ -493,7 +480,7 @@ local function createFrame()
 
     -- Newcomers welcome: Blizzard's green flag with the newcomer badge, the
     -- flag meaning "I lead the way", not "I am new".
-    f.friendly = sideTab(f, 4, TOP_Y, "UI-LFG-RoleIcon-Leader", function()
+    f.friendly = iconTile(f, 4, TOP_Y, "UI-LFG-RoleIcon-Leader", function()
         db.newPlayerFriendly = not db.newPlayerFriendly
         refresh()
     end)
