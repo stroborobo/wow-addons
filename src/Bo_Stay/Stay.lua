@@ -7,6 +7,7 @@
 -- quest item buttons get blocked in combat, this is the cause (accepted).
 
 local db
+local RESTORE_PLAYSTYLE = false
 
 -- Objective tracker: the whole tracker and each of its sections.
 local TRACKER_MODULES = {
@@ -95,6 +96,10 @@ local function hookGroupFinder()
         db.playstyle = playstyle
     end)
 
+    -- Off: the value Stay writes taints Blizzard's auto-search after posting
+    -- (Search() blocked, browser hangs; taint.log 24 Nov). Kept for a decision
+    -- once the ConsolePort test shows whether picking by controller taints too.
+    if not RESTORE_PLAYSTYLE then return end
     -- OnShow is bound by name in the XML, so hook the script, not the global.
     view:HookScript("OnShow", function(self)
         if self.generalPlaystyle or not db.playstyle then return end
