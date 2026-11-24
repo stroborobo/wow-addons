@@ -854,13 +854,15 @@ ns.add("spellfocus", function()
     end
 end)
 
--- Taint log on while ConsolePort's combat taint is open (ConsolePort note,
--- Bugs): the CVar is not kept in Config.wtf, so a session started without it
--- logs nothing. Every run switches it on and stores what the client reports
--- back; the log is Logs/taint.log, written right away (tested 24 Nov).
+-- Taint log on while ConsolePort's combat taint and the LFG search block
+-- are open: the CVar is not kept in Config.wtf, so a session started without
+-- it logs nothing. Probe is the one place that sets it, at the level named
+-- here; set nothing by hand. Level 2 also names the tainted values, not only
+-- the blocked action. The log is Logs/taint.log, written right away (tested
+-- 24 Nov).
+local TAINT_LOG_LEVEL = "2"
 ns.add("taintlog", function(log)
-    -- Only from off: a level 2 set by hand for a deeper look stays.
-    if GetCVar("taintLog") == "0" then SetCVar("taintLog", "1") end
+    if GetCVar("taintLog") ~= TAINT_LOG_LEVEL then SetCVar("taintLog", TAINT_LOG_LEVEL) end
     local store = ns.store("taintlog")
     store.value = GetCVar("taintLog")
     store.checked = date("%Y-%m-%d %H:%M:%S")
