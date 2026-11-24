@@ -665,7 +665,18 @@ local function inviteSelf(w, label)
     try(w.log, label, C_PartyInfo.InviteUnit, UnitName("player"))
 end
 
+-- Every line also goes to chat, so a press visibly does something.
+local function logAndSay(log)
+    return function(...)
+        log(...)
+        local parts = {}
+        for i = 1, select("#", ...) do parts[i] = tostring((select(i, ...))) end
+        print("|cff88ccffProbe LFG|r: " .. table.concat(parts, " "))
+    end
+end
+
 local function openLfgWindow(log)
+    log = logAndSay(log)
     if lfgWindow then lfgWindow.log = log; lfgWindow:Show(); return end
     local w = CreateFrame("Frame", "BoProbeLfgWindow", UIParent, "BasicFrameTemplateWithInset")
     lfgWindow = w
