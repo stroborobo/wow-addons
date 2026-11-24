@@ -643,13 +643,17 @@ ns.add("weather", function()
     end
 end)
 
--- LFG listing by controller: the last unknowns for an LFG browser of our
--- own. A small window with our own buttons; pressing them through
--- ConsolePort's cursor tests whether its click on an addon button counts as
--- a hardware event (Search and CreateListing need one), whether
--- CreateListing works from addon code, whether RemoveListing works from a
--- timer (not restricted per LFGListInfoDocumentation), and what a search
--- result reads like. "List 5 s" lists one activity and delists itself.
+-- LFG by controller: the last unknowns for an LFG browser of our own. A
+-- small window with our own buttons, pressed through ConsolePort's cursor.
+-- Answered 24 Nov: its click counts as a hardware event (Search and
+-- CreateListing work), and RemoveListing from a timer is blocked although
+-- LFGListInfoDocumentation does not mark it. Still open: how a group is
+-- contacted. Blizzard's browser offers only a whisper (ChatFrameUtil.SendTell
+-- opens the edit box with "/w leader"; nothing is sent) and an invite of a
+-- solo lister (C_PartyInfo.InviteUnit). The invite goes to the player
+-- themself, so no stranger gets one: the server refuses it, but a block by
+-- the client shows as ADDON_ACTION_BLOCKED first; once by click, once by
+-- timer.
 local lfgWindow
 local function lfgFirstActivity()
     local categoryID = (C_LFGList.GetAvailableCategories() or {})[1]
@@ -657,11 +661,16 @@ local function lfgFirstActivity()
     return categoryID, activities
 end
 
+local function inviteSelf(w, label)
+    try(w.log, label, C_PartyInfo.InviteUnit, UnitName("player"))
+end
+
 local function openLfgWindow(log)
     if lfgWindow then lfgWindow.log = log; lfgWindow:Show(); return end
     local w = CreateFrame("Frame", "BoProbeLfgWindow", UIParent, "BasicFrameTemplateWithInset")
+    lfgWindow = w
     w.log = log
-    w:SetSize(220, 150)
+    w:SetSize(220, 278)
     w:SetPoint("CENTER")
     w:SetFrameStrata("DIALOG")
     w.TitleText:SetText("Probe: LFG")
@@ -677,25 +686,34 @@ local function openLfgWindow(log)
         local categoryID, activities = lfgFirstActivity()
         try(w.log, "window search", C_LFGList.Search, categoryID, 0, 0, nil, false, nil, activities)
     end)
-    button("List 5 s", -68, function()
+    button("List", -68, function()
         local _, activities = lfgFirstActivity()
         try(w.log, "window create", C_LFGList.CreateListing, {
             activityIDs = { activities[1] },
             newPlayerFriendly = false,
             generalPlaystyle = Enum.LFGEntryGeneralPlaystyle.FunRelaxed,
         })
-        C_Timer.After(5, function()
-            try(w.log, "timer remove", C_LFGList.RemoveListing)
-            C_Timer.After(1, function()
-                w.log("listed after remove", C_LFGList.HasActiveEntryInfo())
-            end)
+    end)
+    button("Delist", -100, function()
+        try(w.log, "window remove", C_LFGList.RemoveListing)
+        C_Timer.After(1, function()
+            w.log("listed after remove", C_LFGList.HasActiveEntryInfo())
         end)
     end)
-    button("Close", -100, function() w:Hide() end)
+    button("Whisper leader", -132, function()
+        w.log("whisper", w.leader)
+        if w.leader then try(w.log, "window whisper", ChatFrameUtil.SendTell, w.leader) end
+    end)
+    button("Invite myself", -164, function() inviteSelf(w, "window invite") end)
+    button("Invite myself in 2 s", -196, function()
+        C_Timer.After(2, function() inviteSelf(w, "timer invite") end)
+    end)
+    button("Close", -228, function() w:Hide() end)
 
     local events = CreateFrame("Frame", nil, w)
     for _, e in ipairs({ "LFG_LIST_SEARCH_RESULTS_RECEIVED", "LFG_LIST_SEARCH_FAILED",
-        "LFG_LIST_ACTIVE_ENTRY_UPDATE", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" }) do
+        "LFG_LIST_ACTIVE_ENTRY_UPDATE", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN",
+        "UI_ERROR_MESSAGE", "CHAT_MSG_SYSTEM" }) do
         events:RegisterEvent(e)
     end
     events:SetScript("OnEvent", function(_, event, ...)
@@ -705,6 +723,7 @@ local function openLfgWindow(log)
             w.log("results", total)
             local info = results and results[1] and C_LFGList.GetSearchResultInfo(results[1])
             if info then
+                w.leader = info.leaderName
                 w.log("first result", info.leaderName, info.numMembers,
                     info.activityIDs and info.activityIDs[1], info.generalPlaystyle, info.comment)
             end
