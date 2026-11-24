@@ -763,103 +763,160 @@ ns.add("lfgwindow", function(log, run)
 end)
 ns.menu("lfgwindow", "LFG controller test")
 
--- Texture gallery for Rally: candidate atlases for selectable tiles and
--- segments, each in its four states (normal, hover, active, active+hover)
--- at Rally's sizes, plus one live tile per set. The atlases come from the
--- retail atlas table (wago.tools, 12.1.7); whether Forever ships them is
--- what this shows. Margins are the atlas table's slice data, applied by hand
--- in case SetAtlas doesn't do it here.
+-- Texture gallery for Rally: rounded atlases cut into left cap, middle
+-- strip and right cap, so a row of segments gets round outer ends and
+-- straight inner joins, and a single tile stays round all around. Each set
+-- shows its four states (normal, hover, active, active+hover) and live
+-- controls. Atlases from the retail atlas table (wago.tools, 12.1.7);
+-- missing ones in Forever are logged.
+--
+-- A layer is { atlas, cap, alpha, blend }: cap is the corner width in atlas
+-- pixels, drawn scaled to the control's height so corners keep their shape.
 local GALLERY_SETS = {
-    { name = "Camp",
-      normal = { { "campcollection-frame", 12 } },
-      hover = { { "campcollection-frame-hover", 17 } },
-      active = { { "campcollection-frame-selected", 18 } },
-      both = { { "campcollection-frame-selected-hover", 18 } } },
-    { name = "Tertiary",
-      normal = { { "common-button-tertiary-normal", 9 } },
-      hover = { { "common-button-tertiary-hover", 9 } },
-      active = { { "common-button-tertiary-depressed-normal", 9 },
-                 { "common-button-tertiary-depressed-normal-glow", 10 } },
-      both = { { "common-button-tertiary-depressed-hover", 9 },
-               { "common-button-tertiary-depressed-normal-glow", 10 } } },
-    { name = "Sidetab",
-      normal = { { "common-sidetab", 12 } },
-      hover = { { "common-sidetab", 12 }, { "common-sidetab-hover", 12 } },
-      active = { { "common-sidetab", 12 }, { "common-sidetab-selected", 12 } },
-      both = { { "common-sidetab", 12 }, { "common-sidetab-selected", 12 },
-               { "common-sidetab-hover", 12 } } },
-    { name = "Glow",
-      normal = { { "common-button-tertiary-normal", 9 } },
-      hover = { { "common-button-tertiary-hover", 9 } },
-      active = { { "common-button-tertiary-normal", 9 }, { "ui-panel-button-glow-yellow", 16 } },
-      both = { { "common-button-tertiary-hover", 9 }, { "ui-panel-button-glow-yellow", 16 } } },
+    { name = "Pet list",
+      normal = { { "petlist-buttonbackground", 14 } },
+      hover = { { "petlist-buttonhighlight", 14 } },
+      active = { { "petlist-buttonselect", 14 } } },
+    { name = "Pet gold",
+      normal = { { "petlist-buttonbackground", 14 } },
+      hover = { { "petlist-buttonselect", 14, 0.45 } },
+      active = { { "petlist-buttonselect", 14 } },
+      both = { { "petlist-buttonselect", 14 }, { "petlist-buttonselect", 14, 0.35, "ADD" } } },
+    { name = "Pill glow",
+      normal = { { "petlist-buttonbackground", 14 } },
+      hover = { { "ui-panel-button-glow-yellow", 18, 0.45 } },
+      active = { { "ui-panel-button-glow-yellow", 18 } },
+      both = { { "ui-panel-button-glow-yellow", 18 }, { "ui-panel-button-glow-yellow", 18, 0.35, "ADD" } } },
 }
 local GALLERY_STATES = { "normal", "hover", "active", "both" }
+local SEG_W, SEG_H, TILE_W, TILE_H, GAP = 108, 30, 100, 56, 8
 
 local galleryWindow
 
--- Layers on a frame for one state; returns them so a live tile can swap.
-local function galleryLayers(parent, layers, log, missing)
-    local textures = {}
-    for i, layer in ipairs(layers) do
-        local atlas, margin = layer[1], layer[2]
-        local t = parent:CreateTexture(nil, "ARTWORK", nil, i)
-        t:SetAllPoints()
-        if C_Texture.GetAtlasInfo(atlas) then
-            t:SetAtlas(atlas)
-            if t.SetTextureSliceMargins then
-                t:SetTextureSliceMargins(margin, margin, margin, margin)
-                t:SetTextureSliceMode(Enum.UITextureSliceMode and Enum.UITextureSliceMode.Stretched or 0)
-            end
-        elseif not missing[atlas] then
-            missing[atlas] = true
-            log("missing atlas", atlas)
-        end
-        textures[i] = t
+-- Layers a state draws over the normal ones: hover and active draw on top of
+-- the base; both falls back to active plus hover.
+local function stateLayers(set, state)
+    if state == "normal" then return {} end
+    if state == "both" and not set.both then
+        local layers = {}
+        for _, l in ipairs(set.active) do layers[#layers + 1] = l end
+        for _, l in ipairs(set.hover) do layers[#layers + 1] = l end
+        return layers
     end
-    return textures
+    return set[state]
 end
 
-local function galleryCell(parent, w, h, layers, text, active, log, missing)
-    local f = CreateFrame("Frame", nil, parent)
-    f:SetSize(w, h)
-    galleryLayers(f, layers, log, missing)
-    local label = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    label:SetPoint("CENTER")
-    label:SetText(text)
-    if active then label:SetTextColor(1, 1, 1) end
-    return f
+-- Three textures from one atlas. left/right say whether that end gets its
+-- rounded cap or the straight middle strip.
+local function capped(parent, layer, sub, left, right, log, missing)
+    local atlas, cap, alpha, blend = layer[1], layer[2], layer[3] or 1, layer[4] or "BLEND"
+    local info = C_Texture.GetAtlasInfo(atlas)
+    local parts = {}
+    if not info then
+        if not missing[atlas] then missing[atlas] = true; log("missing atlas", atlas) end
+        return parts
+    end
+    local l, r, t, b = info.leftTexCoord, info.rightTexCoord, info.topTexCoord, info.bottomTexCoord
+    local capU = (r - l) * cap / info.width
+    local capW = function() return cap * parent:GetHeight() / info.height end
+    local function part(u1, u2)
+        local tex = parent:CreateTexture(nil, "ARTWORK", nil, sub)
+        tex:SetTexture(info.file or info.filename)
+        tex:SetTexCoord(u1, u2, t, b)
+        tex:SetAlpha(alpha)
+        tex:SetBlendMode(blend)
+        parts[#parts + 1] = tex
+        return tex
+    end
+    local lt = left and part(l, l + capU) or nil
+    local rt = right and part(r - capU, r) or nil
+    local mid = part(l + capU, r - capU)
+    local function layout()
+        local w = capW()
+        if lt then lt:SetPoint("TOPLEFT"); lt:SetPoint("BOTTOMLEFT"); lt:SetWidth(w) end
+        if rt then rt:SetPoint("TOPRIGHT"); rt:SetPoint("BOTTOMRIGHT"); rt:SetWidth(w) end
+        mid:SetPoint("TOPLEFT", lt or parent, lt and "TOPRIGHT" or "TOPLEFT")
+        mid:SetPoint("BOTTOMRIGHT", rt or parent, rt and "BOTTOMLEFT" or "BOTTOMRIGHT")
+    end
+    layout()
+    return parts
 end
 
--- A tile that really reacts: hover by mouse or ConsolePort cursor, click
--- toggles active.
-local function galleryLive(parent, w, h, set, log, missing)
+-- One control: base by position, then every state's layers, shown by
+-- state. pill = the state layers get round caps on both ends, inset, so a
+-- selected middle segment is a closed shape inside the track.
+local function galleryControl(parent, w, h, set, left, right, pill, text, log, missing)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(w, h)
-    local layers = {}
+    for i, layer in ipairs(set.normal) do capped(b, layer, i, left, right, log, missing) end
+    local holder = b
+    if pill then
+        holder = CreateFrame("Frame", nil, b)
+        holder:SetPoint("TOPLEFT", 2, -2)
+        holder:SetPoint("BOTTOMRIGHT", -2, 2)
+    end
+    b.layers = {}
     for _, state in ipairs(GALLERY_STATES) do
-        layers[state] = galleryLayers(b, set[state], log, missing)
-    end
-    local label = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    label:SetPoint("CENTER")
-    label:SetText("Live")
-    local function update()
-        local over = b:IsMouseOver()
-        local key = b.active and (over and "both" or "active") or (over and "hover" or "normal")
-        for state, textures in pairs(layers) do
-            for _, t in ipairs(textures) do t:SetShown(state == key) end
+        local textures = {}
+        for i, layer in ipairs(stateLayers(set, state)) do
+            for _, tex in ipairs(capped(holder, layer, 3 + i,
+                pill or left, pill or right, log, missing)) do
+                textures[#textures + 1] = tex
+            end
         end
-        if b.active then label:SetTextColor(1, 1, 1) else label:SetTextColor(1, 0.82, 0) end
+        b.layers[state] = textures
     end
+    b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    b.label:SetPoint("CENTER")
+    b.label:SetText(text)
+    function b:ShowState(state)
+        for key, textures in pairs(self.layers) do
+            for _, tex in ipairs(textures) do tex:SetShown(key == state) end
+        end
+        if state == "active" or state == "both" then
+            self.label:SetTextColor(1, 1, 1)
+        else
+            self.label:SetTextColor(1, 0.82, 0)
+        end
+    end
+    b:ShowState("normal")
+    return b
+end
+
+local function liveState(b)
+    local over = b:IsMouseOver()
+    if b.active then return over and "both" or "active" end
+    return over and "hover" or "normal"
+end
+
+local function makeLive(b, onClick)
+    local update = function() b:ShowState(liveState(b)) end
     b:SetScript("OnEnter", update)
     b:SetScript("OnLeave", update)
-    b:SetScript("OnClick", function()
-        b.active = not b.active
-        log(set.name, "live", b.active and "active" or "normal")
-        update()
-    end)
-    update()
-    return b
+    b:SetScript("OnClick", onClick)
+    b.update = update
+end
+
+local PLAYSTYLES = { "Learning", "Relaxed", "Serious", "Expert" }
+
+-- Four segments side by side; static shows one state per segment, live is
+-- a single choice like Rally's play style.
+local function galleryStrip(parent, x, y, set, pill, live, log, missing)
+    local segs = {}
+    for i = 1, 4 do
+        local seg = galleryControl(parent, SEG_W, SEG_H, set, i == 1, i == 4, pill,
+            live and PLAYSTYLES[i] or GALLERY_STATES[i], log, missing)
+        seg:SetPoint("TOPLEFT", x + (i - 1) * SEG_W, y)
+        if live then
+            makeLive(seg, function()
+                for _, other in ipairs(segs) do other.active = other == seg; other.update() end
+                log(set.name, pill and "pill" or "open", "picked", PLAYSTYLES[i])
+            end)
+        else
+            seg:ShowState(GALLERY_STATES[i])
+        end
+        segs[i] = seg
+    end
 end
 
 local function openGallery(log)
@@ -867,10 +924,9 @@ local function openGallery(log)
     if galleryWindow then galleryWindow:Show(); return end
     local w = CreateFrame("Frame", "BoProbeGalleryWindow", UIParent, "PortraitFrameTemplate")
     galleryWindow = w
-    local TILE_W, TILE_H, SEG_W, SEG_H, GAP = 100, 56, 108, 30, 8
-    local LABEL_W, TOP = 70, -64
-    local setH = TILE_H + SEG_H + GAP * 3
-    w:SetSize(LABEL_W + (SEG_W + GAP) * 5 + 16, -TOP + setH * #GALLERY_SETS + 16)
+    local LABEL_W, TOP = 78, -40
+    local rowsH = SEG_H * 3 + TILE_H + GAP * 3 + 26
+    w:SetSize(LABEL_W + (TILE_W + GAP) * 5 + 8, -TOP + rowsH * #GALLERY_SETS + 8)
     w:SetPoint("CENTER")
     w:SetFrameStrata("DIALOG")
     w:SetTitle("Probe: Textures")
@@ -881,29 +937,39 @@ local function openGallery(log)
     shade:SetColorTexture(0, 0, 0, 0.6)
     tinsert(UISpecialFrames, w:GetName())
 
-    log("slice margins API", shade.SetTextureSliceMargins ~= nil)
     local missing = {}
-    for header, text in ipairs({ "Normal", "Hover", "Active", "Active+Hover", "Live" }) do
-        local h = w:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        h:SetPoint("TOPLEFT", LABEL_W + (header - 1) * (SEG_W + GAP), TOP + 18)
-        h:SetText(text)
+    local function rowLabel(text, y)
+        local fs = w:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        fs:SetPoint("TOPLEFT", 12, y - 9)
+        fs:SetText(text)
     end
     for i, set in ipairs(GALLERY_SETS) do
-        local y = TOP - (i - 1) * setH
+        local y = TOP - (i - 1) * rowsH - 20
         local name = w:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        name:SetPoint("TOPLEFT", 12, y - 20)
+        name:SetPoint("TOPLEFT", 12, y + 18)
         name:SetText(set.name)
+        rowLabel("open", y)
+        galleryStrip(w, LABEL_W, y, set, false, false, log, missing)
+        y = y - SEG_H - GAP
+        rowLabel("pill", y)
+        galleryStrip(w, LABEL_W, y, set, true, false, log, missing)
+        y = y - SEG_H - GAP
+        rowLabel("pill live", y)
+        galleryStrip(w, LABEL_W, y, set, true, true, log, missing)
+        y = y - SEG_H - GAP
+        rowLabel("tiles", y - 14)
         for col, state in ipairs(GALLERY_STATES) do
-            local x = LABEL_W + (col - 1) * (SEG_W + GAP)
-            local active = state == "active" or state == "both"
-            galleryCell(w, TILE_W, TILE_H, set[state], "Tank", active, log, missing)
-                :SetPoint("TOPLEFT", x, y)
-            galleryCell(w, SEG_W, SEG_H, set[state], "Learning", active, log, missing)
-                :SetPoint("TOPLEFT", x, y - TILE_H - GAP)
+            local tile = galleryControl(w, TILE_W, TILE_H, set, true, true, false, "Tank", log, missing)
+            tile:SetPoint("TOPLEFT", LABEL_W + (col - 1) * (TILE_W + GAP), y)
+            tile:ShowState(state)
         end
-        local x = LABEL_W + 4 * (SEG_W + GAP)
-        galleryLive(w, TILE_W, TILE_H, set, log, missing):SetPoint("TOPLEFT", x, y)
-        galleryLive(w, SEG_W, SEG_H, set, log, missing):SetPoint("TOPLEFT", x, y - TILE_H - GAP)
+        local live = galleryControl(w, TILE_W, TILE_H, set, true, true, false, "Live", log, missing)
+        live:SetPoint("TOPLEFT", LABEL_W + 4 * (TILE_W + GAP), y)
+        makeLive(live, function()
+            live.active = not live.active
+            live.update()
+            log(set.name, "tile", live.active and "active" or "normal")
+        end)
     end
     if ConsolePort and ConsolePort.AddInterfaceCursorFrame then
         ConsolePort:AddInterfaceCursorFrame(w)
