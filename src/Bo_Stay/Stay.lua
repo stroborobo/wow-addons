@@ -55,10 +55,18 @@ local function hookProfessions()
     local page = ProfessionsFrame and ProfessionsFrame.CraftingPage
     if not page then return end
 
+    -- The first selection after opening a profession is Blizzard's own pick
+    -- (the first recipe), made inside Init before the restore below runs:
+    -- storing it would overwrite the recipe we want back.
+    local seenKey
     EventRegistry:RegisterCallback("ProfessionsRecipeListMixin.Event.OnRecipeSelected",
         function(_, recipeInfo, recipeList)
             if recipeList ~= page.RecipeList then return end
             local key = professionKey(page.professionInfo)
+            if key ~= seenKey then
+                seenKey = key
+                return
+            end
             if key and recipeInfo and recipeInfo.recipeID then
                 db.recipe[key] = recipeInfo.recipeID
             end
