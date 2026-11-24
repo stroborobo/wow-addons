@@ -120,6 +120,11 @@ local MARGIN, COL_W, GAP = 16, 100, 8
 local WIDTH = MARGIN * 2 + COL_W * 4 + GAP * 3
 local FULL_W = COL_W * 4 + GAP * 3
 
+-- Rows below the portrait frame's title bar; the side tabs set the first
+-- row's height.
+local TOP_Y, PLAYSTYLE_Y, CATEGORY_Y = -64, -136, -176
+local LIST_W = FULL_W - 24
+
 local function colX(col) return MARGIN + (col - 1) * (COL_W + GAP) end
 
 local COLORS = {
@@ -223,6 +228,37 @@ local function setSegment(b, selected, enabled)
     b:SetAlpha(enabled and 1 or 0.4)
 end
 
+-- A side tab in the look of the profession and group finder tabs: the
+-- selected one glows inward, hovering brightens. Centred in its column.
+local function sideTab(parent, col, y, atlas, onClick)
+    local b = CreateFrame("Button", nil, parent)
+    b.bg = b:CreateTexture(nil, "BACKGROUND")
+    b.bg:SetAtlas("common-sidetab", true)
+    b.bg:SetPoint("CENTER")
+    b:SetSize(b.bg:GetSize())
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetAtlas(atlas)
+    b.icon:SetSize(40, 40)
+    b.icon:SetPoint("CENTER", -3, 0)
+    b.selectedTex = b:CreateTexture(nil, "OVERLAY")
+    b.selectedTex:SetAtlas("common-sidetab-selected", true)
+    b.selectedTex:SetPoint("CENTER")
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAtlas("common-sidetab-hover", true)
+    hl:SetPoint("CENTER")
+    b:SetPoint("TOP", parent, "TOPLEFT", colX(col) + COL_W / 2, y)
+    b:SetScript("OnClick", onClick)
+    return b
+end
+
+local function setTab(b, selected, enabled)
+    if enabled == nil then enabled = true end
+    b.selectedTex:SetShown(selected and true or false)
+    b.icon:SetDesaturated(not selected)
+    b:SetEnabled(enabled)
+    b:SetAlpha(enabled and 1 or 0.4)
+end
+
 -- Blizzard's colours by level: grey below the player, red-orange above.
 local function difficultyFont(row)
     local level = UnitLevel("player")
@@ -273,21 +309,18 @@ local function buildActivityList(content)
             if not h then
                 -- Blizzard's group line: a check box that ticks every
                 -- activity of the group.
-                h = CreateFrame("Button", nil, content)
-                h:SetSize(FULL_W - 18, 26)
-                h.box = h:CreateTexture(nil, "ARTWORK")
-                h.box:SetTexture("Interface\\Buttons\\UI-CheckBox-Up")
-                h.box:SetSize(26, 26)
-                h.box:SetPoint("LEFT")
+                -- The profession list's category bar; its check mark on the
+                -- right replaces the collapse sign.
+                h = CreateFrame("Button", nil, content, "ListHeaderVisualTemplate")
+                h:SetSize(LIST_W, 28)
+                if h.CollapseButton then h.CollapseButton:Hide() end
+                h.label = h.ButtonText
+                h.label:ClearAllPoints()
+                h.label:SetPoint("LEFT", 10, 0)
                 h.check = h:CreateTexture(nil, "OVERLAY")
                 h.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
-                h.check:SetAllPoints(h.box)
-                h.label = h:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-                h.label:SetPoint("LEFT", h.box, "RIGHT", 4, 0)
-                local hl = h:CreateTexture(nil, "HIGHLIGHT")
-                hl:SetTexture("Interface\\Buttons\\UI-CheckBox-Highlight")
-                hl:SetBlendMode("ADD")
-                hl:SetAllPoints(h.box)
+                h.check:SetSize(22, 22)
+                h.check:SetPoint("RIGHT", -8, 0)
                 h:SetScript("OnClick", function(self)
                     local all = self:AllSelected()
                     for _, child in ipairs(self.children) do child.selected = not all end
@@ -307,19 +340,28 @@ local function buildActivityList(content)
             h:Show()
             header = h
             frame.rows[#frame.rows + 1] = { widget = h, header = h }
-            y = y + 30
+            y = y + 32
         else
             usedRows = usedRows + 1
             local b = frame.rowPool[usedRows]
             if not b then
-                b = tile(content, FULL_W - 18, 28)
-                b.label:ClearAllPoints()
-                b.label:SetPoint("LEFT", 10, 0)
-                b.level = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-                b.level:SetPoint("RIGHT", -28, 0)
+                -- A recipe line: plain text, the selected one carries the
+                -- profession list's gold bar, hovering its faint one.
+                b = CreateFrame("Button", nil, content)
+                b:SetSize(LIST_W, 24)
+                b.selectedTex = b:CreateTexture(nil, "BACKGROUND")
+                b.selectedTex:SetAtlas("Professions_Recipe_Active")
+                b.selectedTex:SetAllPoints()
+                local hl = b:CreateTexture(nil, "HIGHLIGHT")
+                hl:SetAtlas("Professions_Recipe_Hover")
+                hl:SetAllPoints()
+                hl:SetAlpha(0.5)
+                b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+                b.label:SetPoint("LEFT", 20, 0)
+                b.level = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+                b.level:SetPoint("RIGHT", -10, 0)
                 b:SetScript("OnClick", function(self)
                     self.selected = not self.selected
-                    setTile(self, self.selected, self:IsEnabled())
                     refresh()
                 end)
                 frame.rowPool[usedRows] = b
@@ -329,12 +371,11 @@ local function buildActivityList(content)
             b.level:SetText(levelText(row))
             b.label:SetFontObject(difficultyFont(row))
             b.level:SetFontObject(difficultyFont(row))
-            b.keepColor = true
             if header then header.children[#header.children + 1] = b end
             b.selected = selected[row.id] or false
             b:Show()
             frame.rows[#frame.rows + 1] = { widget = b, tile = b, id = row.id }
-            y = y + 32
+            y = y + 26
         end
     end
     content:SetHeight(math.max(y, 1))
@@ -344,13 +385,13 @@ refresh = function()
     if not frame or not frame:IsShown() then return end
     local entry = activeEntry()
     local roles = rolesFromTiles()
-    for _, b in pairs(frame.roles) do setTile(b, b.selected, b.available) end
+    for _, b in pairs(frame.roles) do setTab(b, b.selected, b.available) end
     for _, b in ipairs(frame.playstyleButtons) do setSegment(b, b.value == db.playstyle, not entry) end
     for _, b in ipairs(frame.categoryButtons) do setSegment(b, b.id == db.category, not entry) end
-    setTile(frame.friendly, db.newPlayerFriendly)
+    setTab(frame.friendly, db.newPlayerFriendly)
     setTile(frame.showAll, db.showAll)
     for _, row in ipairs(frame.rows) do
-        if row.tile then setTile(row.tile, row.tile.selected) end
+        if row.tile then row.tile.selectedTex:SetShown(row.tile.selected and true or false) end
         if row.header then row.header.check:SetShown(row.header:AllSelected()) end
     end
 
@@ -372,7 +413,6 @@ refresh = function()
     end
 end
 
-local CATEGORY_Y = -132
 
 local function rebuild()
     if not frame or not frame:IsShown() then return end
@@ -412,9 +452,10 @@ end
 local ROLE_ATLAS = { tank = "UI-LFG-RoleIcon-Tank", healer = "UI-LFG-RoleIcon-Healer", dps = "UI-LFG-RoleIcon-DPS" }
 
 local function createFrame()
-    local f = CreateFrame("Frame", "BoRallyFrame", UIParent, "BasicFrameTemplateWithInset")
+    -- Blizzard's portrait frame, as the group finder uses it.
+    local f = CreateFrame("Frame", "BoRallyFrame", UIParent, "PortraitFrameTemplate")
     frame = f
-    f:SetSize(WIDTH, 560)
+    f:SetSize(WIDTH, 600)
     f:SetPoint("CENTER")
     f:SetFrameStrata("DIALOG")
     f:SetMovable(true)
@@ -422,7 +463,8 @@ local function createFrame()
     f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", f.StartMoving)
     f:SetScript("OnDragStop", f.StopMovingOrSizing)
-    f.TitleText:SetText("Rally")
+    f:SetTitle("Rally")
+    f:SetPortraitToAsset("Interface\\ICONS\\INV_SideTab_GroupFinder_c60")
     tinsert(UISpecialFrames, f:GetName())
 
     -- Roles with Blizzard's role icons; the class decides which are open.
@@ -430,21 +472,16 @@ local function createFrame()
     local available = { tank = canTank, healer = canHeal, dps = canDps }
     f.roles = {}
     for i, key in ipairs({ "tank", "healer", "dps" }) do
-        local b = tile(f, COL_W, 48, nil, function(self)
+        local b = sideTab(f, i, TOP_Y, ROLE_ATLAS[key], function(self)
             self.selected = not self.selected
             refresh()
         end)
-        b:SetPoint("TOPLEFT", colX(i), -34)
-        local icon = b:CreateTexture(nil, "ARTWORK")
-        icon:SetAtlas(ROLE_ATLAS[key])
-        icon:SetSize(40, 40)
-        icon:SetPoint("CENTER")
         b.available = available[key] and true or false
         f.roles[key] = b
     end
 
     f.playstyleButtons = {}
-    local playstyleBox = segmentedBox(f, -94, 1, 4, 32)
+    local playstyleBox = segmentedBox(f, PLAYSTYLE_Y, 1, 4, 32)
     for i, p in ipairs(PLAYSTYLES) do
         local b = segment(playstyleBox, i, playstyleName(p), function()
             db.playstyle = p.value
@@ -454,18 +491,16 @@ local function createFrame()
         f.playstyleButtons[i] = b
     end
 
-    f.friendly = tile(f, COL_W, 28, "Newcomers", function()
+    -- Newcomers welcome: Blizzard's green flag with the newcomer badge, the
+    -- flag meaning "I lead the way", not "I am new".
+    f.friendly = sideTab(f, 4, TOP_Y, "UI-LFG-RoleIcon-Leader", function()
         db.newPlayerFriendly = not db.newPlayerFriendly
         refresh()
     end)
-    f.friendly:SetHeight(48)
-    f.friendly:SetPoint("TOPLEFT", colX(4), -34)
-    f.friendly.label:ClearAllPoints()
-    f.friendly.label:SetPoint("LEFT", 34, 0)
-    local flag = f.friendly:CreateTexture(nil, "ARTWORK")
-    flag:SetAtlas("newplayerchat-chaticon-newcomer")
-    flag:SetSize(24, 24)
-    flag:SetPoint("LEFT", 8, 0)
+    local badge = f.friendly:CreateTexture(nil, "OVERLAY", nil, 2)
+    badge:SetAtlas("newplayerchat-chaticon-newcomer")
+    badge:SetSize(18, 18)
+    badge:SetPoint("CENTER", f.friendly.icon, "TOPRIGHT", -4, -4)
     f.showAll = tile(f, COL_W, 28, "All levels", function()
         db.showAll = not db.showAll
         buildActivityList(f.scroll:GetScrollChild())
@@ -480,9 +515,15 @@ local function createFrame()
 
     f.scroll = CreateFrame("ScrollFrame", nil, f, "ScrollFrameTemplate")
     f.scroll:SetPoint("TOPLEFT", MARGIN, CATEGORY_Y - 40)
-    f.scroll:SetPoint("BOTTOMRIGHT", -MARGIN, 52)
+    f.scroll:SetPoint("BOTTOMRIGHT", -MARGIN - 24, 52)
+    -- The template hangs its bar outside the frame; keep it inside.
+    if f.scroll.ScrollBar then
+        f.scroll.ScrollBar:ClearAllPoints()
+        f.scroll.ScrollBar:SetPoint("TOPLEFT", f.scroll, "TOPRIGHT", 8, 0)
+        f.scroll.ScrollBar:SetPoint("BOTTOMLEFT", f.scroll, "BOTTOMRIGHT", 8, 0)
+    end
     local content = CreateFrame("Frame", nil, f.scroll)
-    content:SetSize(FULL_W - 18, 1)
+    content:SetSize(LIST_W, 1)
     f.scroll:SetScrollChild(content)
 
     f.status = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
