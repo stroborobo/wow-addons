@@ -122,104 +122,94 @@ local FULL_W = COL_W * 4 + GAP * 3
 
 -- Rows below the portrait frame's title bar.
 local TOP_Y, PLAYSTYLE_Y, CATEGORY_Y = -64, -128, -168
+local ROW_H = 32
 local LIST_W = FULL_W - 24
 
 local function colX(col) return MARGIN + (col - 1) * (COL_W + GAP) end
 
-local COLORS = {
-    bg = { 0.05, 0.05, 0.05, 0.85 }, edge = { 0.45, 0.45, 0.45, 1 }, text = { 1, 0.82, 0 },
-    selBg = { 0.3, 0.22, 0.02, 0.9 }, selEdge = { 1, 0.82, 0, 1 }, selText = { 1, 1, 1 },
+local COLORS = { text = { 1, 0.82, 0 }, selText = { 1, 1, 1 } }
+
+-- Tile art from Blizzard's pet list: a dark field with slightly rounded
+-- corners, gold glow when selected. Hover is the same glow, fainter (Bo
+-- picked this in the Probe gallery, 25 Nov; nothing in Forever is blue).
+-- A layer is { atlas, cap, alpha, blend }; cap is the corner width in atlas
+-- pixels.
+local TILE_LAYERS = {
+    normal = { { "petlist-buttonbackground", 14 } },
+    hover = { { "petlist-buttonselect", 14, 0.45 } },
+    active = { { "petlist-buttonselect", 14 } },
+    both = { { "petlist-buttonselect", 14 }, { "petlist-buttonselect", 14, 0.35, "ADD" } },
 }
 
--- A tile in the look of WoW's tooltips: dark field, tooltip border, gold
--- label. Selected means gold border, warm background, white label and a
--- small check mark in the corner; hovering glows like a quest log line.
+-- One atlas as left cap, middle and right cap, so a tile of any width keeps
+-- its corners. Corners scale with the tile's height.
+local function cappedTexture(parent, height, layer, sub)
+    local atlas, cap, alpha, blend = layer[1], layer[2], layer[3] or 1, layer[4] or "BLEND"
+    local info = C_Texture.GetAtlasInfo(atlas)
+    if not info then return {} end
+    local l, r, t, bottom = info.leftTexCoord, info.rightTexCoord, info.topTexCoord, info.bottomTexCoord
+    local capU = (r - l) * cap / info.width
+    local capW = cap * height / info.height
+    local function part(u1, u2)
+        local tex = parent:CreateTexture(nil, "ARTWORK", nil, sub)
+        tex:SetTexture(info.file or info.filename)
+        tex:SetTexCoord(u1, u2, t, bottom)
+        tex:SetAlpha(alpha)
+        tex:SetBlendMode(blend)
+        return tex
+    end
+    local left, mid, right = part(l, l + capU), part(l + capU, r - capU), part(r - capU, r)
+    left:SetPoint("TOPLEFT"); left:SetPoint("BOTTOMLEFT"); left:SetWidth(capW)
+    right:SetPoint("TOPRIGHT"); right:SetPoint("BOTTOMRIGHT"); right:SetWidth(capW)
+    mid:SetPoint("TOPLEFT", left, "TOPRIGHT")
+    mid:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT")
+    return { left, mid, right }
+end
+
+local function tileState(b)
+    if b.on then return b.over and "both" or "active" end
+    return b.over and "hover" or "normal"
+end
+
+local function showTileState(b)
+    local state = tileState(b)
+    for key, textures in pairs(b.layers) do
+        for _, tex in ipairs(textures) do tex:SetShown(key == state) end
+    end
+end
+
+-- A selectable tile: normal, hover, active and active+hover. Hover comes
+-- from OnEnter/OnLeave, which ConsolePort's cursor fires too.
 local function tile(parent, width, height, text, onClick)
-    local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
+    local b = CreateFrame("Button", nil, parent)
     b:SetSize(width, height)
-    b:SetBackdrop({
-        bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-        edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 },
-    })
+    for i, layer in ipairs(TILE_LAYERS.normal) do cappedTexture(b, height, layer, i) end
+    b.layers = {}
+    for _, state in ipairs({ "hover", "active", "both" }) do
+        local textures = {}
+        for i, layer in ipairs(TILE_LAYERS[state]) do
+            for _, tex in ipairs(cappedTexture(b, height, layer, 3 + i)) do
+                textures[#textures + 1] = tex
+            end
+        end
+        b.layers[state] = textures
+    end
     b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     b.label:SetPoint("CENTER")
     b.label:SetText(text or "")
-    b.glow = b:CreateTexture(nil, "OVERLAY")
-    b.glow:SetTexture("Interface\\Buttons\\CheckButtonHilight")
-    b.glow:SetBlendMode("ADD")
-    b.glow:SetPoint("TOPLEFT", 3, -3)
-    b.glow:SetPoint("BOTTOMRIGHT", -3, 3)
-    local hl = b:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetColorTexture(1, 1, 1, 0.07)
-    hl:SetPoint("TOPLEFT", 3, -3)
-    hl:SetPoint("BOTTOMRIGHT", -3, 3)
+    b:SetScript("OnEnter", function(self) self.over = true; showTileState(self) end)
+    b:SetScript("OnLeave", function(self) self.over = false; showTileState(self) end)
     b:SetScript("OnClick", onClick)
+    showTileState(b)
     return b
 end
 
 local function setTile(b, selected, enabled)
     if enabled == nil then enabled = true end
-    b:SetBackdropColor(unpack(COLORS.bg))
-    b:SetBackdropBorderColor(unpack(COLORS.edge))
-    b.label:SetTextColor(unpack(selected and COLORS.selText or COLORS.text))
-    b.glow:SetShown(selected and true or false)
-    if b.icon then b.icon:SetDesaturated(not selected) end
-    b:SetEnabled(enabled)
-    b:SetAlpha(enabled and 1 or 0.4)
-end
-
--- A segmented control: one bordered strip over columns firstCol..lastCol,
--- one segment per column, thin dividers between. Each segment still spans
--- its own column, so the ConsolePort grid holds. Selected means a gold fill
--- and a white label.
-local function segmentedBox(parent, y, firstCol, lastCol, height)
-    local box = CreateFrame("Frame", nil, parent, "BackdropTemplate")
-    box:SetPoint("TOPLEFT", colX(firstCol), y)
-    box:SetSize(colX(lastCol) + COL_W - colX(firstCol), height)
-    box:SetBackdrop({
-        bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-        edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 },
-    })
-    box:SetBackdropColor(unpack(COLORS.bg))
-    box:SetBackdropBorderColor(unpack(COLORS.edge))
-    box.firstCol, box.lastCol = firstCol, lastCol
-    return box
-end
-
-local function segment(box, col, text, onClick)
-    local left = col == box.firstCol and 3 or colX(col) - colX(box.firstCol) - GAP / 2
-    local right = col == box.lastCol and box:GetWidth() - 3
-        or colX(col) - colX(box.firstCol) + COL_W + GAP / 2
-    local b = CreateFrame("Button", nil, box)
-    b:SetPoint("TOPLEFT", left, -3)
-    b:SetSize(right - left, box:GetHeight() - 6)
-    b.fill = b:CreateTexture(nil, "OVERLAY")
-    b.fill:SetTexture("Interface\\Buttons\\CheckButtonHilight")
-    b.fill:SetBlendMode("ADD")
-    b.fill:SetAllPoints()
-    if col ~= box.firstCol then
-        local divider = b:CreateTexture(nil, "BORDER")
-        divider:SetColorTexture(unpack(COLORS.edge))
-        divider:SetPoint("TOPLEFT", 0, -2)
-        divider:SetPoint("BOTTOMLEFT", 0, 2)
-        divider:SetWidth(1)
-    end
-    b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    b.label:SetPoint("CENTER")
-    b.label:SetText(text or "")
-    local hl = b:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetColorTexture(1, 1, 1, 0.07)
-    hl:SetAllPoints()
-    b:SetScript("OnClick", onClick)
-    return b
-end
-
-local function setSegment(b, selected, enabled)
-    if enabled == nil then enabled = true end
-    b.fill:SetShown(selected and true or false)
-    b.label:SetTextColor(unpack(selected and COLORS.selText or COLORS.text))
+    b.on = selected and true or false
+    showTileState(b)
+    b.label:SetTextColor(unpack(b.on and COLORS.selText or COLORS.text))
+    if b.icon then b.icon:SetDesaturated(not b.on) end
     b:SetEnabled(enabled)
     b:SetAlpha(enabled and 1 or 0.4)
 end
@@ -283,8 +273,6 @@ local function buildActivityList(content)
             usedHeaders = usedHeaders + 1
             local h = frame.headerPool[usedHeaders]
             if not h then
-                -- Blizzard's group line: a check box that ticks every
-                -- activity of the group.
                 -- Blizzard's group line: a check box that ticks every
                 -- activity of the group.
                 h = CreateFrame("Button", nil, content)
@@ -367,8 +355,8 @@ refresh = function()
     local entry = activeEntry()
     local roles = rolesFromTiles()
     for _, b in pairs(frame.roles) do setTile(b, b.selected, b.available) end
-    for _, b in ipairs(frame.playstyleButtons) do setSegment(b, b.value == db.playstyle, not entry) end
-    for _, b in ipairs(frame.categoryButtons) do setSegment(b, b.id == db.category, not entry) end
+    for _, b in ipairs(frame.playstyleButtons) do setTile(b, b.value == db.playstyle, not entry) end
+    for _, b in ipairs(frame.categoryButtons) do setTile(b, b.id == db.category, not entry) end
     setTile(frame.friendly, db.newPlayerFriendly)
     setTile(frame.showAll, db.showAll)
     for _, row in ipairs(frame.rows) do
@@ -410,7 +398,8 @@ local function rebuild()
     for i, c in ipairs(cats) do
         local b = frame.categoryButtons[i]
         if not b and i <= 3 then
-            b = segment(frame.categoryBox, i)
+            b = tile(frame, COL_W, ROW_H)
+            b:SetPoint("TOPLEFT", colX(i), CATEGORY_Y)
             frame.categoryButtons[i] = b
         end
         if b then
@@ -468,12 +457,12 @@ local function createFrame()
     end
 
     f.playstyleButtons = {}
-    local playstyleBox = segmentedBox(f, PLAYSTYLE_Y, 1, 4, 32)
     for i, p in ipairs(PLAYSTYLES) do
-        local b = segment(playstyleBox, i, playstyleName(p), function()
+        local b = tile(f, COL_W, ROW_H, playstyleName(p), function()
             db.playstyle = p.value
             refresh()
         end)
+        b:SetPoint("TOPLEFT", colX(i), PLAYSTYLE_Y)
         b.value = p.value
         f.playstyleButtons[i] = b
     end
@@ -488,16 +477,14 @@ local function createFrame()
     badge:SetAtlas("newplayerchat-chaticon-newcomer")
     badge:SetSize(18, 18)
     badge:SetPoint("CENTER", f.friendly.icon, "TOPRIGHT", -4, -4)
-    f.showAll = tile(f, COL_W, 28, "All levels", function()
+    f.showAll = tile(f, COL_W, ROW_H, "All levels", function()
         db.showAll = not db.showAll
         buildActivityList(f.scroll:GetScrollChild())
         refresh()
     end)
-    f.showAll:SetHeight(32)
     f.showAll:SetPoint("TOPLEFT", colX(4), CATEGORY_Y)
 
     f.categoryButtons = {}
-    f.categoryBox = segmentedBox(f, CATEGORY_Y, 1, 3, 32)
     f.rows = {}
 
     f.scroll = CreateFrame("ScrollFrame", nil, f, "ScrollFrameTemplate")
@@ -515,9 +502,9 @@ local function createFrame()
 
     f.status = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     f.status:SetPoint("BOTTOM", 0, 22)
-    f.delist = tile(f, COL_W, 28, "Delist", function() C_LFGList.RemoveListing() end)
+    f.delist = tile(f, COL_W, ROW_H, "Delist", function() C_LFGList.RemoveListing() end)
     f.delist:SetPoint("BOTTOMLEFT", colX(1), 14)
-    f.post = tile(f, COL_W, 28, "List", post)
+    f.post = tile(f, COL_W, ROW_H, "List", post)
     f.post:SetPoint("BOTTOMLEFT", colX(4), 14)
 
     f:SetScript("OnShow", function()
