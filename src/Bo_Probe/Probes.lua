@@ -2,7 +2,9 @@
 -- login and on /probe; log(...) writes one line into BoProbeDB. Only probes
 -- that still answer an open question stay here; a finished one is deleted
 -- (git keeps it). A probe that is heavy or rarely needed runs only on
--- "/probe <name>" (run.trigger is that name).
+-- "/probe <name>" (run.trigger is that name). Whatever Bo presses by hand
+-- (menu entries, probe windows) also prints a short line to chat, so Bo
+-- sees that something happened (logAndSay).
 local _, ns = ...
 
 -- Real-client answers for the simulator shim (sim/!BoSimShim) and for
