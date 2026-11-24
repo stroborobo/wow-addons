@@ -151,6 +151,23 @@ end
 -- update on their own; /qm is left for the rare case the client hadn't
 -- loaded them at login. Textures
 -- are the ones LibDBIcon uses for the round look.
+-- Right click opens a menu of actions Bo's other addons put into the global
+-- BoStuffMenu ({ text = ..., func = ... } each), so a command needs no
+-- typing: the touchpad reaches the button, the keyboard is out of reach.
+BoStuffMenu = BoStuffMenu or {}
+
+local function openMenu(owner)
+    MenuUtil.CreateContextMenu(owner, function(_, root)
+        root:CreateTitle("Bo's stuff")
+        if #BoStuffMenu == 0 then
+            root:CreateTitle("(no actions)")
+        end
+        for _, entry in ipairs(BoStuffMenu) do
+            root:CreateButton(entry.text, entry.func)
+        end
+    end)
+end
+
 local function minimapButton()
     BoQuartermasterDB = BoQuartermasterDB or {}
     local db = BoQuartermasterDB
@@ -158,7 +175,7 @@ local function minimapButton()
     button:SetSize(31, 31)
     button:SetFrameStrata("MEDIUM")
     button:SetFrameLevel(8)
-    button:RegisterForClicks("LeftButtonUp")
+    button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     button:RegisterForDrag("LeftButton")
     button:SetHighlightTexture(136477)
     local background = button:CreateTexture(nil, "BACKGROUND")
@@ -189,13 +206,15 @@ local function minimapButton()
         end)
     end)
     button:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
-    button:SetScript("OnClick", function()
+    button:SetScript("OnClick", function(self, mouse)
+        if mouse == "RightButton" then return openMenu(self) end
         if BoStuffSettings then Settings.OpenToCategory(BoStuffSettings.category:GetID()) end
     end)
     button:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         GameTooltip:AddLine("Bo's stuff")
         GameTooltip:AddLine("Click: settings of Bo's addons", 1, 1, 1)
+        GameTooltip:AddLine("Right click: actions", 1, 1, 1)
         GameTooltip:AddLine("Drag: move", 1, 1, 1)
         GameTooltip:Show()
     end)

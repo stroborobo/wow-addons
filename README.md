@@ -45,6 +45,9 @@ Symlinks `src/*` into each client's `Interface/AddOns`, so edits show up after
 - **Probe**: a remote eye for an agent. It runs the snippets in
   `src/Bo_Probe/Probes.lua` at login and on `/probe` and saves what they log
   in its SavedVariables, which the client writes on `/reload` or logout.
+  Probes listed with `ns.menu` also run from the right-click menu of the
+  Bo's stuff minimap button (Quartermaster), so a controller player needs
+  no keyboard.
 - **Deja-vu** (wip): friend and ignore lists shared by all characters.
   Not needed in Forever: friends are Battle.net title friends there, so
   account-wide already. Kept as the home for Recent Allies details later.

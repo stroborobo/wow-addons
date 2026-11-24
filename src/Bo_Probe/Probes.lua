@@ -1026,9 +1026,9 @@ end)
 -- LFG search: can an addon call C_LFGList.Search itself? Blizzard's own
 -- auto-search after posting is blocked once anything tainted it, so a
 -- browser of our own works only if Search is merely hardware-event bound,
--- not protected. Only on "/probe lfgsearch": pressing Enter on the slash
--- command is a hardware event, so the first call has one; a second call 3 s
--- later from a timer has none. The trace shows which got results and which
+-- not protected. Only on "/probe lfgsearch" or its menu entry: pressing
+-- Enter on the slash command or clicking the entry is a hardware event, so
+-- the first call has one; a second call 3 s later from a timer has none. The trace shows which got results and which
 -- were blocked or forbidden.
 ns.add("lfgsearch", function(log, run)
     if run.trigger ~= "lfgsearch" then return end
@@ -1046,7 +1046,8 @@ ns.add("lfgsearch", function(log, run)
             log(label .. " results now", (select(1, C_LFGList.GetSearchResults())))
         end
     end
-    search("search on Enter")
+    search("search on key or click")
     C_Timer.After(3, function() search("search from timer") end)
     print("|cff88ccffProbe|r: LFG search test runs 10 s; /reload afterwards saves it")
 end)
+ns.menu("lfgsearch", "LFG search test")

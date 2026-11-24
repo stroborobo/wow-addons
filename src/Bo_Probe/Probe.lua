@@ -137,6 +137,13 @@ frame:SetScript("OnEvent", function()
     runAll("login")
 end)
 
+-- Entries in the Bo's stuff minimap menu (Quartermaster): the same as typing
+-- "/probe NAME", for probes Probes.lua lists with ns.menu.
+BoStuffMenu = BoStuffMenu or {}
+function ns.menu(name, text)
+    table.insert(BoStuffMenu, { text = "Probe: " .. text, func = function() runAll(name) end })
+end
+
 SLASH_BOPROBE1 = "/probe"
 -- "/probe" runs the default probes, "/probe NAME" also the on-demand one.
 SlashCmdList.BOPROBE = function(msg)
