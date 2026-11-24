@@ -597,9 +597,9 @@ local SOUL_SHARD = 6265
 local function soulShards()
     local portrait = PlayerFrame.PlayerFrameContainer and PlayerFrame.PlayerFrameContainer.PlayerPortrait
     local row = CreateFrame("Frame", "BoAurenShards", PlayerFrame)
-    row:SetSize(5 * 11, 22)
+    row:SetSize(4 * 11 + 20, 26)
     if portrait then
-        row:SetPoint("CENTER", portrait, "BOTTOM", 4, -18)
+        row:SetPoint("CENTER", portrait, "BOTTOM", 4, -14)
     else
         row:SetPoint("CENTER", PlayerFrame, "BOTTOMLEFT", 58, 0)
     end
@@ -609,13 +609,16 @@ local function soulShards()
     local full = {}
     for i = 1, 5 do
         local x = (i - 3) * 11
-        local empty = row:CreateTexture(nil, "ARTWORK")
-        local fill = row:CreateTexture(nil, "OVERLAY")
+        -- the left bowl lies on top, so the full ones cover the empty ones
+        local layer = (5 - i) * 2 - 4
+        local empty = row:CreateTexture(nil, "ARTWORK", nil, layer)
+        local fill = row:CreateTexture(nil, "ARTWORK", nil, layer + 1)
         if atlas then
+            -- the WeakAura stretched the atlas to 17 x 22 at scale 1.2
             empty:SetAtlas("Warlock-EmptyShard")
             fill:SetAtlas("Warlock-ReadyShard")
-            empty:SetSize(38, 38)
-            fill:SetSize(38, 38)
+            empty:SetSize(20, 26)
+            fill:SetSize(20, 26)
         else
             local icon = C_Item.GetItemIconByID(SOUL_SHARD)
             empty:SetTexture(icon)
