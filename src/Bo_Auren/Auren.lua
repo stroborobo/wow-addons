@@ -370,14 +370,30 @@ end
 -- icon shows depends on secret state, so the row can't close its gaps.
 -- The cell is larger than the icon, so the clip leaves room for the glow.
 -- An entry is a buff ({ ids }) or a check ({ missing, events, icon }).
--- On a flight path nothing can be cast and no pet can be out, so the
--- reminders fade out. Alpha, not Hide: the cells hold Blizzard's containers.
-local function hideOnTaxi(frame)
+-- When reminders only nag, as the TBC WeakAuras' load conditions had it:
+-- missing buffs not while dead, mounted, on a flight path or in a capital
+-- city; the aura glow only not while dead. Alpha, not Hide: the cells hold
+-- Blizzard's containers.
+local CAPITALS = {
+    ["Stormwind City"] = true, ["Ironforge"] = true, ["Darnassus"] = true,
+    ["The Exodar"] = true, ["Orgrimmar"] = true, ["Thunder Bluff"] = true,
+    ["Undercity"] = true, ["Silvermoon City"] = true, ["Shattrath City"] = true,
+}
+
+local function quiet(deathOnly)
+    if UnitIsDeadOrGhost("player") then return true end
+    if deathOnly then return false end
+    return IsMounted() or UnitOnTaxi("player") or CAPITALS[GetRealZoneText()] or false
+end
+
+local function hideWhenQuiet(frame, deathOnly)
     local watch = CreateFrame("Frame", nil, frame)
-    local function update() frame:SetAlpha(UnitOnTaxi("player") and 0 or 1) end
-    watch:RegisterEvent("PLAYER_CONTROL_LOST")
-    watch:RegisterEvent("PLAYER_CONTROL_GAINED")
-    watch:RegisterEvent("PLAYER_ENTERING_WORLD")
+    local function update() frame:SetAlpha(quiet(deathOnly) and 0 or 1) end
+    for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_DEAD", "PLAYER_ALIVE",
+        "PLAYER_UNGHOST", "PLAYER_MOUNT_DISPLAY_CHANGED", "PLAYER_CONTROL_LOST",
+        "PLAYER_CONTROL_GAINED", "ZONE_CHANGED_NEW_AREA" }) do
+        watch:RegisterEvent(event)
+    end
     -- the taxi flag may follow the control event by a moment
     watch:SetScript("OnEvent", function() update(); C_Timer.After(0.5, update) end)
     update()
@@ -399,7 +415,7 @@ local function missingBuffs(entries)
         local texture = entry.icon or C_Spell.GetSpellTexture(entry.ids[1])
         local show = function(parent, cell) procIcon(parent, cell, texture, size) end
         if entry.ids then whenMissing(f, entry.ids, show) else whenTrue(f, entry, show) end
-        hideOnTaxi(f)
+        hideWhenQuiet(f)
     end
 end
 
@@ -408,7 +424,7 @@ local function auraMissing(auraIds)
     local f = CreateFrame("Frame", nil, UIParent)
     f:SetSize(128, 244)
     f:SetPoint("CENTER", StanceBar, "CENTER")
-    hideOnTaxi(f)
+    hideWhenQuiet(f, true)
     whenMissing(f, auraIds, function(clip, cell)
         local glow = clip:CreateTexture(nil, "ARTWORK")
         glow:SetAllPoints(cell)
