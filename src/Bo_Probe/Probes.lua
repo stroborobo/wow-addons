@@ -857,7 +857,7 @@ end)
 -- Taint log on while ConsolePort's combat taint is open (ConsolePort note,
 -- Bugs): the CVar is not kept in Config.wtf, so a session started without it
 -- logs nothing. Every run switches it on and stores what the client reports
--- back; the log is Logs/taint.log, maybe only written on logout.
+-- back; the log is Logs/taint.log, written right away (tested 24 Nov).
 ns.add("taintlog", function(log)
     -- Only from off: a level 2 set by hand for a deeper look stays.
     if GetCVar("taintLog") == "0" then SetCVar("taintLog", "1") end
