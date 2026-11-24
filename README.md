@@ -37,7 +37,7 @@ Symlinks `src/*` into each client's `Interface/AddOns`, so edits show up after
   recipe last selected in each profession. Group finder: the play style
   of a new listing. One rule per window.
 - **Rally** (Forever, working title): the group finder by controller. List
-  yourself with roles, play style and new-player friendly; the activities
+  yourself with roles, play style and newcomers; the activities
   you listed last are ticked again. Own buttons only, no dropdowns. Opens
   with `/rally` or a key binding (category "Rally"). No comment: Blizzard's
   comment box refuses addon text, so Custom is left out.

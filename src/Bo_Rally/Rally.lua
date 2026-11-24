@@ -101,7 +101,7 @@ end
 local function selectedIDs()
     local ids = {}
     for _, row in ipairs(frame.rows) do
-        if row.check and row.check:GetChecked() then ids[#ids + 1] = row.id end
+        if row.tile and row.tile.selected then ids[#ids + 1] = row.id end
     end
     return ids
 end
@@ -112,31 +112,59 @@ end
 
 local refresh
 
-local function checkButton(parent, label, onClick)
-    local b = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
-    b:SetSize(26, 26)
+-- Layout: a grid of four equal columns. ConsolePort's cursor moves by d-pad
+-- and prefers the node in the straightest line, so every row's tiles share
+-- the same column centres; nodes off the grid are hard to reach. Activity
+-- rows leave room on the right for the scroll bar.
+local MARGIN, COL_W, GAP = 16, 100, 8
+local WIDTH = MARGIN * 2 + COL_W * 4 + GAP * 3
+local FULL_W = COL_W * 4 + GAP * 3
+
+local function colX(col) return MARGIN + (col - 1) * (COL_W + GAP) end
+
+local COLORS = {
+    bg = { 0.08, 0.08, 0.08, 0.9 }, edge = { 0.35, 0.35, 0.35, 1 }, text = { 0.75, 0.75, 0.75 },
+    selBg = { 0.28, 0.2, 0.02, 0.9 }, selEdge = { 1, 0.82, 0, 1 }, selText = { 1, 1, 1 },
+}
+
+-- A tile: flat dark field with a thin border; selected means gold border,
+-- warm background, white text and a check mark.
+local function tile(parent, width, height, text, onClick)
+    local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
+    b:SetSize(width, height)
+    b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
     b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    b.label:SetPoint("LEFT", b, "RIGHT", 2, 0)
-    b.label:SetText(label)
+    b.label:SetPoint("CENTER")
+    b.label:SetText(text or "")
+    b.check = b:CreateTexture(nil, "OVERLAY")
+    b.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+    b.check:SetSize(18, 18)
+    b.check:SetPoint("RIGHT", -3, 0)
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    hl:SetColorTexture(1, 1, 1, 0.08)
     b:SetScript("OnClick", onClick)
     return b
 end
 
-local function pushButton(parent, label, width, onClick)
-    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    b:SetSize(width, 24)
-    b:SetText(label)
-    b:SetScript("OnClick", onClick)
-    return b
+local function setTile(b, selected, enabled)
+    if enabled == nil then enabled = true end
+    local bg, edge, text = COLORS.bg, COLORS.edge, COLORS.text
+    if selected then bg, edge, text = COLORS.selBg, COLORS.selEdge, COLORS.selText end
+    b:SetBackdropColor(unpack(bg))
+    b:SetBackdropBorderColor(unpack(edge))
+    b.label:SetTextColor(unpack(text))
+    b.check:SetShown(selected and true or false)
+    b:SetEnabled(enabled)
+    b:SetAlpha(enabled and 1 or 0.4)
 end
 
-local function saveRoles()
-    C_LFGListRoles.SetRoles({
-        tank = frame.roles.tank:GetChecked(),
-        healer = frame.roles.healer:GetChecked(),
-        dps = frame.roles.dps:GetChecked(),
-    })
-    refresh()
+local function rolesFromTiles()
+    return {
+        tank = frame.roles.tank.selected or false,
+        healer = frame.roles.healer.selected or false,
+        dps = frame.roles.dps.selected or false,
+    }
 end
 
 local function post()
@@ -155,14 +183,11 @@ local function post()
 end
 
 local function buildActivityList(content)
-    for _, row in ipairs(frame.rows or {}) do
-        (row.check or row.text):Hide()
-        if row.level then row.level:Hide() end
-    end
+    for _, row in ipairs(frame.rows or {}) do row.widget:Hide() end
     frame.rows = {}
-    frame.checkPool = frame.checkPool or {}
+    frame.rowPool = frame.rowPool or {}
     frame.headerPool = frame.headerPool or {}
-    local usedChecks, usedHeaders = 0, 0
+    local usedRows, usedHeaders = 0, 0
     local selected = selectedSet()
     local y = 0
     for _, row in ipairs(activityRows(db.category, db.showAll, selected)) do
@@ -173,29 +198,34 @@ local function buildActivityList(content)
                 text = content:CreateFontString(nil, "OVERLAY", "GameFontNormal")
                 frame.headerPool[usedHeaders] = text
             end
-            text:SetPoint("TOPLEFT", 4, -y - 4)
+            text:SetPoint("TOPLEFT", 2, -y - 4)
             text:SetText(row.header)
             text:Show()
-            frame.rows[#frame.rows + 1] = { text = text }
+            frame.rows[#frame.rows + 1] = { widget = text }
             y = y + 22
         else
-            usedChecks = usedChecks + 1
-            local b = frame.checkPool[usedChecks]
+            usedRows = usedRows + 1
+            local b = frame.rowPool[usedRows]
             if not b then
-                b = checkButton(content, "", function() refresh() end)
-                b.level = content:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-                b.level:SetPoint("RIGHT", content, "RIGHT", -6, 0)
-                frame.checkPool[usedChecks] = b
+                b = tile(content, FULL_W - 18, 28)
+                b.label:ClearAllPoints()
+                b.label:SetPoint("LEFT", 10, 0)
+                b.level = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+                b.level:SetPoint("RIGHT", -28, 0)
+                b:SetScript("OnClick", function(self)
+                    self.selected = not self.selected
+                    setTile(self, self.selected, self:IsEnabled())
+                    refresh()
+                end)
+                frame.rowPool[usedRows] = b
             end
-            b:SetPoint("TOPLEFT", 10, -y)
+            b:SetPoint("TOPLEFT", 0, -y)
             b.label:SetText(row.name)
-            b.level:SetPoint("TOP", b, "TOP", 0, -6)
             b.level:SetText(levelText(row))
-            b.level:Show()
-            b:SetChecked(selected[row.id] or false)
+            b.selected = selected[row.id] or false
             b:Show()
-            frame.rows[#frame.rows + 1] = { check = b, level = b.level, id = row.id }
-            y = y + 26
+            frame.rows[#frame.rows + 1] = { widget = b, tile = b, id = row.id }
+            y = y + 32
         end
     end
     content:SetHeight(math.max(y, 1))
@@ -204,25 +234,24 @@ end
 refresh = function()
     if not frame or not frame:IsShown() then return end
     local entry = activeEntry()
-    local roles = C_LFGListRoles.GetRoles()
-    for key, b in pairs(frame.roles) do b:SetChecked(roles and roles[key] or false) end
-
-    for _, b in ipairs(frame.playstyleButtons) do
-        if b.value == db.playstyle then b:LockHighlight() else b:UnlockHighlight() end
-        b:SetEnabled(not entry)
+    local roles = C_LFGListRoles.GetRoles() or {}
+    for key, b in pairs(frame.roles) do
+        b.selected = roles[key] or false
+        setTile(b, b.selected, b.available)
     end
-    for _, b in ipairs(frame.categoryButtons) do
-        if b.id == db.category then b:LockHighlight() else b:UnlockHighlight() end
-        b:SetEnabled(not entry)
+    for _, b in ipairs(frame.playstyleButtons) do setTile(b, b.value == db.playstyle, not entry) end
+    for _, b in ipairs(frame.categoryButtons) do setTile(b, b.id == db.category, not entry) end
+    setTile(frame.friendly, db.newPlayerFriendly)
+    setTile(frame.showAll, db.showAll)
+    for _, row in ipairs(frame.rows) do
+        if row.tile then setTile(row.tile, row.tile.selected) end
     end
-    frame.friendly:SetChecked(db.newPlayerFriendly)
-    frame.showAll:SetChecked(db.showAll)
 
     local ids = selectedIDs()
     local ready = #ids > 0 and rolesChosen(roles) and (entry or db.playstyle)
-    frame.post:SetText(entry and "Update" or "List")
-    frame.post:SetEnabled(ready and true or false)
-    frame.delist:SetEnabled(entry and true or false)
+    frame.post.label:SetText(entry and "Update" or "List")
+    setTile(frame.post, false, ready and true or false)
+    setTile(frame.delist, false, entry and true or false)
     if entry then
         frame.status:SetText("|cff00ff00Listed|r")
     elseif not rolesChosen(roles) then
@@ -235,6 +264,8 @@ refresh = function()
         frame.status:SetText("Not listed")
     end
 end
+
+local CATEGORY_Y = -168
 
 local function rebuild()
     if not frame or not frame:IsShown() then return end
@@ -250,19 +281,21 @@ local function rebuild()
 
     for i, c in ipairs(cats) do
         local b = frame.categoryButtons[i]
-        if not b then
-            b = pushButton(frame, "", 100, nil)
-            b:SetPoint("TOPLEFT", 14 + (i - 1) * 104, -128)
+        if not b and i <= 4 then
+            b = tile(frame, COL_W, 28)
+            b:SetPoint("TOPLEFT", colX(i), CATEGORY_Y)
             frame.categoryButtons[i] = b
         end
-        b.id = c.id
-        b:SetText(c.name)
-        b:SetScript("OnClick", function()
-            db.category = c.id
-            buildActivityList(frame.scroll:GetScrollChild())
-            refresh()
-        end)
-        b:Show()
+        if b then
+            b.id = c.id
+            b.label:SetText(c.name)
+            b:SetScript("OnClick", function()
+                db.category = c.id
+                buildActivityList(frame.scroll:GetScrollChild())
+                refresh()
+            end)
+            b:Show()
+        end
     end
     for i = #cats + 1, #frame.categoryButtons do frame.categoryButtons[i]:Hide() end
 
@@ -270,10 +303,12 @@ local function rebuild()
     refresh()
 end
 
+local ROLE_ATLAS = { tank = "UI-LFG-RoleIcon-Tank", healer = "UI-LFG-RoleIcon-Healer", dps = "UI-LFG-RoleIcon-DPS" }
+
 local function createFrame()
     local f = CreateFrame("Frame", "BoRallyFrame", UIParent, "BasicFrameTemplateWithInset")
     frame = f
-    f:SetSize(440, 520)
+    f:SetSize(WIDTH, 560)
     f:SetPoint("CENTER")
     f:SetFrameStrata("DIALOG")
     f:SetMovable(true)
@@ -284,58 +319,65 @@ local function createFrame()
     f.TitleText:SetText("Rally")
     tinsert(UISpecialFrames, f:GetName())
 
-    -- Roles, only those the class can take.
+    -- Roles with Blizzard's role icons; the class decides which are open.
     local canTank, canHeal, canDps = UnitGetAvailableRoles("player")
+    local available = { tank = canTank, healer = canHeal, dps = canDps }
     f.roles = {}
-    local x = 14
-    for _, r in ipairs({ { "tank", "Tank", canTank }, { "healer", "Healer", canHeal }, { "dps", "DPS", canDps } }) do
-        local b = checkButton(f, r[2], saveRoles)
-        b:SetPoint("TOPLEFT", x, -32)
-        b:SetEnabled(r[3] and true or false)
-        if not r[3] then b.label:SetTextColor(0.5, 0.5, 0.5) end
-        f.roles[r[1]] = b
-        x = x + 100
+    for i, key in ipairs({ "tank", "healer", "dps" }) do
+        local b = tile(f, COL_W, 48, nil, function(self)
+            self.selected = not self.selected
+            local roles = rolesFromTiles()
+            C_LFGListRoles.SetRoles(roles)
+            refresh()
+        end)
+        b:SetPoint("TOPLEFT", colX(i), -34)
+        local icon = b:CreateTexture(nil, "ARTWORK")
+        icon:SetAtlas(ROLE_ATLAS[key])
+        icon:SetSize(36, 36)
+        icon:SetPoint("CENTER")
+        b.available = available[key] and true or false
+        f.roles[key] = b
     end
 
     f.playstyleButtons = {}
     for i, p in ipairs(PLAYSTYLES) do
-        local b = pushButton(f, playstyleName(p), 100, function()
+        local b = tile(f, COL_W, 28, playstyleName(p), function()
             db.playstyle = p.value
             refresh()
         end)
         b.value = p.value
-        b:SetPoint("TOPLEFT", 14 + (i - 1) * 104, -64)
+        b:SetPoint("TOPLEFT", colX(i), -96)
         f.playstyleButtons[i] = b
     end
 
-    f.friendly = checkButton(f, "New player friendly", function(self)
-        db.newPlayerFriendly = self:GetChecked() and true or false
+    f.friendly = tile(f, COL_W, 28, "Newcomers", function()
+        db.newPlayerFriendly = not db.newPlayerFriendly
         refresh()
     end)
-    f.friendly:SetPoint("TOPLEFT", 14, -94)
-    f.showAll = checkButton(f, "All levels", function(self)
-        db.showAll = self:GetChecked() and true or false
+    f.friendly:SetPoint("TOPLEFT", colX(1), -132)
+    f.showAll = tile(f, COL_W, 28, "All levels", function()
+        db.showAll = not db.showAll
         buildActivityList(f.scroll:GetScrollChild())
         refresh()
     end)
-    f.showAll:SetPoint("TOPLEFT", 230, -94)
+    f.showAll:SetPoint("TOPLEFT", colX(2), -132)
 
     f.categoryButtons = {}
     f.rows = {}
 
-    f.scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
-    f.scroll:SetPoint("TOPLEFT", 14, -160)
-    f.scroll:SetPoint("BOTTOMRIGHT", -34, 50)
+    f.scroll = CreateFrame("ScrollFrame", nil, f, "ScrollFrameTemplate")
+    f.scroll:SetPoint("TOPLEFT", MARGIN, CATEGORY_Y - 40)
+    f.scroll:SetPoint("BOTTOMRIGHT", -MARGIN, 52)
     local content = CreateFrame("Frame", nil, f.scroll)
-    content:SetSize(380, 1)
+    content:SetSize(FULL_W - 18, 1)
     f.scroll:SetScrollChild(content)
 
     f.status = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    f.status:SetPoint("BOTTOM", 0, 20)
-    f.delist = pushButton(f, "Delist", 100, function() C_LFGList.RemoveListing() end)
-    f.delist:SetPoint("BOTTOMLEFT", 14, 14)
-    f.post = pushButton(f, "List", 100, post)
-    f.post:SetPoint("BOTTOMRIGHT", -14, 14)
+    f.status:SetPoint("BOTTOM", 0, 22)
+    f.delist = tile(f, COL_W, 28, "Delist", function() C_LFGList.RemoveListing() end)
+    f.delist:SetPoint("BOTTOMLEFT", colX(1), 14)
+    f.post = tile(f, COL_W, 28, "List", post)
+    f.post:SetPoint("BOTTOMLEFT", colX(4), 14)
 
     f:SetScript("OnShow", function()
         C_LFGList.RequestAvailableActivities()
