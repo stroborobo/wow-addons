@@ -94,6 +94,13 @@ in the login `GetRealmName` is still empty. Quartermaster's
 `ns.characterStore` (`src/Bo_Quartermaster/Store.lua`) shows the pattern,
 including moving entries from old name-realm keys.
 
+Own windows are made for the controller: register them with ConsolePort's
+cursor (`ConsolePort:AddInterfaceCursorFrame`), close them on Escape (name in
+`UISpecialFrames`), and never use Blizzard dropdowns (`Blizzard_Menu`):
+ConsolePort clicks their items by running the script from addon code, which
+taints what they set. Its click on an ordinary button counts as a hardware
+event.
+
 `tools/sim.sh` runs [wow-ui-sim](https://github.com/Osso/wow-ui-sim) in Docker
 with the install mounted read-only; `sim/!BoSimShim` fills client APIs the
 simulator lacks and is never linked into the game.
