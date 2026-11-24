@@ -599,7 +599,7 @@ local function soulShards()
     local row = CreateFrame("Frame", "BoAurenShards", PlayerFrame)
     row:SetSize(4 * 11 + 20, 26)
     if portrait then
-        row:SetPoint("CENTER", portrait, "BOTTOM", -1, -18)
+        row:SetPoint("CENTER", portrait, "BOTTOM", -1, -20)
     else
         row:SetPoint("CENTER", PlayerFrame, "BOTTOMLEFT", 58, 0)
     end
