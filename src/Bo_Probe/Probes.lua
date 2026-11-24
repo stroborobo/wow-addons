@@ -922,10 +922,15 @@ local weather = { started = false }
 local function startWeather()
     local store = ns.store("weather")
     store.seen = type(store.seen) == "table" and store.seen or {}
+    for key in pairs(store.seen) do
+        if key:find("table: 0x", 1, true) then store.seen, store.recent = {}, nil; break end
+    end
     local function pack(...) return { n = select("#", ...), ... } end
     local function show(t)
         local parts = {}
-        for i = 1, t.n do parts[i] = tostring(t[i]) end
+        -- dump, not tostring: GetCurrentWeather returns a table, and its
+        -- address said nothing (the first 131 "kinds" were all addresses)
+        for i = 1, t.n do parts[i] = dump(t[i]) end
         return table.concat(parts, ", ")
     end
     local function record(source, ...)
@@ -958,102 +963,6 @@ ns.add("weather", function()
         startWeather()
     end
 end)
-
--- Friend lists for Deja-vu, the parts it assumes without having seen them:
---   * events: which list events come after login, in what order and how
---     many seconds in, with the list sizes at that moment (does
---     IGNORELIST_UPDATE come at login, or only FRIENDLIST_UPDATE?)
---   * friend: how GetFriendInfoByIndex spells a name (surname with space
---     or hyphen?), and whether guid is there for offline friends too
---   * allies: one Recent Allies entry's interactions (type, description,
---     time), for a tooltip later
--- Per character by GUID, the newest login only.
-ns.add("friends", function()
-    local guid = UnitGUID("player")
-    if not guid then return end
-    local start = GetTime()
-    -- Forever may run friends through Battle.net ("title friends") instead
-    -- of the per-character list; these say which system is on
-    local out = { name = UnitName("player"), events = {},
-        legacy = C_FriendList.IsLegacyFriendSystemEnabled and C_FriendList.IsLegacyFriendSystemEnabled(),
-        titleFriends = C_BattleNet and C_BattleNet.AreTitleFriendsEnabled and C_BattleNet.AreTitleFriendsEnabled() }
-    ns.store("friends")[guid] = out
-    local function sizes()
-        return string.format("friends %d, ignores %d", C_FriendList.GetNumFriends(), C_FriendList.GetNumIgnores())
-    end
-    local function sample()
-        for i = 1, C_FriendList.GetNumFriends() do
-            local info = C_FriendList.GetFriendInfoByIndex(i)
-            if info then
-                out.friend = string.format("name %q, guid %s, connected %s, notes %d chars",
-                    tostring(info.name), info.guid and "yes" or "no", tostring(info.connected),
-                    #(info.notes or ""))
-                if not info.connected then return end -- an offline one says most
-            end
-        end
-    end
-    local function allies()
-        if not (C_RecentAllies and C_RecentAllies.IsSystemEnabled and C_RecentAllies.IsSystemEnabled()) then
-            out.allies = "system off"
-            return
-        end
-        -- TryRequestRecentAlliesData is protected (ADDON_ACTION_FORBIDDEN in
-        -- Forever); the data comes once the game asks, RECENT_ALLIES_DATA_READY
-        if not C_RecentAllies.IsRecentAllyDataReady() then return end
-        local list = C_RecentAllies.GetRecentAllies()
-        local ally = list and list[1]
-        if not ally then out.allies = "none"; return end
-        local interactions = {}
-        for i, it in ipairs(ally.interactionData and ally.interactionData.interactions or {}) do
-            if i > 5 then break end
-            interactions[i] = string.format("%s | %s | %s", tostring(it.type), tostring(it.description),
-                it.timestamp and date("%Y-%m-%d %H:%M", it.timestamp) or "?")
-        end
-        out.allies = { count = #list, interactions = interactions }
-    end
-    local frame = CreateFrame("Frame")
-    for _, event in ipairs({ "FRIENDLIST_UPDATE", "IGNORELIST_UPDATE", "RECENT_ALLIES_DATA_READY" }) do
-        pcall(frame.RegisterEvent, frame, event)
-    end
-    frame:SetScript("OnEvent", function(_, event)
-        if #out.events < 20 then
-            out.events[#out.events + 1] = string.format("%.1f s %s: %s", GetTime() - start, event, sizes())
-        end
-        if event == "FRIENDLIST_UPDATE" then sample() end
-        allies()
-    end)
-    C_FriendList.ShowFriends()
-    allies()
-end)
-
--- LFG search: can an addon call C_LFGList.Search itself? Blizzard's own
--- auto-search after posting is blocked once anything tainted it, so a
--- browser of our own works only if Search is merely hardware-event bound,
--- not protected. Only on "/probe lfgsearch" or its menu entry: pressing
--- Enter on the slash command or clicking the entry is a hardware event, so
--- the first call has one; a second call 3 s later from a timer has none. The trace shows which got results and which
--- were blocked or forbidden.
-ns.add("lfgsearch", function(log, run)
-    if run.trigger ~= "lfgsearch" then return end
-    local categories = C_LFGList.GetAvailableCategories and C_LFGList.GetAvailableCategories() or {}
-    local categoryID = categories[1]
-    log("categories", unpack(categories))
-    if not categoryID then return end
-    local activities = C_LFGList.GetAvailableActivities(categoryID) or {}
-    log("category", categoryID, "activities", #activities)
-    ns.trace(log, { "LFG_LIST_SEARCH_RESULTS_RECEIVED", "LFG_LIST_SEARCH_FAILED",
-        "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" }, 10)
-    local function search(label)
-        try(log, label, C_LFGList.Search, categoryID, 0, 0, nil, false, nil, activities)
-        if C_LFGList.GetSearchResults then
-            log(label .. " results now", (select(1, C_LFGList.GetSearchResults())))
-        end
-    end
-    search("search on key or click")
-    C_Timer.After(3, function() search("search from timer") end)
-    print("|cff88ccffProbe|r: LFG search test runs 10 s; /reload afterwards saves it")
-end)
-ns.menu("lfgsearch", "LFG search test")
 
 -- LFG listing by controller: the last unknowns for an LFG browser of our
 -- own. A small window with our own buttons; pressing them through

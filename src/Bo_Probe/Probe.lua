@@ -134,6 +134,13 @@ frame:SetScript("OnEvent", function()
     BoProbeDB = type(BoProbeDB) == "table" and BoProbeDB or {}
     BoProbeDB.runs = type(BoProbeDB.runs) == "table" and BoProbeDB.runs or {}
     BoProbeDB.results = type(BoProbeDB.results) == "table" and BoProbeDB.results or {}
+    -- A deleted probe's store goes too: its answer lives in the notes, and
+    -- the file stays small.
+    local names = {}
+    for _, probe in ipairs(probes) do names[probe.name] = true end
+    for name in pairs(BoProbeDB.results) do
+        if not names[name] then BoProbeDB.results[name] = nil end
+    end
     runAll("login")
 end)
 
