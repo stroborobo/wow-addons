@@ -808,7 +808,7 @@ end
 
 -- Three textures from one atlas. left/right say whether that end gets its
 -- rounded cap or the straight middle strip.
-local function capped(parent, layer, sub, left, right, log, missing)
+local function capped(parent, height, layer, sub, left, right, log, missing)
     local atlas, cap, alpha, blend = layer[1], layer[2], layer[3] or 1, layer[4] or "BLEND"
     local info = C_Texture.GetAtlasInfo(atlas)
     local parts = {}
@@ -818,7 +818,9 @@ local function capped(parent, layer, sub, left, right, log, missing)
     end
     local l, r, t, b = info.leftTexCoord, info.rightTexCoord, info.topTexCoord, info.bottomTexCoord
     local capU = (r - l) * cap / info.width
-    local capW = function() return cap * parent:GetHeight() / info.height end
+    -- From the known height, not GetHeight: an inset child frame has no
+    -- size until its unanchored parent gets placed, and width 0 means unset.
+    local capW = function() return cap * height / info.height end
     local function part(u1, u2)
         local tex = parent:CreateTexture(nil, "ARTWORK", nil, sub)
         tex:SetTexture(info.file or info.filename)
@@ -848,7 +850,7 @@ end
 local function galleryControl(parent, w, h, set, left, right, pill, text, log, missing)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(w, h)
-    for i, layer in ipairs(set.normal) do capped(b, layer, i, left, right, log, missing) end
+    for i, layer in ipairs(set.normal) do capped(b, h, layer, i, left, right, log, missing) end
     local holder = b
     if pill then
         holder = CreateFrame("Frame", nil, b)
@@ -859,7 +861,7 @@ local function galleryControl(parent, w, h, set, left, right, pill, text, log, m
     for _, state in ipairs(GALLERY_STATES) do
         local textures = {}
         for i, layer in ipairs(stateLayers(set, state)) do
-            for _, tex in ipairs(capped(holder, layer, 3 + i,
+            for _, tex in ipairs(capped(holder, pill and h - 4 or h, layer, 3 + i,
                 pill or left, pill or right, log, missing)) do
                 textures[#textures + 1] = tex
             end
@@ -924,12 +926,13 @@ local function openGallery(log)
     if galleryWindow then galleryWindow:Show(); return end
     local w = CreateFrame("Frame", "BoProbeGalleryWindow", UIParent, "PortraitFrameTemplate")
     galleryWindow = w
-    local LABEL_W, TOP = 78, -40
+    local LABEL_W, TOP = 78, -64
     local rowsH = SEG_H * 3 + TILE_H + GAP * 3 + 26
     w:SetSize(LABEL_W + (TILE_W + GAP) * 5 + 8, -TOP + rowsH * #GALLERY_SETS + 8)
     w:SetPoint("CENTER")
     w:SetFrameStrata("DIALOG")
     w:SetTitle("Probe: Textures")
+    w:SetPortraitToAsset("Interface\\ICONS\\INV_SideTab_GroupFinder_c60")
     -- Same shade as Rally, so the art is judged on Rally's background.
     local shade = w:CreateTexture(nil, "BACKGROUND", nil, 1)
     shade:SetPoint("TOPLEFT", 2, -21)
