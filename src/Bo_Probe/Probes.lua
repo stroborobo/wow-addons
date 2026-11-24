@@ -734,9 +734,14 @@ local function openLfgWindow(log)
         if event == "LFG_LIST_SEARCH_RESULTS_RECEIVED" then
             local total, results = C_LFGList.GetSearchResults()
             w.log("results", total)
+            -- The search Blizzard runs after listing returns results without
+            -- a leader name first (24 Nov), so take the first named one.
+            for _, id in ipairs(results or {}) do
+                local named = C_LFGList.GetSearchResultInfo(id)
+                if named and named.leaderName then w.leader = named.leaderName break end
+            end
             local info = results and results[1] and C_LFGList.GetSearchResultInfo(results[1])
             if info then
-                w.leader = info.leaderName
                 w.log("first result", info.leaderName, info.numMembers,
                     info.activityIDs and info.activityIDs[1], info.generalPlaystyle, info.comment)
             end
