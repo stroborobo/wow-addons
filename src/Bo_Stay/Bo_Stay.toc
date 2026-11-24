@@ -1,0 +1,7 @@
+## Interface: 16001
+## Category-enUS: Bo's stuff
+## Title: Stay
+## Notes: Windows stay as you left them across /reload: objective tracker collapsed, profession recipe
+## Version: 0.1
+## SavedVariablesPerCharacter: BoStayDB
+Stay.lua

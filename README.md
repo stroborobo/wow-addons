@@ -31,6 +31,10 @@ Symlinks `src/*` into each client's `Interface/AddOns`, so edits show up after
   Diva picks the channel from a keyword at the start ("party, ...",
   "whisper Kaal ...", "reply ..."), follows your group, and opens or sends the
   chat on a key binding of your own (section "Diva").
+- **Stay** (Forever, working title): Blizzard windows keep their state
+  across `/reload`, per character. Objective tracker: collapsed or open,
+  also each section (put back once, out of combat). Professions: the
+  recipe last selected in each profession. One rule per window.
 - **Reflex** (Forever): if this, then that. Situations (fishing, in combat,
   dead) are joined to actions (change sound or other console variables and
   put them back afterwards, switch the minimap tracking on again) by rules,
