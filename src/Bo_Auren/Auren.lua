@@ -649,7 +649,8 @@ local function soulShards()
             empty:SetAtlas("Warlock-EmptyShard")
             fill:SetAtlas("Warlock-ReadyShard")
             empty:SetSize(20, 26)
-            fill:SetSize(20, 26)
+            -- its offset 1 grows the full bowl on each side (area anchoring)
+            fill:SetSize(22, 29)
         else
             local icon = C_Item.GetItemIconByID(SOUL_SHARD)
             empty:SetTexture(icon)
@@ -660,7 +661,7 @@ local function soulShards()
             fill:SetSize(11, 11)
         end
         empty:SetPoint("CENTER", row, "CENTER", x, 0)
-        fill:SetPoint("CENTER", row, "CENTER", x + 1, 1)
+        fill:SetPoint("CENTER", row, "CENTER", x, 0)
         full[i] = fill
     end
     local count = row:CreateFontString(nil, "OVERLAY")
