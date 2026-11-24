@@ -858,8 +858,11 @@ end)
 -- are open: the CVar is not kept in Config.wtf, so a session started without
 -- it logs nothing. Probe is the one place that sets it, at the level named
 -- here; set nothing by hand. Level 2 also names the tainted values, not only
--- the blocked action. The log is Logs/taint.log, written right away (tested
--- 24 Nov).
+-- the blocked action. The log is Logs/taint.log. The client buffers it and
+-- writes on exit (tested 24 Nov: a block was missing until the client
+-- closed); each session's first entry starts the file anew, and level 2
+-- writes entries at login, so a /reload loses the session before. Read it
+-- after quitting, before the next start.
 local TAINT_LOG_LEVEL = "2"
 ns.add("taintlog", function(log)
     if GetCVar("taintLog") ~= TAINT_LOG_LEVEL then SetCVar("taintLog", TAINT_LOG_LEVEL) end
