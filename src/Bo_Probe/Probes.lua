@@ -669,17 +669,17 @@ local function inviteSelf(w, label)
 end
 
 -- Every line also goes to chat, so a press visibly does something.
-local function logAndSay(log)
+local function logAndSay(log, tag)
     return function(...)
         log(...)
         local parts = {}
         for i = 1, select("#", ...) do parts[i] = tostring((select(i, ...))) end
-        print("|cff88ccffProbe LFG|r: " .. table.concat(parts, " "))
+        print("|cff88ccffProbe " .. tag .. "|r: " .. table.concat(parts, " "))
     end
 end
 
 local function openLfgWindow(log)
-    log = logAndSay(log)
+    log = logAndSay(log, "LFG")
     if lfgWindow then lfgWindow.log = log; lfgWindow:Show(); return end
     local w = CreateFrame("Frame", "BoProbeLfgWindow", UIParent, "BasicFrameTemplateWithInset")
     lfgWindow = w
@@ -762,3 +762,158 @@ ns.add("lfgwindow", function(log, run)
     log("window open")
 end)
 ns.menu("lfgwindow", "LFG controller test")
+
+-- Texture gallery for Rally: candidate atlases for selectable tiles and
+-- segments, each in its four states (normal, hover, active, active+hover)
+-- at Rally's sizes, plus one live tile per set. The atlases come from the
+-- retail atlas table (wago.tools, 12.1.7); whether Forever ships them is
+-- what this shows. Margins are the atlas table's slice data, applied by hand
+-- in case SetAtlas doesn't do it here.
+local GALLERY_SETS = {
+    { name = "Camp",
+      normal = { { "campcollection-frame", 12 } },
+      hover = { { "campcollection-frame-hover", 17 } },
+      active = { { "campcollection-frame-selected", 18 } },
+      both = { { "campcollection-frame-selected-hover", 18 } } },
+    { name = "Tertiary",
+      normal = { { "common-button-tertiary-normal", 9 } },
+      hover = { { "common-button-tertiary-hover", 9 } },
+      active = { { "common-button-tertiary-depressed-normal", 9 },
+                 { "common-button-tertiary-depressed-normal-glow", 10 } },
+      both = { { "common-button-tertiary-depressed-hover", 9 },
+               { "common-button-tertiary-depressed-normal-glow", 10 } } },
+    { name = "Sidetab",
+      normal = { { "common-sidetab", 12 } },
+      hover = { { "common-sidetab", 12 }, { "common-sidetab-hover", 12 } },
+      active = { { "common-sidetab", 12 }, { "common-sidetab-selected", 12 } },
+      both = { { "common-sidetab", 12 }, { "common-sidetab-selected", 12 },
+               { "common-sidetab-hover", 12 } } },
+    { name = "Glow",
+      normal = { { "common-button-tertiary-normal", 9 } },
+      hover = { { "common-button-tertiary-hover", 9 } },
+      active = { { "common-button-tertiary-normal", 9 }, { "ui-panel-button-glow-yellow", 16 } },
+      both = { { "common-button-tertiary-hover", 9 }, { "ui-panel-button-glow-yellow", 16 } } },
+}
+local GALLERY_STATES = { "normal", "hover", "active", "both" }
+
+local galleryWindow
+
+-- Layers on a frame for one state; returns them so a live tile can swap.
+local function galleryLayers(parent, layers, log, missing)
+    local textures = {}
+    for i, layer in ipairs(layers) do
+        local atlas, margin = layer[1], layer[2]
+        local t = parent:CreateTexture(nil, "ARTWORK", nil, i)
+        t:SetAllPoints()
+        if C_Texture.GetAtlasInfo(atlas) then
+            t:SetAtlas(atlas)
+            if t.SetTextureSliceMargins then
+                t:SetTextureSliceMargins(margin, margin, margin, margin)
+                t:SetTextureSliceMode(Enum.UITextureSliceMode and Enum.UITextureSliceMode.Stretched or 0)
+            end
+        elseif not missing[atlas] then
+            missing[atlas] = true
+            log("missing atlas", atlas)
+        end
+        textures[i] = t
+    end
+    return textures
+end
+
+local function galleryCell(parent, w, h, layers, text, active, log, missing)
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetSize(w, h)
+    galleryLayers(f, layers, log, missing)
+    local label = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    label:SetPoint("CENTER")
+    label:SetText(text)
+    if active then label:SetTextColor(1, 1, 1) end
+    return f
+end
+
+-- A tile that really reacts: hover by mouse or ConsolePort cursor, click
+-- toggles active.
+local function galleryLive(parent, w, h, set, log, missing)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(w, h)
+    local layers = {}
+    for _, state in ipairs(GALLERY_STATES) do
+        layers[state] = galleryLayers(b, set[state], log, missing)
+    end
+    local label = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    label:SetPoint("CENTER")
+    label:SetText("Live")
+    local function update()
+        local over = b:IsMouseOver()
+        local key = b.active and (over and "both" or "active") or (over and "hover" or "normal")
+        for state, textures in pairs(layers) do
+            for _, t in ipairs(textures) do t:SetShown(state == key) end
+        end
+        if b.active then label:SetTextColor(1, 1, 1) else label:SetTextColor(1, 0.82, 0) end
+    end
+    b:SetScript("OnEnter", update)
+    b:SetScript("OnLeave", update)
+    b:SetScript("OnClick", function()
+        b.active = not b.active
+        log(set.name, "live", b.active and "active" or "normal")
+        update()
+    end)
+    update()
+    return b
+end
+
+local function openGallery(log)
+    log = logAndSay(log, "Textures")
+    if galleryWindow then galleryWindow:Show(); return end
+    local w = CreateFrame("Frame", "BoProbeGalleryWindow", UIParent, "PortraitFrameTemplate")
+    galleryWindow = w
+    local TILE_W, TILE_H, SEG_W, SEG_H, GAP = 100, 56, 108, 30, 8
+    local LABEL_W, TOP = 70, -64
+    local setH = TILE_H + SEG_H + GAP * 3
+    w:SetSize(LABEL_W + (SEG_W + GAP) * 5 + 16, -TOP + setH * #GALLERY_SETS + 16)
+    w:SetPoint("CENTER")
+    w:SetFrameStrata("DIALOG")
+    w:SetTitle("Probe: Textures")
+    -- Same shade as Rally, so the art is judged on Rally's background.
+    local shade = w:CreateTexture(nil, "BACKGROUND", nil, 1)
+    shade:SetPoint("TOPLEFT", 2, -21)
+    shade:SetPoint("BOTTOMRIGHT", -2, 2)
+    shade:SetColorTexture(0, 0, 0, 0.6)
+    tinsert(UISpecialFrames, w:GetName())
+
+    log("slice margins API", shade.SetTextureSliceMargins ~= nil)
+    local missing = {}
+    for header, text in ipairs({ "Normal", "Hover", "Active", "Active+Hover", "Live" }) do
+        local h = w:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        h:SetPoint("TOPLEFT", LABEL_W + (header - 1) * (SEG_W + GAP), TOP + 18)
+        h:SetText(text)
+    end
+    for i, set in ipairs(GALLERY_SETS) do
+        local y = TOP - (i - 1) * setH
+        local name = w:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        name:SetPoint("TOPLEFT", 12, y - 20)
+        name:SetText(set.name)
+        for col, state in ipairs(GALLERY_STATES) do
+            local x = LABEL_W + (col - 1) * (SEG_W + GAP)
+            local active = state == "active" or state == "both"
+            galleryCell(w, TILE_W, TILE_H, set[state], "Tank", active, log, missing)
+                :SetPoint("TOPLEFT", x, y)
+            galleryCell(w, SEG_W, SEG_H, set[state], "Learning", active, log, missing)
+                :SetPoint("TOPLEFT", x, y - TILE_H - GAP)
+        end
+        local x = LABEL_W + 4 * (SEG_W + GAP)
+        galleryLive(w, TILE_W, TILE_H, set, log, missing):SetPoint("TOPLEFT", x, y)
+        galleryLive(w, SEG_W, SEG_H, set, log, missing):SetPoint("TOPLEFT", x, y - TILE_H - GAP)
+    end
+    if ConsolePort and ConsolePort.AddInterfaceCursorFrame then
+        ConsolePort:AddInterfaceCursorFrame(w)
+    end
+    log("gallery open", next(missing) and "some atlases missing" or "all atlases found")
+    w:Show()
+end
+
+ns.add("gallery", function(log, run)
+    if run.trigger ~= "gallery" then return end
+    openGallery(log)
+end)
+ns.menu("gallery", "Texture gallery for Rally")
