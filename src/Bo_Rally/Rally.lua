@@ -123,26 +123,34 @@ local FULL_W = COL_W * 4 + GAP * 3
 local function colX(col) return MARGIN + (col - 1) * (COL_W + GAP) end
 
 local COLORS = {
-    bg = { 0.08, 0.08, 0.08, 0.9 }, edge = { 0.35, 0.35, 0.35, 1 }, text = { 0.75, 0.75, 0.75 },
-    selBg = { 0.28, 0.2, 0.02, 0.9 }, selEdge = { 1, 0.82, 0, 1 }, selText = { 1, 1, 1 },
+    bg = { 0.05, 0.05, 0.05, 0.85 }, edge = { 0.45, 0.45, 0.45, 1 }, text = { 1, 0.82, 0 },
+    selBg = { 0.3, 0.22, 0.02, 0.9 }, selEdge = { 1, 0.82, 0, 1 }, selText = { 1, 1, 1 },
 }
 
--- A tile: flat dark field with a thin border; selected means gold border,
--- warm background, white text and a check mark.
+-- A tile in the look of WoW's tooltips: dark field, tooltip border, gold
+-- label. Selected means gold border, warm background, white label and a
+-- small check mark in the corner; hovering glows like a quest log line.
 local function tile(parent, width, height, text, onClick)
     local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
     b:SetSize(width, height)
-    b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
-    b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    b:SetBackdrop({
+        bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+        edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 },
+    })
+    b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     b.label:SetPoint("CENTER")
     b.label:SetText(text or "")
     b.check = b:CreateTexture(nil, "OVERLAY")
     b.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
-    b.check:SetSize(18, 18)
-    b.check:SetPoint("RIGHT", -3, 0)
+    b.check:SetSize(16, 16)
+    b.check:SetPoint("TOPRIGHT", -2, -2)
     local hl = b:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetAllPoints()
-    hl:SetColorTexture(1, 1, 1, 0.08)
+    hl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+    hl:SetBlendMode("ADD")
+    hl:SetPoint("TOPLEFT", 4, -4)
+    hl:SetPoint("BOTTOMRIGHT", -4, 4)
+    hl:SetAlpha(0.5)
     b:SetScript("OnClick", onClick)
     return b
 end
@@ -170,6 +178,9 @@ end
 local function post()
     local ids = selectedIDs()
     if #ids == 0 then return end
+    -- Roles go to the server only here: SetRoles on every tap got throttled
+    -- ("You are doing that too often") and GetRoles lags behind it.
+    C_LFGListRoles.SetRoles(rolesFromTiles())
     db.activities[db.category] = ids
     if activeEntry() then
         C_LFGList.UpdateListing({ activityIDs = ids, newPlayerFriendly = db.newPlayerFriendly })
@@ -234,11 +245,8 @@ end
 refresh = function()
     if not frame or not frame:IsShown() then return end
     local entry = activeEntry()
-    local roles = C_LFGListRoles.GetRoles() or {}
-    for key, b in pairs(frame.roles) do
-        b.selected = roles[key] or false
-        setTile(b, b.selected, b.available)
-    end
+    local roles = rolesFromTiles()
+    for _, b in pairs(frame.roles) do setTile(b, b.selected, b.available) end
     for _, b in ipairs(frame.playstyleButtons) do setTile(b, b.value == db.playstyle, not entry) end
     for _, b in ipairs(frame.categoryButtons) do setTile(b, b.id == db.category, not entry) end
     setTile(frame.friendly, db.newPlayerFriendly)
@@ -265,7 +273,7 @@ refresh = function()
     end
 end
 
-local CATEGORY_Y = -168
+local CATEGORY_Y = -132
 
 local function rebuild()
     if not frame or not frame:IsShown() then return end
@@ -281,7 +289,7 @@ local function rebuild()
 
     for i, c in ipairs(cats) do
         local b = frame.categoryButtons[i]
-        if not b and i <= 4 then
+        if not b and i <= 3 then
             b = tile(frame, COL_W, 28)
             b:SetPoint("TOPLEFT", colX(i), CATEGORY_Y)
             frame.categoryButtons[i] = b
@@ -326,14 +334,12 @@ local function createFrame()
     for i, key in ipairs({ "tank", "healer", "dps" }) do
         local b = tile(f, COL_W, 48, nil, function(self)
             self.selected = not self.selected
-            local roles = rolesFromTiles()
-            C_LFGListRoles.SetRoles(roles)
             refresh()
         end)
         b:SetPoint("TOPLEFT", colX(i), -34)
         local icon = b:CreateTexture(nil, "ARTWORK")
         icon:SetAtlas(ROLE_ATLAS[key])
-        icon:SetSize(36, 36)
+        icon:SetSize(40, 40)
         icon:SetPoint("CENTER")
         b.available = available[key] and true or false
         f.roles[key] = b
@@ -354,13 +360,14 @@ local function createFrame()
         db.newPlayerFriendly = not db.newPlayerFriendly
         refresh()
     end)
-    f.friendly:SetPoint("TOPLEFT", colX(1), -132)
+    f.friendly:SetHeight(48)
+    f.friendly:SetPoint("TOPLEFT", colX(4), -34)
     f.showAll = tile(f, COL_W, 28, "All levels", function()
         db.showAll = not db.showAll
         buildActivityList(f.scroll:GetScrollChild())
         refresh()
     end)
-    f.showAll:SetPoint("TOPLEFT", colX(2), -132)
+    f.showAll:SetPoint("TOPLEFT", colX(4), CATEGORY_Y)
 
     f.categoryButtons = {}
     f.rows = {}
@@ -380,6 +387,8 @@ local function createFrame()
     f.post:SetPoint("BOTTOMLEFT", colX(4), 14)
 
     f:SetScript("OnShow", function()
+        local saved = C_LFGListRoles.GetRoles() or {}
+        for key, b in pairs(f.roles) do b.selected = b.available and saved[key] or false end
         C_LFGList.RequestAvailableActivities()
         rebuild()
     end)
