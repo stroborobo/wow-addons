@@ -4,7 +4,8 @@
 -- (git keeps it). A probe that is heavy or rarely needed runs only on
 -- "/probe <name>" (run.trigger is that name). Whatever Bo presses by hand
 -- (menu entries, probe windows) also prints a short line to chat, so Bo
--- sees that something happened (logAndSay).
+-- sees that something happened (logAndSay). A probe window closes on
+-- Escape (UISpecialFrames).
 local _, ns = ...
 
 -- Real-client answers for the simulator shim (sim/!BoSimShim) and for
@@ -687,6 +688,8 @@ local function openLfgWindow(log)
     w:SetPoint("CENTER")
     w:SetFrameStrata("DIALOG")
     w.TitleText:SetText("Probe: LFG")
+    -- Escape closes it, like Blizzard's own windows.
+    tinsert(UISpecialFrames, w:GetName())
     local function button(text, y, onClick)
         local b = CreateFrame("Button", nil, w, "UIPanelButtonTemplate")
         b:SetSize(160, 26)
