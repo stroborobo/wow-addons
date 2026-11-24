@@ -859,7 +859,8 @@ end)
 -- logs nothing. Every run switches it on and stores what the client reports
 -- back; the log is Logs/taint.log, maybe only written on logout.
 ns.add("taintlog", function(log)
-    if GetCVar("taintLog") ~= "1" then SetCVar("taintLog", "1") end
+    -- Only from off: a level 2 set by hand for a deeper look stays.
+    if GetCVar("taintLog") == "0" then SetCVar("taintLog", "1") end
     local store = ns.store("taintlog")
     store.value = GetCVar("taintLog")
     store.checked = date("%Y-%m-%d %H:%M:%S")
