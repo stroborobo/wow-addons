@@ -122,7 +122,9 @@ local refresh
 -- and prefers the node in the straightest line, so every row's tiles share
 -- the same column centres; nodes off the grid are hard to reach. Activity
 -- rows leave room on the right for the scroll bar.
-local MARGIN, COL_W, GAP = 16, 100, 12
+-- 458 wide in all, as Blizzard's group finder, so the panel manager lines
+-- both up the same way.
+local MARGIN, COL_W, GAP = 16, 98, 10
 local WIDTH = MARGIN * 2 + COL_W * 4 + GAP * 3
 local FULL_W = COL_W * 4 + GAP * 3
 
@@ -375,6 +377,12 @@ refresh = function()
     frame.post:SetText(entry and "Update" or "List")
     frame.post:SetEnabled(ready and true or false)
     frame.delist:SetEnabled(entry and true or false)
+    local listed = entry and true or false
+    if frame.eyeListed ~= listed then
+        frame.eyeListed = listed
+        frame.eye:SetStaticMode(not listed)
+        if listed then frame.eye:StartInitialAnimation() else frame.eye:StopAnimating() end
+    end
     if entry then
         frame.status:SetText("|cff00ff00Listed|r")
     elseif not rolesChosen(roles) then
@@ -415,13 +423,15 @@ local function createFrame()
     local f = CreateFrame("Frame", "BoRallyFrame", UIParent, "PortraitFrameTemplate")
     frame = f
     f:SetSize(WIDTH, 600)
-    f:SetPoint("CENTER")
-    f:SetFrameStrata("DIALOG")
-    f:SetMovable(true)
     f:EnableMouse(true)
-    f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart", f.StartMoving)
-    f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    -- A UI panel like Blizzard's finder: the panel manager places it on the
+    -- left beside other open windows and closes it on Escape. The layout
+    -- sits on Rally's own frame as attributes; Blizzard's UIPanelWindows
+    -- table stays untouched, since writing to it would taint it.
+    f:SetAttribute("UIPanelLayout-defined", true)
+    f:SetAttribute("UIPanelLayout-area", "left")
+    f:SetAttribute("UIPanelLayout-pushable", 7)
+    f:SetAttribute("UIPanelLayout-whileDead", true)
     f:SetTitle("Rally")
     -- The rock background alone is light; Blizzard's group finder darkens
     -- it with its own panels.
@@ -429,11 +439,19 @@ local function createFrame()
     shade:SetColorTexture(0, 0, 0, 0.6)
     shade:SetPoint("TOPLEFT", 6, -24)
     shade:SetPoint("BOTTOMRIGHT", -4, 4)
-    f:SetPortraitToAsset("Interface\\ICONS\\INV_SideTab_GroupFinder_c60")
-    -- Zoomed past the icon's own ring, so the eye fills the portrait circle
-    -- as in Blizzard's finder.
-    f:SetPortraitTexCoord(0.15, 0.85, 0.15, 0.85)
-    tinsert(UISpecialFrames, f:GetName())
+    -- Blizzard's finder eye as portrait: closed while not listed, it opens
+    -- and looks around once listed. Same size and place as in its finder.
+    f:SetPortraitShown(false)
+    -- Only the animation, not Blizzard's hover and click: a mouse-enabled
+    -- eye would be one more stop for ConsolePort's cursor.
+    f.eye = CreateFrame("Frame", nil, f, "LFGEyeBigTemplate")
+    f.eye:SetSize(64, 64)
+    f.eye:SetPoint("CENTER", f, "TOPLEFT", 25, -22)
+    f.eye:SetFrameLevel(f:GetFrameLevel() + 10)
+    f.eye:EnableMouse(false)
+    f.eye:OnLoad()
+    f.eye:SetScript("OnUpdate", f.eye.OnUpdate)
+    f.eye:Show()
 
     -- Roles with Blizzard's role icons; the class decides which are open.
     local canTank, canHeal, canDps = UnitGetAvailableRoles("player")
@@ -554,7 +572,7 @@ end
 function BoRally_Toggle()
     if not db then return end
     if not frame then createFrame() frame:Hide() end
-    frame:SetShown(not frame:IsShown())
+    if frame:IsShown() then HideUIPanel(frame) else ShowUIPanel(frame) end
 end
 
 BINDING_NAME_BORALLY_TOGGLE = "Open or close Rally"
