@@ -217,7 +217,8 @@ end
 -- A tile with an icon instead of a label: roles and newcomers.
 local function iconTile(parent, col, y, atlas, onClick)
     local b = tile(parent, COL_W, 56, nil, onClick)
-    b.icon = b:CreateTexture(nil, "ARTWORK")
+    -- Above the tile art, which fills the ARTWORK layer.
+    b.icon = b:CreateTexture(nil, "OVERLAY")
     b.icon:SetAtlas(atlas)
     b.icon:SetSize(40, 40)
     b.icon:SetPoint("CENTER")
