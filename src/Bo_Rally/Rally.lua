@@ -919,6 +919,9 @@ local function createBrowser(f)
     b.scroll:HookScript("OnVerticalScroll", function() clipRows(b.scroll, b.rows) end)
     b.status = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     b.status:SetPoint("TOP", b.scroll, "TOP", 0, -40)
+    -- Blizzard's "no groups found" text is long: wrap it inside the list.
+    b.status:SetWidth(LIST_W - 40)
+    b.status:SetWordWrap(true)
     return b
 end
 
