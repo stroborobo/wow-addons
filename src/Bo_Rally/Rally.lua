@@ -135,12 +135,12 @@ local ROW_H, ROLE_SIZE = 32, 64
 -- portrait's corner free.
 local TOP_Y = -42
 local SELECT_Y = TOP_Y - ROLE_SIZE - 16
--- The action row (status, Delist, List) sits above the list, not below
--- it: below, a long list stood between the cursor and the buttons, and
--- ConsolePort's cursor fell into the list's wide rows when stepping from
--- one button to the other (Bo, 25 Nov).
-local ACTION_Y = SELECT_Y - ROW_H - 6
-local LIST_Y = ACTION_Y - 28 - 8
+-- One row above the list holds four cells: Select all, My level, Delist,
+-- List. Buttons below the list sat behind a long list, and ConsolePort's
+-- cursor fell into the list's wide rows when stepping from one far-apart
+-- button to the other; neighbours of one column each step cleanly (Bo,
+-- 25 Nov).
+local LIST_Y = SELECT_Y - ROW_H - 8
 -- Gap between the list's line and the scrolled list.
 local LIST_GAP = 36
 local LIST_W = FULL_W - 24
@@ -365,9 +365,8 @@ refresh = function()
     -- Category and play style are fixed once listed, as in Blizzard's finder.
     for _, s in ipairs({ frame.category, frame.playstyle }) do updateStepper(s, not entry) end
     setRole(frame.friendly, db.newPlayerFriendly, true)
-    frame.showAll.check:SetShown(db.showAll and true or false)
+    frame.myLevel.check:SetShown(not db.showAll)
     frame.selectAll.check:SetShown(allRowsSelected())
-    frame.selectAll.label:SetText("All " .. (frame.categoryName or ""))
     for _, row in ipairs(frame.rows) do
         if row.line then
             local on = row.line.selected and true or false
@@ -388,14 +387,14 @@ refresh = function()
         frame.eye:SetStaticMode(not listed)
         if listed then frame.eye:StartInitialAnimation() else frame.eye:StopAnimating() end
     end
-    if entry then
-        frame.status:SetText("|cff00ff00Listed|r")
-    elseif not rolesChosen(roles) then
-        frame.status:SetText("Pick a role")
+    -- Whether Rally is listed shows in the eye and the button's name; what
+    -- is missing shows in the grey button's tooltip, as in Blizzard's finder.
+    if not rolesChosen(roles) then
+        frame.post.hint = "Pick a role"
     elseif #ids == 0 then
-        frame.status:SetText("Tick an activity")
+        frame.post.hint = "Tick an activity"
     else
-        frame.status:SetText("Not listed")
+        frame.post.hint = nil
     end
 end
 
@@ -510,10 +509,11 @@ local function createFrame()
             refresh()
         end)
 
-    -- The list's own line, under the dropdown each belongs to: "All
-    -- <category>" ticks every activity, "All levels" is a filter.
-    f.selectAll = checkLine(f, PAIR_W, 26)
+    -- "Select all" ticks every activity; "My level" is the level filter,
+    -- ticked by default as Blizzard filters by default.
+    f.selectAll = checkLine(f, COL_W, 26)
     f.selectAll:SetPoint("TOPLEFT", colX(1), LIST_Y)
+    f.selectAll.label:SetText("Select all")
     f.selectAll:SetScript("OnClick", function()
         local all = allRowsSelected()
         for _, row in ipairs(f.rows) do
@@ -521,10 +521,10 @@ local function createFrame()
         end
         refresh()
     end)
-    f.showAll = checkLine(f, PAIR_W, 26)
-    f.showAll:SetPoint("TOPLEFT", colX(3), LIST_Y)
-    f.showAll.label:SetText("All levels")
-    f.showAll:SetScript("OnClick", function()
+    f.myLevel = checkLine(f, COL_W, 26)
+    f.myLevel:SetPoint("TOPLEFT", colX(2), LIST_Y)
+    f.myLevel.label:SetText("My level")
+    f.myLevel:SetScript("OnClick", function()
         db.showAll = not db.showAll
         buildActivityList(f.scroll:GetScrollChild())
         refresh()
@@ -547,8 +547,6 @@ local function createFrame()
     content:SetSize(LIST_W, 1)
     f.scroll:SetScrollChild(content)
 
-    f.status = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    f.status:SetPoint("LEFT", f, "TOPLEFT", colX(1) + 4, ACTION_Y - 14)
     -- Blizzard's red panel buttons, as in its own finder.
     local function panelButton(col, text, onClick)
         local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
@@ -556,13 +554,21 @@ local function createFrame()
         -- left and right goes from button to button, not into the rows
         -- above and below. Blizzard's height, a column's width plus a bit.
         b:SetSize(COL_W + 4, 28)
-        b:SetPoint("TOP", f, "TOPLEFT", colX(col) + COL_W / 2, ACTION_Y)
+        b:SetPoint("LEFT", f, "TOPLEFT", colX(col) - 2, LIST_Y - 13)
         b:SetText(text)
         b:SetScript("OnClick", onClick)
         return b
     end
     f.delist = panelButton(3, "Delist", function() C_LFGList.RemoveListing() end)
     f.post = panelButton(4, "List", post)
+    f.post:SetMotionScriptsWhileDisabled(true)
+    f.post:SetScript("OnEnter", function(self)
+        if self:IsEnabled() or not self.hint then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(self.hint, 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    f.post:SetScript("OnLeave", GameTooltip_Hide)
 
     -- Blizzard's finder plays the character window's sounds.
     f:SetScript("OnHide", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_CLOSE) end)
