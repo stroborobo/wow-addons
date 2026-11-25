@@ -600,11 +600,11 @@ local function search()
     local b = frame.browser
     local ids = pickIDs()
     if #ids == 0 or not db.browse.category then
-        b.searching, b.failed, b.searchedAt = false, false, nil
+        b.searching, b.failed, b.blocked, b.searchedAt = false, false, false, nil
         layoutResults()
         return
     end
-    b.searching, b.failed, b.stale, b.searchedAt = true, false, false, GetTime()
+    b.searching, b.failed, b.blocked, b.stale, b.searchedAt = true, false, false, false, GetTime()
     -- Same arguments as Blizzard's own search button.
     C_LFGList.Search(db.browse.category, 0, 0, nil, false, nil, ids)
     layoutResults()
@@ -834,6 +834,8 @@ layoutResults = function()
         status = "Press Refresh to search"
     elseif b.searching then
         status = SEARCHING or "Searching..."
+    elseif b.blocked then
+        status = "Search blocked, press Refresh"
     elseif b.failed then
         status = LFG_LIST_SEARCH_FAILED
     elseif b.searchedAt then
@@ -1256,7 +1258,10 @@ events:RegisterEvent("LFG_LIST_AVAILABILITY_UPDATE")
 events:RegisterEvent("PLAYER_LEVEL_UP")
 events:RegisterEvent("LFG_LIST_SEARCH_RESULTS_RECEIVED")
 events:RegisterEvent("LFG_LIST_SEARCH_FAILED")
-events:SetScript("OnEvent", function(_, event, name)
+-- A blocked Search sends no result event, so without this the list would
+-- say "Searching..." for good.
+events:RegisterEvent("ADDON_ACTION_BLOCKED")
+events:SetScript("OnEvent", function(_, event, name, func)
     if event == "ADDON_LOADED" then
         if name ~= "Bo_Rally" then return end
         BoRallyDB = BoRallyDB or {}
@@ -1274,6 +1279,10 @@ events:SetScript("OnEvent", function(_, event, name)
         if not frame then return end
         frame.browser.searching = false
         frame.browser.failed = event == "LFG_LIST_SEARCH_FAILED"
+        layoutResults()
+    elseif event == "ADDON_ACTION_BLOCKED" then
+        if not frame or name ~= "Bo_Rally" or func ~= "Search()" then return end
+        frame.browser.searching, frame.browser.blocked = false, true
         layoutResults()
     elseif event == "LFG_LIST_ACTIVE_ENTRY_UPDATE" then
         refresh()
