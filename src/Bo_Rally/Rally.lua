@@ -1112,6 +1112,10 @@ local function createFrame()
     }
     f.tabs[1]:SetPoint("TOPLEFT", f, "TOPRIGHT", 0, -60)
     f.tabs[2]:SetPoint("TOPLEFT", f.tabs[1], "BOTTOMLEFT", 0, -2)
+    -- The tabs hang outside the window; counting them in its width keeps
+    -- the next window to the right from covering them. Blizzard's own
+    -- finder and character window don't, so theirs get covered.
+    f:SetAttribute("UIPanelLayout-extraWidth", f.tabs[1]:GetWidth())
 
     -- Blizzard's finder plays the character window's sounds.
     f:SetScript("OnHide", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_CLOSE) end)
