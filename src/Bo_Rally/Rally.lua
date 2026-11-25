@@ -1,9 +1,11 @@
--- Rally: list yourself in Forever's group finder by controller. Own buttons
--- only, no Blizzard dropdowns: ConsolePort clicks dropdown items by running
--- their script from addon code, which taints the play style Blizzard keeps
--- and blocks its search after posting. Its click on an ordinary button is a
--- hardware event, which CreateListing, UpdateListing and RemoveListing need
--- (Probe lfgwindow, 24 Nov). Nothing here writes to Blizzard's frames.
+-- Rally: list yourself in Forever's group finder by controller. ConsolePort
+-- clicks dropdown items by running their script from addon code: in
+-- Blizzard's own finder that taints the play style Blizzard keeps and blocks
+-- its search after posting. Rally's dropdowns write only Rally's own saved
+-- values, which no Blizzard code reads, so the taint stays here (inferred;
+-- check taint.log after a test). ConsolePort's click on an ordinary button
+-- is a hardware event, which CreateListing, UpdateListing and RemoveListing
+-- need (Probe lfgwindow, 24 Nov). Nothing here writes to Blizzard's frames.
 --
 -- The comment can't be set: Blizzard's comment box refuses text from addons
 -- (SetSecurityDisableSetText), so categories that require one (Custom) are
@@ -105,7 +107,7 @@ end
 local function selectedIDs()
     local ids = {}
     for _, row in ipairs(frame.rows) do
-        if row.tile and row.tile.selected then ids[#ids + 1] = row.id end
+        if row.line and row.line.selected then ids[#ids + 1] = row.id end
     end
     return ids
 end
@@ -124,15 +126,14 @@ local MARGIN, COL_W, GAP = 16, 100, 12
 local WIDTH = MARGIN * 2 + COL_W * 4 + GAP * 3
 local FULL_W = COL_W * 4 + GAP * 3
 
--- Rows below the portrait frame's title bar.
--- Each choice group sits in an inset that reaches INSET_PAD past its
--- tiles; rows leave room for two insets plus a small gap.
+-- Rows below the portrait frame's title bar: role tiles in an inset, then
+-- the two dropdowns, then the list's own line, each spanning two columns.
 local INSET_PAD, ROW_H = 6, 32
 local TOP_Y = -64
-local PLAYSTYLE_Y = TOP_Y - 56 - INSET_PAD * 2 - 8
-local CATEGORY_Y = PLAYSTYLE_Y - ROW_H - INSET_PAD * 2 - 8
-local LIST_Y = CATEGORY_Y - ROW_H - INSET_PAD - 6
+local SELECT_Y = TOP_Y - 56 - INSET_PAD - 12
+local LIST_Y = SELECT_Y - ROW_H - 8
 local LIST_W = FULL_W - 24
+local PAIR_W = COL_W * 2 + GAP
 
 local function colX(col) return MARGIN + (col - 1) * (COL_W + GAP) end
 
@@ -154,6 +155,53 @@ local function inset(parent, y, firstCol, lastCol, height)
 end
 
 local COLORS = { text = { 1, 0.82, 0 }, selText = { 1, 1, 1 } }
+
+-- Blizzard's settings dropdown with arrows, without its label (Bo picked it
+-- from the Settings, 25 Nov). items() gives { text, value } at open time.
+local function stepper(parent, col, y, defaultText, items, isSelected, select)
+    local s = CreateFrame("Frame", nil, parent, "Metal2DropdownWithSteppersAndLabelTemplate")
+    s.Label:Hide()
+    s:SetSize(PAIR_W, ROW_H)
+    s:SetPoint("TOPLEFT", colX(col), y)
+    -- Room for the arrow buttons (26 wide) and their offsets on both sides.
+    s.Dropdown:SetWidth(PAIR_W - 62)
+    s.Dropdown:SetDefaultText(defaultText)
+    s.Dropdown:SetupMenu(function(_, root)
+        for _, item in ipairs(items()) do
+            root:CreateRadio(item.text, isSelected, select, item.value)
+        end
+    end)
+    return s
+end
+
+-- Blizzard's check box as a picture only: the whole line is the button, so
+-- the cursor lands on the line, not on a small box beside its label.
+local CHECK_ART = C_Texture.GetAtlasInfo("checkbox-minimal")
+    and { box = "checkbox-minimal", check = "checkmark-minimal" }
+
+local function checkLine(parent, width, height)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(width, height)
+    b.box = b:CreateTexture(nil, "ARTWORK")
+    b.check = b:CreateTexture(nil, "OVERLAY")
+    if CHECK_ART then
+        b.box:SetAtlas(CHECK_ART.box)
+        b.check:SetAtlas(CHECK_ART.check)
+    else
+        b.box:SetTexture("Interface\\Buttons\\UI-CheckBox-Up")
+        b.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+    end
+    b.box:SetSize(20, 20)
+    b.box:SetPoint("LEFT", 2, 0)
+    b.check:SetAllPoints(b.box)
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAtlas("Professions_Recipe_Hover")
+    hl:SetAllPoints()
+    hl:SetAlpha(0.5)
+    b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    b.label:SetPoint("LEFT", b.box, "RIGHT", 6, 0)
+    return b
+end
 
 -- Tile art from Blizzard's pet list: a dark field with slightly rounded
 -- corners, gold glow when selected. Hover is the same glow, fainter (Bo
@@ -300,23 +348,8 @@ local function buildActivityList(content)
             usedHeaders = usedHeaders + 1
             local h = frame.headerPool[usedHeaders]
             if not h then
-                -- Blizzard's group line: a check box that ticks every
-                -- activity of the group.
-                h = CreateFrame("Button", nil, content)
-                h:SetSize(FULL_W - 18, 26)
-                h.box = h:CreateTexture(nil, "ARTWORK")
-                h.box:SetTexture("Interface\\Buttons\\UI-CheckBox-Up")
-                h.box:SetSize(26, 26)
-                h.box:SetPoint("LEFT")
-                h.check = h:CreateTexture(nil, "OVERLAY")
-                h.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
-                h.check:SetAllPoints(h.box)
-                h.label = h:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-                h.label:SetPoint("LEFT", h.box, "RIGHT", 4, 0)
-                local hl = h:CreateTexture(nil, "HIGHLIGHT")
-                hl:SetTexture("Interface\\Buttons\\UI-CheckBox-Highlight")
-                hl:SetBlendMode("ADD")
-                hl:SetAllPoints(h.box)
+                -- Blizzard's group line: ticks every activity of the group.
+                h = checkLine(content, LIST_W, 26)
                 h:SetScript("OnClick", function(self)
                     local all = self:AllSelected()
                     for _, child in ipairs(self.children) do child.selected = not all end
@@ -341,19 +374,7 @@ local function buildActivityList(content)
             usedRows = usedRows + 1
             local b = frame.rowPool[usedRows]
             if not b then
-                -- A recipe line: plain text, the selected one carries the
-                -- profession list's gold bar, hovering its faint one.
-                b = CreateFrame("Button", nil, content)
-                b:SetSize(LIST_W, 24)
-                b.selectedTex = b:CreateTexture(nil, "BACKGROUND")
-                b.selectedTex:SetAtlas("Professions_Recipe_Active")
-                b.selectedTex:SetAllPoints()
-                local hl = b:CreateTexture(nil, "HIGHLIGHT")
-                hl:SetAtlas("Professions_Recipe_Hover")
-                hl:SetAllPoints()
-                hl:SetAlpha(0.5)
-                b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-                b.label:SetPoint("LEFT", 20, 0)
+                b = checkLine(content, LIST_W, 24)
                 b.level = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
                 b.level:SetPoint("RIGHT", -10, 0)
                 b:SetScript("OnClick", function(self)
@@ -362,7 +383,10 @@ local function buildActivityList(content)
                 end)
                 frame.rowPool[usedRows] = b
             end
-            b:SetPoint("TOPLEFT", 0, -y)
+            -- Under a group line, indented like Blizzard's list.
+            local indent = header and 20 or 0
+            b:SetPoint("TOPLEFT", indent, -y)
+            b:SetWidth(LIST_W - indent)
             b.label:SetText(row.name)
             b.level:SetText(levelText(row))
             b.label:SetFontObject(difficultyFont(row))
@@ -370,7 +394,7 @@ local function buildActivityList(content)
             if header then header.children[#header.children + 1] = b end
             b.selected = selected[row.id] or false
             b:Show()
-            frame.rows[#frame.rows + 1] = { widget = b, tile = b, id = row.id }
+            frame.rows[#frame.rows + 1] = { widget = b, line = b, id = row.id }
             y = y + 26
         end
     end
@@ -380,8 +404,8 @@ end
 local function allRowsSelected()
     local any = false
     for _, row in ipairs(frame.rows) do
-        if row.tile then
-            if not row.tile.selected then return false end
+        if row.line then
+            if not row.line.selected then return false end
             any = true
         end
     end
@@ -393,22 +417,25 @@ refresh = function()
     local entry = activeEntry()
     local roles = rolesFromTiles()
     for _, b in pairs(frame.roles) do setTile(b, b.selected, b.available) end
-    for _, b in ipairs(frame.playstyleButtons) do setTile(b, b.value == db.playstyle, not entry) end
-    for _, b in ipairs(frame.categoryButtons) do setTile(b, b.id == db.category, not entry) end
+    -- Category and play style are fixed once listed, as in Blizzard's finder.
+    for _, s in ipairs({ frame.category, frame.playstyle }) do
+        s.Dropdown:GenerateMenu()
+        s:SetEnabled(not entry)
+    end
     setTile(frame.friendly, db.newPlayerFriendly)
-    frame.showAll:SetChecked(db.showAll and true or false)
-    frame.selectAll:SetChecked(allRowsSelected())
-    frame.selectAll.text:SetText("All " .. (frame.categoryName or ""))
+    frame.showAll.check:SetShown(db.showAll and true or false)
+    frame.selectAll.check:SetShown(allRowsSelected())
+    frame.selectAll.label:SetText("All " .. (frame.categoryName or ""))
     for _, row in ipairs(frame.rows) do
-        if row.tile then row.tile.selectedTex:SetShown(row.tile.selected and true or false) end
+        if row.line then row.line.check:SetShown(row.line.selected and true or false) end
         if row.header then row.header.check:SetShown(row.header:AllSelected()) end
     end
 
     local ids = selectedIDs()
     local ready = #ids > 0 and rolesChosen(roles) and (entry or db.playstyle)
-    frame.post.label:SetText(entry and "Update" or "List")
-    setTile(frame.post, false, ready and true or false)
-    setTile(frame.delist, false, entry and true or false)
+    frame.post:SetText(entry and "Update" or "List")
+    frame.post:SetEnabled(ready and true or false)
+    frame.delist:SetEnabled(entry and true or false)
     if entry then
         frame.status:SetText("|cff00ff00Listed|r")
     elseif not rolesChosen(roles) then
@@ -435,29 +462,10 @@ local function rebuild()
     end
     if not valid then db.category = cats[1] and cats[1].id end
 
-    for i, c in ipairs(cats) do
-        local b = frame.categoryButtons[i]
-        if not b and i <= 4 then
-            b = tile(frame, COL_W, ROW_H)
-            b:SetPoint("TOPLEFT", colX(i), CATEGORY_Y)
-            frame.categoryButtons[i] = b
-        end
+    frame.cats = cats
+    for _, c in ipairs(cats) do
         if c.id == db.category then frame.categoryName = c.name end
-        if b then
-            b.id = c.id
-            b.label:SetText(c.name)
-            b:SetScript("OnClick", function()
-                db.category = c.id
-                frame.categoryName = c.name
-                buildActivityList(frame.scroll:GetScrollChild())
-                refresh()
-            end)
-            b:Show()
-        end
     end
-    for i = #cats + 1, #frame.categoryButtons do frame.categoryButtons[i]:Hide() end
-    local shown = math.max(1, math.min(#cats, 4))
-    frame.categoryInset:SetWidth(colX(shown) + COL_W - colX(1) + INSET_PAD * 2)
 
     if db.category then buildActivityList(frame.scroll:GetScrollChild()) end
     refresh()
@@ -500,17 +508,6 @@ local function createFrame()
         f.roles[key] = b
     end
 
-    f.playstyleButtons = {}
-    for i, p in ipairs(PLAYSTYLES) do
-        local b = tile(f, COL_W, ROW_H, playstyleName(p), function()
-            db.playstyle = p.value
-            refresh()
-        end)
-        b:SetPoint("TOPLEFT", colX(i), PLAYSTYLE_Y)
-        b.value = p.value
-        f.playstyleButtons[i] = b
-    end
-
     -- Newcomers welcome: Blizzard's green flag with the newcomer badge, the
     -- flag meaning "I lead the way", not "I am new".
     f.friendly = iconTile(f, 4, TOP_Y, "UI-LFG-RoleIcon-Leader", function()
@@ -521,38 +518,55 @@ local function createFrame()
     badge:SetAtlas("newplayerchat-chaticon-newcomer")
     badge:SetSize(18, 18)
     badge:SetPoint("CENTER", f.friendly.icon, "TOPRIGHT", -4, -4)
-    -- The list's own line: "All <category>" ticks every activity, "All
-    -- levels" is a filter, not a choice like the categories. Check boxes in
-    -- columns 1 and 4, so the d-pad reaches them on the grid.
-    local function listCheck(col, text)
-        local c = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
-        c:SetSize(26, 26)
-        c:SetPoint("TOPLEFT", colX(col), LIST_Y)
-        c.text = c.text or c:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        c.text:ClearAllPoints()
-        c.text:SetPoint("LEFT", c, "RIGHT", 2, 0)
-        c.text:SetText(text)
-        return c
-    end
-    f.selectAll = listCheck(1, "All")
+    -- Category first, as in Blizzard's finder: it decides the list below.
+    f.category = stepper(f, 1, SELECT_Y, "Category",
+        function()
+            local items = {}
+            for _, c in ipairs(f.cats or {}) do items[#items + 1] = { text = c.name, value = c.id } end
+            return items
+        end,
+        function(id) return id == db.category end,
+        function(id)
+            db.category = id
+            for _, c in ipairs(f.cats or {}) do
+                if c.id == id then f.categoryName = c.name end
+            end
+            buildActivityList(f.scroll:GetScrollChild())
+            refresh()
+        end)
+    f.playstyle = stepper(f, 3, SELECT_Y, "Play style",
+        function()
+            local items = {}
+            for _, p in ipairs(PLAYSTYLES) do items[#items + 1] = { text = playstyleName(p), value = p.value } end
+            return items
+        end,
+        function(value) return value == db.playstyle end,
+        function(value)
+            db.playstyle = value
+            refresh()
+        end)
+
+    -- The list's own line, under the dropdown each belongs to: "All
+    -- <category>" ticks every activity, "All levels" is a filter.
+    f.selectAll = checkLine(f, PAIR_W, 26)
+    f.selectAll:SetPoint("TOPLEFT", colX(1), LIST_Y)
     f.selectAll:SetScript("OnClick", function()
         local all = allRowsSelected()
         for _, row in ipairs(f.rows) do
-            if row.tile then row.tile.selected = not all end
+            if row.line then row.line.selected = not all end
         end
         refresh()
     end)
-    f.showAll = listCheck(4, "All levels")
+    f.showAll = checkLine(f, PAIR_W, 26)
+    f.showAll:SetPoint("TOPLEFT", colX(3), LIST_Y)
+    f.showAll.label:SetText("All levels")
     f.showAll:SetScript("OnClick", function()
         db.showAll = not db.showAll
         buildActivityList(f.scroll:GetScrollChild())
         refresh()
     end)
     inset(f, TOP_Y, 1, 3, 56)
-    inset(f, PLAYSTYLE_Y, 1, 4, ROW_H)
-    f.categoryInset = inset(f, CATEGORY_Y, 1, 4, ROW_H)
 
-    f.categoryButtons = {}
     f.rows = {}
 
     f.scroll = CreateFrame("ScrollFrame", nil, f, "ScrollFrameTemplate")
@@ -570,10 +584,17 @@ local function createFrame()
 
     f.status = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     f.status:SetPoint("BOTTOM", 0, 22)
-    f.delist = tile(f, COL_W, ROW_H, "Delist", function() C_LFGList.RemoveListing() end)
-    f.delist:SetPoint("BOTTOMLEFT", colX(1), 14)
-    f.post = tile(f, COL_W, ROW_H, "List", post)
-    f.post:SetPoint("BOTTOMLEFT", colX(4), 14)
+    -- Blizzard's red panel buttons, as in its own finder.
+    local function panelButton(col, text, onClick)
+        local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        b:SetSize(COL_W, 22)
+        b:SetPoint("BOTTOMLEFT", colX(col), 16)
+        b:SetText(text)
+        b:SetScript("OnClick", onClick)
+        return b
+    end
+    f.delist = panelButton(1, "Delist", function() C_LFGList.RemoveListing() end)
+    f.post = panelButton(4, "List", post)
 
     f:SetScript("OnShow", function()
         local saved = C_LFGListRoles.GetRoles() or {}
