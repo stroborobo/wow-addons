@@ -135,7 +135,12 @@ local ROW_H, ROLE_SIZE = 32, 64
 -- portrait's corner free.
 local TOP_Y = -42
 local SELECT_Y = TOP_Y - ROLE_SIZE - 16
-local LIST_Y = SELECT_Y - ROW_H - 8
+-- The action row (status, Delist, List) sits above the list, not below
+-- it: below, a long list stood between the cursor and the buttons, and
+-- ConsolePort's cursor fell into the list's wide rows when stepping from
+-- one button to the other (Bo, 25 Nov).
+local ACTION_Y = SELECT_Y - ROW_H - 6
+local LIST_Y = ACTION_Y - 28 - 8
 -- Gap between the list's line and the scrolled list.
 local LIST_GAP = 36
 local LIST_W = FULL_W - 24
@@ -529,7 +534,7 @@ local function createFrame()
 
     f.scroll = CreateFrame("ScrollFrame", nil, f, "ScrollFrameTemplate")
     f.scroll:SetPoint("TOPLEFT", MARGIN, LIST_Y - LIST_GAP)
-    f.scroll:SetPoint("BOTTOMRIGHT", -MARGIN - 24, 52)
+    f.scroll:SetPoint("BOTTOMRIGHT", -MARGIN - 24, 12)
     -- The template hangs its bar outside the frame; keep it inside.
     if f.scroll.ScrollBar then
         f.scroll.ScrollBar:ClearAllPoints()
@@ -543,22 +548,26 @@ local function createFrame()
     f.scroll:SetScrollChild(content)
 
     f.status = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    f.status:SetPoint("BOTTOM", 0, 22)
+    f.status:SetPoint("LEFT", f, "TOPLEFT", colX(1) + 4, ACTION_Y - 14)
     -- Blizzard's red panel buttons, as in its own finder.
     local function panelButton(col, text, onClick)
         local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        -- Blizzard's size (LFGListingFrame's Back and Post), centred on
-        -- the grid column.
-        b:SetSize(111, 28)
-        b:SetPoint("BOTTOM", f, "BOTTOMLEFT", colX(col) + COL_W / 2, 12)
+        -- Side by side in columns 3 and 4: close neighbours, so stepping
+        -- left and right goes from button to button, not into the rows
+        -- above and below. Blizzard's height, a column's width plus a bit.
+        b:SetSize(COL_W + 4, 28)
+        b:SetPoint("TOP", f, "TOPLEFT", colX(col) + COL_W / 2, ACTION_Y)
         b:SetText(text)
         b:SetScript("OnClick", onClick)
         return b
     end
-    f.delist = panelButton(1, "Delist", function() C_LFGList.RemoveListing() end)
+    f.delist = panelButton(3, "Delist", function() C_LFGList.RemoveListing() end)
     f.post = panelButton(4, "List", post)
 
+    -- Blizzard's finder plays the character window's sounds.
+    f:SetScript("OnHide", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_CLOSE) end)
     f:SetScript("OnShow", function()
+        PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN)
         local saved = C_LFGListRoles.GetRoles() or {}
         for key, b in pairs(f.roles) do b.selected = b.available and saved[key] or false end
         C_LFGList.RequestAvailableActivities()
