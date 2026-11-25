@@ -470,11 +470,24 @@ local function createFrame()
     insetBorder:SetAtlas("common-insideframe")
     insetBorder:SetPoint("TOPLEFT", 4, INSET_TOP - 1)
     insetBorder:SetPoint("BOTTOMRIGHT", -4, 3)
-    local divider = f:CreateTexture(nil, "OVERLAY")
-    divider:SetAtlas("common-framedivider")
-    divider:SetRotation(math.pi / 2)
-    divider:SetSize(11, WIDTH - 4)
-    divider:SetPoint("CENTER", f, "TOP", 0, INSET_TOP)
+    -- The divider atlas is upright; Blizzard turns it by 90 degrees in XML.
+    -- Turned here through the texture coordinates, which needs no region
+    -- rotation, on its own frame above everything as in Blizzard's finder.
+    local dividerInfo = C_Texture.GetAtlasInfo("common-framedivider")
+    if dividerInfo then
+        local holder = CreateFrame("Frame", nil, f)
+        holder:SetFrameLevel(f:GetFrameLevel() + 50)
+        holder:SetSize(WIDTH - 4, 11)
+        holder:SetPoint("CENTER", f, "TOP", 0, INSET_TOP)
+        local divider = holder:CreateTexture(nil, "OVERLAY")
+        divider:SetAllPoints()
+        divider:SetTexture(dividerInfo.file)
+        local l, r = dividerInfo.leftTexCoord, dividerInfo.rightTexCoord
+        local t, b = dividerInfo.topTexCoord, dividerInfo.bottomTexCoord
+        -- Upper left, lower left, upper right, lower right: the source's
+        -- top edge becomes the left edge.
+        divider:SetTexCoord(r, t, l, t, r, b, l, b)
+    end
     -- Blizzard's finder eye as portrait: still while not listed, it looks
     -- around once listed. Same size and place as in its finder.
     f:SetPortraitShown(false)
