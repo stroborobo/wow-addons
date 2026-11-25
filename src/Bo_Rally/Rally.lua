@@ -126,39 +126,44 @@ local MARGIN, COL_W, GAP = 16, 100, 12
 local WIDTH = MARGIN * 2 + COL_W * 4 + GAP * 3
 local FULL_W = COL_W * 4 + GAP * 3
 
--- Rows below the portrait frame's title bar: role tiles in an inset, then
--- the two dropdowns, then the list's own line, each spanning two columns.
-local INSET_PAD, ROW_H = 6, 32
+-- Rows below the portrait frame's title bar: role buttons, then the two
+-- dropdowns, then the list's own line, each spanning two columns.
+local ROW_H, ROLE_SIZE = 32, 64
 local TOP_Y = -64
-local SELECT_Y = TOP_Y - 56 - INSET_PAD - 12
+local SELECT_Y = TOP_Y - ROLE_SIZE - 16
 local LIST_Y = SELECT_Y - ROW_H - 8
+-- Gap between the list's line and the scrolled list.
+local LIST_GAP = 36
 local LIST_W = FULL_W - 24
 local PAIR_W = COL_W * 2 + GAP
 
 local function colX(col) return MARGIN + (col - 1) * (COL_W + GAP) end
 
--- Blizzard's recessed box behind a group of tiles that belong together
--- (roles, play style, category); single toggles stand outside one.
-local function inset(parent, y, firstCol, lastCol, height)
-    local hasTemplate = C_XMLUtil and C_XMLUtil.GetTemplateInfo
-        and C_XMLUtil.GetTemplateInfo("InsetFrameTemplate")
-    local box = CreateFrame("Frame", nil, parent, hasTemplate and "InsetFrameTemplate" or nil)
-    if not hasTemplate then
-        local bg = box:CreateTexture(nil, "BACKGROUND", nil, 3)
-        bg:SetAllPoints()
-        bg:SetColorTexture(0, 0, 0, 0.5)
-    end
-    box:SetFrameLevel(parent:GetFrameLevel()) -- under the tiles
-    box:SetPoint("TOPLEFT", colX(firstCol) - INSET_PAD, y + INSET_PAD)
-    box:SetSize(colX(lastCol) + COL_W - colX(firstCol) + INSET_PAD * 2, height + INSET_PAD * 2)
+-- Blizzard's check box as a picture only, as its own finder draws it:
+-- the button it belongs to is bigger (a whole line, a role icon), so the
+-- cursor lands there, not on a small box. Hover lights the box from inside
+-- (OnEnter, which ConsolePort's cursor fires too).
+local function fakeCheck(owner, size)
+    local box = owner:CreateTexture(nil, "ARTWORK")
+    box:SetTexture("Interface\\Buttons\\UI-CheckBox-Up")
+    box:SetSize(size, size)
+    local check = owner:CreateTexture(nil, "OVERLAY")
+    check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+    check:SetAllPoints(box)
+    local glow = owner:CreateTexture(nil, "OVERLAY", nil, 1)
+    glow:SetTexture("Interface\\Buttons\\UI-CheckBox-Highlight")
+    glow:SetBlendMode("ADD")
+    glow:SetAllPoints(box)
+    glow:Hide()
+    owner.box, owner.check = box, check
+    owner:HookScript("OnEnter", function(self) glow:SetShown(self:IsEnabled()) end)
+    owner:HookScript("OnLeave", function() glow:Hide() end)
     return box
 end
 
-local COLORS = { text = { 1, 0.82, 0 }, selText = { 1, 1, 1 } }
-
 -- Blizzard's settings dropdown with arrows, without its label (Bo picked it
 -- from the Settings, 25 Nov). items() gives { text, value } at open time.
-local function stepper(parent, col, y, defaultText, items, isSelected, select)
+local function stepper(parent, col, y, defaultText, items, isSelected, select, current)
     local s = CreateFrame("Frame", nil, parent, "Metal2DropdownWithSteppersAndLabelTemplate")
     s.Label:Hide()
     s:SetSize(PAIR_W, ROW_H)
@@ -171,133 +176,61 @@ local function stepper(parent, col, y, defaultText, items, isSelected, select)
             root:CreateRadio(item.text, isSelected, select, item.value)
         end
     end)
+    -- Nothing picked yet: Blizzard's arrows count from the end, so back
+    -- would pick the last value and forward does nothing. Forward picks the
+    -- first value instead.
+    s.IncrementButton:SetScript("OnClick", function()
+        local list = items()
+        if current() == nil and list[1] then select(list[1].value) else s:Increment() end
+        PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+    end)
+    s.current = current
     return s
 end
 
--- Blizzard's check box as a picture only: the whole line is the button, so
--- the cursor lands on the line, not on a small box beside its label.
-local CHECK_ART = C_Texture.GetAtlasInfo("checkbox-minimal")
-    and { box = "checkbox-minimal", check = "checkmark-minimal" }
+local function updateStepper(s, enabled)
+    s.Dropdown:GenerateMenu()
+    s:SetEnabled(enabled)
+    if enabled and s.current() == nil then
+        s.DecrementButton:SetEnabled(false)
+        s.IncrementButton:SetEnabled(true)
+    end
+end
 
+-- A line with a check box in front; the whole line is the button.
 local function checkLine(parent, width, height)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(width, height)
-    b.box = b:CreateTexture(nil, "ARTWORK")
-    b.check = b:CreateTexture(nil, "OVERLAY")
-    if CHECK_ART then
-        b.box:SetAtlas(CHECK_ART.box)
-        b.check:SetAtlas(CHECK_ART.check)
-    else
-        b.box:SetTexture("Interface\\Buttons\\UI-CheckBox-Up")
-        b.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
-    end
-    b.box:SetSize(20, 20)
-    b.box:SetPoint("LEFT", 2, 0)
-    b.check:SetAllPoints(b.box)
-    local hl = b:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetAtlas("Professions_Recipe_Hover")
-    hl:SetAllPoints()
-    hl:SetAlpha(0.5)
+    fakeCheck(b, 26):SetPoint("LEFT", -2, 0)
     b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    b.label:SetPoint("LEFT", b.box, "RIGHT", 6, 0)
+    b.label:SetPoint("LEFT", b.box, "RIGHT", 2, 0)
     return b
 end
 
--- Tile art from Blizzard's pet list: a dark field with slightly rounded
--- corners, gold glow when selected. Hover is the same glow, fainter (Bo
--- picked this in the Probe gallery, 25 Nov; nothing in Forever is blue).
--- A layer is { atlas, cap, alpha, blend }; cap is the corner width in atlas
--- pixels.
-local TILE_LAYERS = {
-    normal = { { "petlist-buttonbackground", 14 } },
-    hover = { { "petlist-buttonselect", 14, 0.45 } },
-    active = { { "petlist-buttonselect", 14 } },
-    both = { { "petlist-buttonselect", 14 }, { "petlist-buttonselect", 14, 0.35, "ADD" } },
-}
-
--- One atlas as left cap, middle and right cap, so a tile of any width keeps
--- its corners. Corners scale with the tile's height.
-local function cappedTexture(parent, height, layer, sub)
-    local atlas, cap, alpha, blend = layer[1], layer[2], layer[3] or 1, layer[4] or "BLEND"
-    local info = C_Texture.GetAtlasInfo(atlas)
-    if not info then return {} end
-    local l, r, t, bottom = info.leftTexCoord, info.rightTexCoord, info.topTexCoord, info.bottomTexCoord
-    local capU = (r - l) * cap / info.width
-    local capW = cap * height / info.height
-    local function part(u1, u2)
-        local tex = parent:CreateTexture(nil, "ARTWORK", nil, sub)
-        tex:SetTexture(info.file or info.filename)
-        tex:SetTexCoord(u1, u2, t, bottom)
-        tex:SetAlpha(alpha)
-        tex:SetBlendMode(blend)
-        return tex
-    end
-    local left, mid, right = part(l, l + capU), part(l + capU, r - capU), part(r - capU, r)
-    left:SetPoint("TOPLEFT"); left:SetPoint("BOTTOMLEFT"); left:SetWidth(capW)
-    right:SetPoint("TOPRIGHT"); right:SetPoint("BOTTOMRIGHT"); right:SetWidth(capW)
-    mid:SetPoint("TOPLEFT", left, "TOPRIGHT")
-    mid:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT")
-    return { left, mid, right }
-end
-
-local function tileState(b)
-    if b.on then return b.over and "both" or "active" end
-    return b.over and "hover" or "normal"
-end
-
-local function showTileState(b)
-    local state = tileState(b)
-    for key, textures in pairs(b.layers) do
-        for _, tex in ipairs(textures) do tex:SetShown(key == state) end
-    end
-end
-
--- A selectable tile: normal, hover, active and active+hover. Hover comes
--- from OnEnter/OnLeave, which ConsolePort's cursor fires too.
-local function tile(parent, width, height, text, onClick)
+-- A role button as in Blizzard's finder: the round icon, its check box at
+-- the lower left. Centred in its grid column.
+local function roleButton(parent, col, atlas, background, onClick)
     local b = CreateFrame("Button", nil, parent)
-    b:SetSize(width, height)
-    for i, layer in ipairs(TILE_LAYERS.normal) do cappedTexture(b, height, layer, i) end
-    b.layers = {}
-    for _, state in ipairs({ "hover", "active", "both" }) do
-        local textures = {}
-        for i, layer in ipairs(TILE_LAYERS[state]) do
-            for _, tex in ipairs(cappedTexture(b, height, layer, 3 + i)) do
-                textures[#textures + 1] = tex
-            end
-        end
-        b.layers[state] = textures
+    b:SetSize(ROLE_SIZE, ROLE_SIZE)
+    b:SetPoint("TOPLEFT", colX(col) + (COL_W - ROLE_SIZE) / 2, TOP_Y)
+    if background then
+        local bg = b:CreateTexture(nil, "BACKGROUND")
+        bg:SetAtlas(background, true)
+        bg:SetPoint("CENTER")
     end
-    b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    b.label:SetPoint("CENTER")
-    b.label:SetText(text or "")
-    b:SetScript("OnEnter", function(self) self.over = true; showTileState(self) end)
-    b:SetScript("OnLeave", function(self) self.over = false; showTileState(self) end)
-    b:SetScript("OnClick", onClick)
-    showTileState(b)
-    return b
-end
-
-local function setTile(b, selected, enabled)
-    if enabled == nil then enabled = true end
-    b.on = selected and true or false
-    showTileState(b)
-    b.label:SetTextColor(unpack(b.on and COLORS.selText or COLORS.text))
-    if b.icon then b.icon:SetDesaturated(not b.on) end
-    b:SetEnabled(enabled)
-    b:SetAlpha(enabled and 1 or 0.4)
-end
-
--- A tile with an icon instead of a label: roles and newcomers.
-local function iconTile(parent, col, y, atlas, onClick)
-    local b = tile(parent, COL_W, 56, nil, onClick)
-    -- Above the tile art, which fills the ARTWORK layer.
-    b.icon = b:CreateTexture(nil, "OVERLAY")
-    b.icon:SetAtlas(atlas)
-    b.icon:SetSize(40, 40)
+    b.icon = b:CreateTexture(nil, "ARTWORK", nil, -1)
+    b.icon:SetAtlas(atlas, true)
     b.icon:SetPoint("CENTER")
-    b:SetPoint("TOPLEFT", colX(col), y)
+    fakeCheck(b, 24):SetPoint("BOTTOMLEFT", -5, -5)
+    b:SetScript("OnClick", onClick)
     return b
+end
+
+local function setRole(b, checked, enabled)
+    b.check:SetShown(checked and true or false)
+    b:SetEnabled(enabled)
+    b.icon:SetDesaturated(not enabled)
+    b:SetAlpha(enabled and 1 or 0.5)
 end
 
 -- Blizzard's colours by level: grey below the player, red-orange above.
@@ -308,7 +241,7 @@ local function difficultyFont(row)
     return LFGActivityEntry
 end
 
-local function rolesFromTiles()
+local function rolesFromButtons()
     return {
         tank = frame.roles.tank.selected or false,
         healer = frame.roles.healer.selected or false,
@@ -316,12 +249,23 @@ local function rolesFromTiles()
     }
 end
 
+-- ConsolePort's cursor also picks a list row scrolled up out of sight but
+-- for a sliver, instead of the controls above (Bo, 25 Nov). Rows above the
+-- top hide once their middle is out of sight. Rows at the bottom stay: the
+-- cursor scrolls down by reaching the partly visible one.
+local function clipRows()
+    local top = frame.scroll:GetVerticalScroll()
+    for _, row in ipairs(frame.rows) do
+        row.widget:SetShown(row.y + row.widget:GetHeight() / 2 >= top)
+    end
+end
+
 local function post()
     local ids = selectedIDs()
     if #ids == 0 then return end
     -- Roles go to the server only here: SetRoles on every tap got throttled
     -- ("You are doing that too often") and GetRoles lags behind it.
-    C_LFGListRoles.SetRoles(rolesFromTiles())
+    C_LFGListRoles.SetRoles(rolesFromButtons())
     db.activities[db.category] = ids
     if activeEntry() then
         C_LFGList.UpdateListing({ activityIDs = ids, newPlayerFriendly = db.newPlayerFriendly })
@@ -368,13 +312,13 @@ local function buildActivityList(content)
             h.children = {}
             h:Show()
             header = h
-            frame.rows[#frame.rows + 1] = { widget = h, header = h }
-            y = y + 30
+            frame.rows[#frame.rows + 1] = { widget = h, header = h, y = y }
+            y = y + 26
         else
             usedRows = usedRows + 1
             local b = frame.rowPool[usedRows]
             if not b then
-                b = checkLine(content, LIST_W, 24)
+                b = checkLine(content, LIST_W, 22)
                 b.level = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
                 b.level:SetPoint("RIGHT", -10, 0)
                 b:SetScript("OnClick", function(self)
@@ -394,11 +338,12 @@ local function buildActivityList(content)
             if header then header.children[#header.children + 1] = b end
             b.selected = selected[row.id] or false
             b:Show()
-            frame.rows[#frame.rows + 1] = { widget = b, line = b, id = row.id }
-            y = y + 26
+            frame.rows[#frame.rows + 1] = { widget = b, line = b, id = row.id, y = y }
+            y = y + 22
         end
     end
     content:SetHeight(math.max(y, 1))
+    clipRows()
 end
 
 local function allRowsSelected()
@@ -415,14 +360,11 @@ end
 refresh = function()
     if not frame or not frame:IsShown() then return end
     local entry = activeEntry()
-    local roles = rolesFromTiles()
-    for _, b in pairs(frame.roles) do setTile(b, b.selected, b.available) end
+    local roles = rolesFromButtons()
+    for _, b in pairs(frame.roles) do setRole(b, b.selected, b.available) end
     -- Category and play style are fixed once listed, as in Blizzard's finder.
-    for _, s in ipairs({ frame.category, frame.playstyle }) do
-        s.Dropdown:GenerateMenu()
-        s:SetEnabled(not entry)
-    end
-    setTile(frame.friendly, db.newPlayerFriendly)
+    for _, s in ipairs({ frame.category, frame.playstyle }) do updateStepper(s, not entry) end
+    setRole(frame.friendly, db.newPlayerFriendly, true)
     frame.showAll.check:SetShown(db.showAll and true or false)
     frame.selectAll.check:SetShown(allRowsSelected())
     frame.selectAll.label:SetText("All " .. (frame.categoryName or ""))
@@ -500,7 +442,7 @@ local function createFrame()
     local available = { tank = canTank, healer = canHeal, dps = canDps }
     f.roles = {}
     for i, key in ipairs({ "tank", "healer", "dps" }) do
-        local b = iconTile(f, i, TOP_Y, ROLE_ATLAS[key], function(self)
+        local b = roleButton(f, i, ROLE_ATLAS[key], ROLE_ATLAS[key] .. "-Background", function(self)
             self.selected = not self.selected
             refresh()
         end)
@@ -510,14 +452,15 @@ local function createFrame()
 
     -- Newcomers welcome: Blizzard's green flag with the newcomer badge, the
     -- flag meaning "I lead the way", not "I am new".
-    f.friendly = iconTile(f, 4, TOP_Y, "UI-LFG-RoleIcon-Leader", function()
+    f.friendly = roleButton(f, 4, "UI-LFG-RoleIcon-Leader", nil, function()
         db.newPlayerFriendly = not db.newPlayerFriendly
         refresh()
     end)
     local badge = f.friendly:CreateTexture(nil, "OVERLAY", nil, 2)
     badge:SetAtlas("newplayerchat-chaticon-newcomer")
-    badge:SetSize(18, 18)
-    badge:SetPoint("CENTER", f.friendly.icon, "TOPRIGHT", -4, -4)
+    badge:SetSize(20, 20)
+    badge:SetPoint("TOPRIGHT", 4, 4)
+
     -- Category first, as in Blizzard's finder: it decides the list below.
     f.category = stepper(f, 1, SELECT_Y, "Category",
         function()
@@ -533,7 +476,8 @@ local function createFrame()
             end
             buildActivityList(f.scroll:GetScrollChild())
             refresh()
-        end)
+        end,
+        function() return db.category end)
     f.playstyle = stepper(f, 3, SELECT_Y, "Play style",
         function()
             local items = {}
@@ -544,7 +488,8 @@ local function createFrame()
         function(value)
             db.playstyle = value
             refresh()
-        end)
+        end,
+        function() return db.playstyle end)
 
     -- The list's own line, under the dropdown each belongs to: "All
     -- <category>" ticks every activity, "All levels" is a filter.
@@ -565,12 +510,11 @@ local function createFrame()
         buildActivityList(f.scroll:GetScrollChild())
         refresh()
     end)
-    inset(f, TOP_Y, 1, 3, 56)
 
     f.rows = {}
 
     f.scroll = CreateFrame("ScrollFrame", nil, f, "ScrollFrameTemplate")
-    f.scroll:SetPoint("TOPLEFT", MARGIN, LIST_Y - 30)
+    f.scroll:SetPoint("TOPLEFT", MARGIN, LIST_Y - LIST_GAP)
     f.scroll:SetPoint("BOTTOMRIGHT", -MARGIN - 24, 52)
     -- The template hangs its bar outside the frame; keep it inside.
     if f.scroll.ScrollBar then
@@ -578,6 +522,8 @@ local function createFrame()
         f.scroll.ScrollBar:SetPoint("TOPLEFT", f.scroll, "TOPRIGHT", 8, 0)
         f.scroll.ScrollBar:SetPoint("BOTTOMLEFT", f.scroll, "BOTTOMRIGHT", 8, 0)
     end
+    f.scroll:HookScript("OnVerticalScroll", clipRows)
+    f.scroll:HookScript("OnSizeChanged", clipRows)
     local content = CreateFrame("Frame", nil, f.scroll)
     content:SetSize(LIST_W, 1)
     f.scroll:SetScrollChild(content)
