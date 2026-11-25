@@ -511,6 +511,10 @@ local ABBREVIATIONS = {
     ["Uldaman"] = "Ulda", ["Zul'Farrak"] = "ZF", ["Maraudon"] = "Mara",
     ["Blackrock Depths"] = "BRD", ["Stratholme"] = "Strat",
     ["Scholomance"] = "Scholo",
+    -- Dire Maul's wings come out as DME, DMW and DMN, so the plain DM stays
+    -- free for the Deadmines, as players use it.
+    ["Deadmines"] = "DM", ["The Deadmines"] = "DM",
+    ["Lower Blackrock Spire"] = "LBRS", ["Upper Blackrock Spire"] = "UBRS",
 }
 
 local function abbreviation(name)
