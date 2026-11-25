@@ -54,6 +54,8 @@ local STATIONS = {
     ["Crusader's Tanning Rack"] = { icon = LEATHER, label = "Rack", use = { "Leatherworking" } },
     ["Sewing Machine"]  = { icon = TAILOR, label = "Sewing", use = { "Tailoring" } },
     ["Alchemy Lab"]     = { icon = ALCHEMY, label = "Lab",   use = { "Alchemy" } },
+    -- Forever's Ghost Dye (an Alchemy recipe, 11473) asks for it
+    ["Fermenter"]       = { icon = ALCHEMY, label = "Fermenter", use = { "Alchemy" } },
 }
 
 -- Options → AddOns → Bo's stuff: one shared page, a section per addon. The
