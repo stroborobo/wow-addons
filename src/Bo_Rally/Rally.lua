@@ -72,6 +72,10 @@ local function activityRows(categoryID, showAll, keep)
     for _, groupID in ipairs(C_LFGList.GetAvailableActivityGroups(categoryID) or {}) do
         addActivities(groupID, (C_LFGList.GetActivityGroupInfo(groupID)))
     end
+    -- A lone group line would do what the list's "All" box does.
+    local headers = {}
+    for i, row in ipairs(rows) do if row.header then headers[#headers + 1] = i end end
+    if #headers == 1 then table.remove(rows, headers[1]) end
     return rows
 end
 
@@ -373,6 +377,17 @@ local function buildActivityList(content)
     content:SetHeight(math.max(y, 1))
 end
 
+local function allRowsSelected()
+    local any = false
+    for _, row in ipairs(frame.rows) do
+        if row.tile then
+            if not row.tile.selected then return false end
+            any = true
+        end
+    end
+    return any
+end
+
 refresh = function()
     if not frame or not frame:IsShown() then return end
     local entry = activeEntry()
@@ -382,6 +397,8 @@ refresh = function()
     for _, b in ipairs(frame.categoryButtons) do setTile(b, b.id == db.category, not entry) end
     setTile(frame.friendly, db.newPlayerFriendly)
     frame.showAll:SetChecked(db.showAll and true or false)
+    frame.selectAll:SetChecked(allRowsSelected())
+    frame.selectAll.text:SetText("All " .. (frame.categoryName or ""))
     for _, row in ipairs(frame.rows) do
         if row.tile then row.tile.selectedTex:SetShown(row.tile.selected and true or false) end
         if row.header then row.header.check:SetShown(row.header:AllSelected()) end
@@ -425,11 +442,13 @@ local function rebuild()
             b:SetPoint("TOPLEFT", colX(i), CATEGORY_Y)
             frame.categoryButtons[i] = b
         end
+        if c.id == db.category then frame.categoryName = c.name end
         if b then
             b.id = c.id
             b.label:SetText(c.name)
             b:SetScript("OnClick", function()
                 db.category = c.id
+                frame.categoryName = c.name
                 buildActivityList(frame.scroll:GetScrollChild())
                 refresh()
             end)
@@ -437,6 +456,8 @@ local function rebuild()
         end
     end
     for i = #cats + 1, #frame.categoryButtons do frame.categoryButtons[i]:Hide() end
+    local shown = math.max(1, math.min(#cats, 4))
+    frame.categoryInset:SetWidth(colX(shown) + COL_W - colX(1) + INSET_PAD * 2)
 
     if db.category then buildActivityList(frame.scroll:GetScrollChild()) end
     refresh()
@@ -500,15 +521,28 @@ local function createFrame()
     badge:SetAtlas("newplayerchat-chaticon-newcomer")
     badge:SetSize(18, 18)
     badge:SetPoint("CENTER", f.friendly.icon, "TOPRIGHT", -4, -4)
-    -- A filter on the list, not a choice like the categories: a check box
-    -- at the list's top right.
-    f.showAll = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
-    f.showAll:SetSize(26, 26)
-    f.showAll:SetPoint("TOPRIGHT", -MARGIN - 70, LIST_Y)
-    f.showAll.text = f.showAll.text or f.showAll:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    f.showAll.text:ClearAllPoints()
-    f.showAll.text:SetPoint("LEFT", f.showAll, "RIGHT", 2, 0)
-    f.showAll.text:SetText("All levels")
+    -- The list's own line: "All <category>" ticks every activity, "All
+    -- levels" is a filter, not a choice like the categories. Check boxes in
+    -- columns 1 and 4, so the d-pad reaches them on the grid.
+    local function listCheck(col, text)
+        local c = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+        c:SetSize(26, 26)
+        c:SetPoint("TOPLEFT", colX(col), LIST_Y)
+        c.text = c.text or c:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        c.text:ClearAllPoints()
+        c.text:SetPoint("LEFT", c, "RIGHT", 2, 0)
+        c.text:SetText(text)
+        return c
+    end
+    f.selectAll = listCheck(1, "All")
+    f.selectAll:SetScript("OnClick", function()
+        local all = allRowsSelected()
+        for _, row in ipairs(f.rows) do
+            if row.tile then row.tile.selected = not all end
+        end
+        refresh()
+    end)
+    f.showAll = listCheck(4, "All levels")
     f.showAll:SetScript("OnClick", function()
         db.showAll = not db.showAll
         buildActivityList(f.scroll:GetScrollChild())
@@ -516,7 +550,7 @@ local function createFrame()
     end)
     inset(f, TOP_Y, 1, 3, 56)
     inset(f, PLAYSTYLE_Y, 1, 4, ROW_H)
-    inset(f, CATEGORY_Y, 1, 4, ROW_H)
+    f.categoryInset = inset(f, CATEGORY_Y, 1, 4, ROW_H)
 
     f.categoryButtons = {}
     f.rows = {}
