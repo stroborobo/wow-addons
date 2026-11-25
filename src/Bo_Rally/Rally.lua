@@ -104,9 +104,12 @@ local function selectedSet()
     return set
 end
 
-local function selectedIDs()
+-- A tick list (the listing's activities, the browser's Edit) is a table
+-- with its scroll frame, its rows and pools, and onChange, called after
+-- every tick.
+local function tickedIDs(list)
     local ids = {}
-    for _, row in ipairs(frame.rows) do
+    for _, row in ipairs(list.rows) do
         if row.line and row.line.selected then ids[#ids + 1] = row.id end
     end
     return ids
@@ -308,7 +311,7 @@ local function listScroll(parent, topY)
 end
 
 local function post()
-    local ids = selectedIDs()
+    local ids = tickedIDs(frame)
     if #ids == 0 then return end
     -- Roles go to the server only here: SetRoles on every tap got throttled
     -- ("You are doing that too often") and GetRoles lags behind it.
@@ -327,26 +330,26 @@ local function post()
     end
 end
 
-local function buildActivityList(content)
-    for _, row in ipairs(frame.rows or {}) do row.widget:Hide() end
-    frame.rows = {}
-    frame.rowPool = frame.rowPool or {}
-    frame.headerPool = frame.headerPool or {}
+local function buildTickList(list, categoryID, showAll, selected)
+    local content = list.scroll:GetScrollChild()
+    for _, row in ipairs(list.rows or {}) do row.widget:Hide() end
+    list.rows = {}
+    list.rowPool = list.rowPool or {}
+    list.headerPool = list.headerPool or {}
     local usedRows, usedHeaders = 0, 0
-    local selected = selectedSet()
     local y = 0
     local header
-    for _, row in ipairs(activityRows(db.category, db.showAll, selected)) do
+    for _, row in ipairs(activityRows(categoryID, showAll, selected)) do
         if row.header then
             usedHeaders = usedHeaders + 1
-            local h = frame.headerPool[usedHeaders]
+            local h = list.headerPool[usedHeaders]
             if not h then
                 -- Blizzard's group line: ticks every activity of the group.
                 h = checkLine(content, LIST_W, 26)
                 h:SetScript("OnClick", function(self)
                     local all = self:AllSelected()
                     for _, child in ipairs(self.children) do child.selected = not all end
-                    refresh()
+                    list.onChange()
                 end)
                 h.AllSelected = function(self)
                     for _, child in ipairs(self.children) do
@@ -354,18 +357,18 @@ local function buildActivityList(content)
                     end
                     return #self.children > 0
                 end
-                frame.headerPool[usedHeaders] = h
+                list.headerPool[usedHeaders] = h
             end
             h:SetPoint("TOPLEFT", 0, -y)
             h.label:SetText(row.header)
             h.children = {}
             h:Show()
             header = h
-            frame.rows[#frame.rows + 1] = { widget = h, header = h, y = y }
+            list.rows[#list.rows + 1] = { widget = h, header = h, y = y }
             y = y + 26
         else
             usedRows = usedRows + 1
-            local b = frame.rowPool[usedRows]
+            local b = list.rowPool[usedRows]
             if not b then
                 b = checkLine(content, LIST_W, 22)
                 -- The profession list's gold bar behind a ticked row.
@@ -376,9 +379,9 @@ local function buildActivityList(content)
                 b.level:SetPoint("RIGHT", -10, 0)
                 b:SetScript("OnClick", function(self)
                     self.selected = not self.selected
-                    refresh()
+                    list.onChange()
                 end)
-                frame.rowPool[usedRows] = b
+                list.rowPool[usedRows] = b
             end
             -- Under a group line, indented like Blizzard's list.
             local indent = header and 20 or 0
@@ -391,23 +394,34 @@ local function buildActivityList(content)
             if header then header.children[#header.children + 1] = b end
             b.selected = selected[row.id] or false
             b:Show()
-            frame.rows[#frame.rows + 1] = { widget = b, line = b, id = row.id, y = y }
+            list.rows[#list.rows + 1] = { widget = b, line = b, id = row.id, y = y }
             y = y + 22
         end
     end
     content:SetHeight(math.max(y, 1))
-    clipRows(frame.scroll, frame.rows)
+    clipRows(list.scroll, list.rows)
 end
 
-local function allRowsSelected()
+local function allTicked(list)
     local any = false
-    for _, row in ipairs(frame.rows) do
+    for _, row in ipairs(list.rows) do
         if row.line then
             if not row.line.selected then return false end
             any = true
         end
     end
     return any
+end
+
+local function paintTicks(list)
+    for _, row in ipairs(list.rows) do
+        if row.line then
+            local on = row.line.selected and true or false
+            row.line.check:SetShown(on)
+            if row.line.selectedTex then row.line.selectedTex:SetShown(on) end
+        end
+        if row.header then row.header.check:SetShown(row.header:AllSelected()) end
+    end
 end
 
 refresh = function()
@@ -427,17 +441,10 @@ refresh = function()
     for _, s in ipairs({ frame.category, frame.playstyle }) do updateStepper(s, not entry) end
     setRole(frame.friendly, db.newPlayerFriendly, true)
     frame.myLevel.check:SetShown(not db.showAll)
-    frame.selectAll.check:SetShown(allRowsSelected())
-    for _, row in ipairs(frame.rows) do
-        if row.line then
-            local on = row.line.selected and true or false
-            row.line.check:SetShown(on)
-            if row.line.selectedTex then row.line.selectedTex:SetShown(on) end
-        end
-        if row.header then row.header.check:SetShown(row.header:AllSelected()) end
-    end
+    frame.selectAll.check:SetShown(allTicked(frame))
+    paintTicks(frame)
 
-    local ids = selectedIDs()
+    local ids = tickedIDs(frame)
     local ready = #ids > 0 and rolesChosen(roles)
     frame.post:SetText(entry and "Update" or "List")
     frame.post:SetEnabled(ready and true or false)
@@ -471,7 +478,7 @@ local function rebuild()
         if c.id == db.category then frame.categoryName = c.name end
     end
 
-    if db.category then buildActivityList(frame.scroll:GetScrollChild()) end
+    if db.category then buildTickList(frame, db.category, db.showAll, selectedSet()) end
     refresh()
 end
 
@@ -559,7 +566,7 @@ local function pickIDs()
         local entry = activeEntry()
         return entry and entry.activityIDs or {}
     elseif pick == "custom" then
-        return db.browse.custom or {}
+        return db.browse.custom and db.browse.custom.ids or {}
     elseif type(pick) == "number" then
         return { pick }
     end
@@ -571,8 +578,10 @@ end
 local function pickItems()
     local items = {}
     if activeEntry() then items[#items + 1] = { text = "My listing", value = "listing" } end
-    if db.browse.custom and #db.browse.custom > 0 then
-        items[#items + 1] = { text = setText(db.browse.custom), value = "custom" }
+    -- The last Edit choice belongs to the category it was made in.
+    local custom = db.browse.custom
+    if custom and custom.category == db.browse.category and #custom.ids > 0 then
+        items[#items + 1] = { text = setText(custom.ids), value = "custom" }
     end
     items[#items + 1] = { text = "My level", value = "level" }
     for _, a in ipairs(levelActivities(db.browse.category)) do
@@ -852,7 +861,41 @@ local function browserRefresh()
     local b = frame and frame.browser
     if not b or not b:IsShown() then return end
     if db.browse.pick == "listing" and not activeEntry() then db.browse.pick = "level" end
+    local custom = db.browse.custom
+    if db.browse.pick == "custom" and not (custom and custom.category == db.browse.category) then
+        db.browse.pick = "level"
+    end
     for _, s in ipairs({ b.category, b.playstyle, b.pick }) do updateStepper(s, true) end
+end
+
+-- Edit: the listing's tick list in place of the results; Search makes
+-- the ticked activities the dungeon stepper's own entry.
+local function editRefresh()
+    local b = frame.browser
+    local list = b.editList
+    paintTicks(list)
+    b.selectAll.check:SetShown(allTicked(list))
+    b.myLevel.check:SetShown(not b.editShowAll)
+    b.search:SetEnabled(#tickedIDs(list) > 0)
+end
+
+local function buildEdit(selected)
+    local b = frame.browser
+    buildTickList(b.editList, db.browse.category, b.editShowAll, selected)
+    editRefresh()
+end
+
+local function setEditing(on)
+    local b = frame.browser
+    b.editing = on
+    for _, w in ipairs({ b.pick, b.edit, b.refresh, b.scroll, b.status }) do w:SetShown(not on) end
+    for _, w in ipairs({ b.selectAll, b.myLevel, b.cancel, b.search, b.editList.scroll }) do w:SetShown(on) end
+    if on then
+        local selected = {}
+        for _, id in ipairs(pickIDs()) do selected[id] = true end
+        b.editShowAll = false
+        buildEdit(selected)
+    end
 end
 
 local function createBrowser(f)
@@ -880,7 +923,7 @@ local function createBrowser(f)
             db.browse.category = id
             db.browse.pick = "level"
             browserRefresh()
-            searchIfClicked()
+            if b.editing then buildEdit({}) else searchIfClicked() end
         end)
     b.playstyle = stepper(b, 3, B_ROW1_Y, "Play style",
         function()
@@ -911,8 +954,40 @@ local function createBrowser(f)
         end
     end
 
-    b.edit = panelButton(b, 3, B_ROW2_Y - ROW_H / 2, "Edit", function() end)
-    b.edit:Disable()
+    b.edit = panelButton(b, 3, B_ROW2_Y - ROW_H / 2, "Edit", function() setEditing(true) end)
+
+    -- Edit's row: the listing's "Select all" and "My level", then Cancel
+    -- and Search in the buttons' places.
+    b.selectAll = checkLine(b, COL_W, 26)
+    b.selectAll:SetPoint("LEFT", b, "TOPLEFT", colX(1), B_ROW2_Y - ROW_H / 2)
+    b.selectAll.label:SetText("Select all")
+    b.selectAll:SetScript("OnClick", function()
+        local all = allTicked(b.editList)
+        for _, row in ipairs(b.editList.rows) do
+            if row.line then row.line.selected = not all end
+        end
+        editRefresh()
+    end)
+    b.myLevel = checkLine(b, COL_W, 26)
+    b.myLevel:SetPoint("LEFT", b, "TOPLEFT", colX(2), B_ROW2_Y - ROW_H / 2)
+    b.myLevel.label:SetText("My level")
+    b.myLevel:SetScript("OnClick", function()
+        local selected = {}
+        for _, id in ipairs(tickedIDs(b.editList)) do selected[id] = true end
+        b.editShowAll = not b.editShowAll
+        buildEdit(selected)
+    end)
+    b.cancel = panelButton(b, 3, B_ROW2_Y - ROW_H / 2, CANCEL or "Cancel", function() setEditing(false) end)
+    b.search = panelButton(b, 4, B_ROW2_Y - ROW_H / 2, SEARCH or "Search", function()
+        db.browse.custom = { category = db.browse.category, ids = tickedIDs(b.editList) }
+        db.browse.pick = "custom"
+        setEditing(false)
+        browserRefresh()
+        search()
+    end)
+    b.editList = { rows = {}, onChange = editRefresh }
+    b.editList.scroll = listScroll(b, B_LIST_Y)
+    b.editList.scroll:HookScript("OnVerticalScroll", function() clipRows(b.editList.scroll, b.editList.rows) end)
     b.refresh = panelButton(b, 4, B_ROW2_Y - ROW_H / 2, REFRESH or "Refresh", search)
 
     b.scroll, b.content = listScroll(b, B_LIST_Y)
@@ -922,11 +997,13 @@ local function createBrowser(f)
     -- Blizzard's "no groups found" text is long: wrap it inside the list.
     b.status:SetWidth(LIST_W - 40)
     b.status:SetWordWrap(true)
+    setEditing(false)
     return b
 end
 
 local function browserShown()
     local b = frame.browser
+    if b.editing then return end
     db.browse.category = db.browse.category or db.category or (categories()[1] or {}).id
     browserRefresh()
     if not b.searchedAt or GetTime() - b.searchedAt > SEARCH_FRESH then
@@ -1025,7 +1102,7 @@ local function createListing(f)
             for _, c in ipairs(f.cats or {}) do
                 if c.id == id then f.categoryName = c.name end
             end
-            buildActivityList(f.scroll:GetScrollChild())
+            buildTickList(f, db.category, db.showAll, selectedSet())
             refresh()
         end)
     f.playstyle = stepper(L, 3, SELECT_Y, "Play style",
@@ -1046,7 +1123,7 @@ local function createListing(f)
     f.selectAll:SetPoint("TOPLEFT", colX(1), LIST_Y)
     f.selectAll.label:SetText("Select all")
     f.selectAll:SetScript("OnClick", function()
-        local all = allRowsSelected()
+        local all = allTicked(f)
         for _, row in ipairs(f.rows) do
             if row.line then row.line.selected = not all end
         end
@@ -1057,11 +1134,12 @@ local function createListing(f)
     f.myLevel.label:SetText("My level")
     f.myLevel:SetScript("OnClick", function()
         db.showAll = not db.showAll
-        buildActivityList(f.scroll:GetScrollChild())
+        buildTickList(f, db.category, db.showAll, selectedSet())
         refresh()
     end)
 
     f.rows = {}
+    f.onChange = refresh
     f.scroll = listScroll(L, LIST_Y - LIST_GAP)
     f.scroll:HookScript("OnVerticalScroll", function() clipRows(f.scroll, f.rows) end)
     f.scroll:HookScript("OnSizeChanged", function() clipRows(f.scroll, f.rows) end)
