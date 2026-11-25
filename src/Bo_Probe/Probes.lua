@@ -986,3 +986,131 @@ ns.add("gallery", function(log, run)
     openGallery(log)
 end)
 ns.menu("gallery", "Texture gallery for Rally")
+
+-- Watch: logs what Bo would otherwise have to observe by hand, per topic,
+-- the newest WATCH_MAX lines each (BoProbeDB.results.watch.<topic>.recent).
+-- Read from outside, so the watched addons stay untouched. Switch a topic
+-- off here once its question is answered.
+local WATCH = {
+    food = true,     -- Quartermaster's food macro after Well Fed ends
+    tracking = true, -- Reflex's tracking restore after death
+    lfg = true,      -- blocked LFG searches and the input right before
+}
+local WATCH_MAX = 200
+local WELL_FED_ICONS = { [136000] = true, [133943] = true }
+local EATING_SPELL = 433
+
+local function auraState()
+    local ok, fed, eating = pcall(function()
+        local fed, eating = false, false
+        for i = 1, 40 do
+            local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
+            if not aura then break end
+            if WELL_FED_ICONS[aura.icon] then fed = true end
+            if aura.spellId == EATING_SPELL then eating = true end
+        end
+        return fed, eating
+    end)
+    if not ok then return "secret" end
+    return (fed and "fed" or "not fed") .. (eating and ", eating" or "")
+end
+
+local function macroBody(name)
+    local index = GetMacroIndexByName(name)
+    return index and index > 0 and GetMacroBody(index) or nil
+end
+
+local function activeTracking()
+    local on = {}
+    for i = 1, C_Minimap.GetNumTrackingTypes() do
+        local info = C_Minimap.GetTrackingInfo(i)
+        if info and info.active and info.name then on[#on + 1] = info.name end
+    end
+    table.sort(on)
+    return table.concat(on, ", ")
+end
+
+local function reflexRemembered()
+    local db = BoReflexDB and BoReflexDB.tracking
+    local names = db and db[UnitGUID("player")]
+    if not names then return "nil" end
+    local list = {}
+    for name in pairs(names) do list[#list + 1] = name end
+    table.sort(list)
+    return table.concat(list, ", ")
+end
+
+local watching = false
+ns.add("watch", function()
+    if watching then return end -- /probe reruns probes; one watcher is enough
+    watching = true
+    local store = ns.store("watch")
+    local function topic(name)
+        store[name] = type(store[name]) == "table" and store[name] or {}
+        return function(...) ns.remember(store[name], WATCH_MAX, ...) end
+    end
+    local handlers = {}
+    local frame = CreateFrame("Frame")
+    local function on(event, fn, unit)
+        handlers[event] = handlers[event] or {}
+        table.insert(handlers[event], fn)
+        -- an event this client lacks must not stop the other topics
+        local ok = pcall(function()
+            if unit then frame:RegisterUnitEvent(event, unit) else frame:RegisterEvent(event) end
+        end)
+        if not ok then ns.remember(store, WATCH_MAX, "no such event", event) end
+    end
+    frame:SetScript("OnEvent", function(_, event, ...)
+        for _, fn in ipairs(handlers[event]) do fn(event, ...) end
+    end)
+
+    if WATCH.food then
+        local log = topic("food")
+        local lastAura, lastBody
+        on("UNIT_AURA", function()
+            local state = auraState()
+            if state ~= lastAura then
+                lastAura = state
+                log("aura", state, InCombatLockdown() and "combat" or "no combat")
+            end
+        end, "player")
+        local function macro(event)
+            local body = macroBody("0C Food")
+            if body ~= lastBody then
+                lastBody = body
+                local id = body and tonumber(body:match("item:(%d+)"))
+                log(event, "0C Food", id, id and C_Item.GetItemNameByID(id), auraState())
+            end
+        end
+        on("UPDATE_MACROS", macro)
+        on("PLAYER_REGEN_ENABLED", function() log("combat ended", auraState()) end)
+        macro("login")
+    end
+
+    if WATCH.tracking then
+        local log = topic("tracking")
+        local function state(event)
+            log(event, UnitIsDeadOrGhost("player") and "dead" or "alive",
+                "on: " .. activeTracking(), "reflex: " .. reflexRemembered())
+        end
+        for _, event in ipairs({ "MINIMAP_UPDATE_TRACKING", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST" }) do
+            on(event, state)
+        end
+    end
+
+    if WATCH.lfg then
+        local log = topic("lfg")
+        local function rallyOpen() return BoRallyFrame and BoRallyFrame:IsShown() end
+        on("ADDON_ACTION_BLOCKED", function(event, addon, func) log(event, addon, func) end)
+        on("LFG_LIST_SEARCH_RESULTS_RECEIVED", function(event) log(event) end)
+        on("LFG_LIST_SEARCH_FAILED", function(event, reason) log(event, reason) end)
+        -- The input right before a search: mouse or gamepad, only while
+        -- Rally is open, so the log stays small.
+        on("GLOBAL_MOUSE_DOWN", function(event, button)
+            if rallyOpen() and BoRallyFrame:IsMouseOver() then log("mouse", button) end
+        end)
+        on("GAME_PAD_BUTTON_DOWN", function(event, button)
+            if rallyOpen() then log("gamepad", button) end
+        end)
+    end
+end)
