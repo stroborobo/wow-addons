@@ -129,7 +129,9 @@ local FULL_W = COL_W * 4 + GAP * 3
 -- Rows below the portrait frame's title bar: role buttons, then the two
 -- dropdowns, then the list's own line, each spanning two columns.
 local ROW_H, ROLE_SIZE = 32, 64
-local TOP_Y = -64
+-- The role row starts just under the title bar; its round icons leave the
+-- portrait's corner free.
+local TOP_Y = -42
 local SELECT_Y = TOP_Y - ROLE_SIZE - 16
 local LIST_Y = SELECT_Y - ROW_H - 8
 -- Gap between the list's line and the scrolled list.
@@ -319,6 +321,10 @@ local function buildActivityList(content)
             local b = frame.rowPool[usedRows]
             if not b then
                 b = checkLine(content, LIST_W, 22)
+                -- The profession list's gold bar behind a ticked row.
+                b.selectedTex = b:CreateTexture(nil, "BACKGROUND")
+                b.selectedTex:SetAtlas("Professions_Recipe_Active")
+                b.selectedTex:SetAllPoints()
                 b.level = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
                 b.level:SetPoint("RIGHT", -10, 0)
                 b:SetScript("OnClick", function(self)
@@ -369,7 +375,11 @@ refresh = function()
     frame.selectAll.check:SetShown(allRowsSelected())
     frame.selectAll.label:SetText("All " .. (frame.categoryName or ""))
     for _, row in ipairs(frame.rows) do
-        if row.line then row.line.check:SetShown(row.line.selected and true or false) end
+        if row.line then
+            local on = row.line.selected and true or false
+            row.line.check:SetShown(on)
+            if row.line.selectedTex then row.line.selectedTex:SetShown(on) end
+        end
         if row.header then row.header.check:SetShown(row.header:AllSelected()) end
     end
 
@@ -533,8 +543,10 @@ local function createFrame()
     -- Blizzard's red panel buttons, as in its own finder.
     local function panelButton(col, text, onClick)
         local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        b:SetSize(COL_W, 22)
-        b:SetPoint("BOTTOMLEFT", colX(col), 16)
+        -- Blizzard's size (LFGListingFrame's Back and Post), centred on
+        -- the grid column.
+        b:SetSize(111, 28)
+        b:SetPoint("BOTTOM", f, "BOTTOMLEFT", colX(col) + COL_W / 2, 12)
         b:SetText(text)
         b:SetScript("OnClick", onClick)
         return b
