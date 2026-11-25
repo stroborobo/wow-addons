@@ -591,10 +591,24 @@ local function search()
         layoutResults()
         return
     end
-    b.searching, b.failed, b.searchedAt = true, false, GetTime()
+    b.searching, b.failed, b.stale, b.searchedAt = true, false, false, GetTime()
     -- Same arguments as Blizzard's own search button.
     C_LFGList.Search(db.browse.category, 0, 0, nil, false, nil, ids)
     layoutResults()
+end
+
+-- Search needs a hardware event: a click on a stepper's arrow or a button
+-- has one, a pick in the opened dropdown list does not when ConsolePort
+-- clicks it (ADDON_ACTION_BLOCKED, 25 Nov). Changes from the list only
+-- mark the results as stale until Refresh.
+local function searchIfClicked()
+    local b = frame.browser
+    if b.arrowClick then
+        search()
+    else
+        b.stale = true
+        layoutResults()
+    end
 end
 
 -- Blizzard's row update, without its browse frame: the activity shown is
@@ -803,7 +817,9 @@ layoutResults = function()
     end
 
     local status
-    if b.searching then
+    if b.stale then
+        status = "Press Refresh to search"
+    elseif b.searching then
         status = SEARCHING or "Searching..."
     elseif b.failed then
         status = LFG_LIST_SEARCH_FAILED
@@ -864,7 +880,7 @@ local function createBrowser(f)
             db.browse.category = id
             db.browse.pick = "level"
             browserRefresh()
-            search()
+            searchIfClicked()
         end)
     b.playstyle = stepper(b, 3, B_ROW1_Y, "Play style",
         function()
@@ -885,8 +901,15 @@ local function createBrowser(f)
             end
             db.browse.pick = value
             browserRefresh()
-            search()
+            searchIfClicked()
         end)
+
+    for _, s in ipairs({ b.category, b.pick }) do
+        for _, arrow in ipairs({ s.IncrementButton, s.DecrementButton }) do
+            arrow:HookScript("PreClick", function() b.arrowClick = true end)
+            arrow:HookScript("PostClick", function() b.arrowClick = false end)
+        end
+    end
 
     b.edit = panelButton(b, 3, B_ROW2_Y - ROW_H / 2, "Edit", function() end)
     b.edit:Disable()
