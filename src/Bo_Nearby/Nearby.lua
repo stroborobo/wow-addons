@@ -37,8 +37,9 @@ local KNOWN = {
 -- anvil) for anvils, Smelting for forges, since most forge recipes smelt.
 -- A station not listed here shows with a question mark and no filter.
 local FIRE, ANVIL, SMELT, OVEN = 135805, 136241, 135811, 629055
--- the professions' own icons (file IDs remembered, not checked in game)
-local LEATHER, TAILOR, ALCHEMY = 133611, 136249, 136240
+-- Icons of Forever's camping spells that place the station (wago, build
+-- 70888: SpellName and SpellMisc, e.g. 1263031 Tanning Rack)
+local RACK, SEWING, LAB, FERMENTER = 4559256, 3622223, 4777830, 3566827
 local STATIONS = {
     ["Cooking Fire"]    = { icon = FIRE,  label = "Fire",    use = { "Cooking" } },
     ["Iron Oven"]       = { icon = OVEN,  label = "Oven",    use = { "Cooking" } },
@@ -50,12 +51,12 @@ local STATIONS = {
     ["Radiant Forge"]   = { icon = SMELT, label = "Forge",   use = { "Blacksmithing" } },
     ["Master Forge"]    = { icon = SMELT, label = "Forge",   use = { "Blacksmithing" } },
     ["Molten Foundry"]  = { icon = SMELT, label = "Foundry", use = { "Mining" } },
-    ["Tanning Rack"]    = { icon = LEATHER, label = "Rack",  use = { "Leatherworking" } },
-    ["Crusader's Tanning Rack"] = { icon = LEATHER, label = "Rack", use = { "Leatherworking" } },
-    ["Sewing Machine"]  = { icon = TAILOR, label = "Sewing", use = { "Tailoring" } },
-    ["Alchemy Lab"]     = { icon = ALCHEMY, label = "Lab",   use = { "Alchemy" } },
+    ["Tanning Rack"]    = { icon = RACK,  label = "Rack",    use = { "Leatherworking" } },
+    ["Crusader's Tanning Rack"] = { icon = RACK, label = "Rack", use = { "Leatherworking" } },
+    ["Sewing Machine"]  = { icon = SEWING, label = "Sewing", use = { "Tailoring" } },
+    ["Alchemy Lab"]     = { icon = LAB,   label = "Lab",     use = { "Alchemy" } },
     -- Forever's Ghost Dye (an Alchemy recipe, 11473) asks for it
-    ["Fermenter"]       = { icon = ALCHEMY, label = "Fermenter", use = { "Alchemy" } },
+    ["Fermenter"]       = { icon = FERMENTER, label = "Fermenter", use = { "Alchemy" } },
 }
 
 -- Options → AddOns → Bo's stuff: one shared page, a section per addon. The
