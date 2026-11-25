@@ -147,8 +147,11 @@ local ROLE_PITCH = 90
 -- button to the other; neighbours of one column each step cleanly (Bo,
 -- 25 Nov).
 local LIST_Y = SELECT_Y - ROW_H - 8
--- Gap between the list's line and the scrolled list.
-local LIST_GAP = 36
+-- The action row's buttons end 27 below LIST_Y; the scroll line sits 8
+-- below them and the list as far below the line, the gap used between
+-- the other rows.
+local LINE_Y = LIST_Y - 35
+local LIST_GAP = 44
 local LIST_W = FULL_W - 24
 local PAIR_W = COL_W * 2 + GAP
 
@@ -474,8 +477,8 @@ local function createFrame()
     -- Blizzard's finder (its ScrollLine, at the atlas's own height).
     local line = f:CreateTexture(nil, "OVERLAY")
     line:SetAtlas("groupfinder-ScrollLine", true)
-    line:SetPoint("LEFT", f, "TOPLEFT", 7, LIST_Y - LIST_GAP + 5)
-    line:SetPoint("RIGHT", f, "TOPRIGHT", -7, LIST_Y - LIST_GAP + 5)
+    line:SetPoint("LEFT", f, "TOPLEFT", 7, LINE_Y)
+    line:SetPoint("RIGHT", f, "TOPRIGHT", -7, LINE_Y)
     -- Blizzard's finder eye as portrait: still while not listed, it looks
     -- around once listed. Same size and place as in its finder.
     f:SetPortraitShown(false)
