@@ -37,6 +37,8 @@ local KNOWN = {
 -- anvil) for anvils, Smelting for forges, since most forge recipes smelt.
 -- A station not listed here shows with a question mark and no filter.
 local FIRE, ANVIL, SMELT, OVEN = 135805, 136241, 135811, 629055
+-- the professions' own icons (file IDs remembered, not checked in game)
+local LEATHER, TAILOR, ALCHEMY = 133611, 136249, 136240
 local STATIONS = {
     ["Cooking Fire"]    = { icon = FIRE,  label = "Fire",    use = { "Cooking" } },
     ["Iron Oven"]       = { icon = OVEN,  label = "Oven",    use = { "Cooking" } },
@@ -48,6 +50,10 @@ local STATIONS = {
     ["Radiant Forge"]   = { icon = SMELT, label = "Forge",   use = { "Blacksmithing" } },
     ["Master Forge"]    = { icon = SMELT, label = "Forge",   use = { "Blacksmithing" } },
     ["Molten Foundry"]  = { icon = SMELT, label = "Foundry", use = { "Mining" } },
+    ["Tanning Rack"]    = { icon = LEATHER, label = "Rack",  use = { "Leatherworking" } },
+    ["Crusader's Tanning Rack"] = { icon = LEATHER, label = "Rack", use = { "Leatherworking" } },
+    ["Sewing Machine"]  = { icon = TAILOR, label = "Sewing", use = { "Tailoring" } },
+    ["Alchemy Lab"]     = { icon = ALCHEMY, label = "Lab",   use = { "Alchemy" } },
 }
 
 -- Options → AddOns → Bo's stuff: one shared page, a section per addon. The
