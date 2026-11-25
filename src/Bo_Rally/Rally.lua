@@ -430,6 +430,9 @@ local function createFrame()
     shade:SetPoint("TOPLEFT", 6, -24)
     shade:SetPoint("BOTTOMRIGHT", -4, 4)
     f:SetPortraitToAsset("Interface\\ICONS\\INV_SideTab_GroupFinder_c60")
+    -- Zoomed past the icon's own ring, so the eye fills the portrait circle
+    -- as in Blizzard's finder.
+    f:SetPortraitTexCoord(0.15, 0.85, 0.15, 0.85)
     tinsert(UISpecialFrames, f:GetName())
 
     -- Roles with Blizzard's role icons; the class decides which are open.
