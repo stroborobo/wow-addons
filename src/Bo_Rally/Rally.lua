@@ -1050,8 +1050,9 @@ local function sideTab(f, icon, tooltip, onClick)
     local t = CreateFrame("Button", nil, f, "LargeSideTabButtonTemplate")
     t:OnLoad()
     t.Icon:SetTexture(icon)
-    t.Icon:SetSize(30, 30)
-    t.Icon:SetTexCoord(0.03125, 0.96875, 0.03125, 0.96875)
+    -- Filled to the tab's mask, as the character and bank tabs show their
+    -- icons; Blizzard's finder shrinks them to 30, which Bo found too small.
+    t.Icon:SetSize(t.Mask:GetSize())
     t:SetScript("OnClick", function()
         PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB)
         onClick()
