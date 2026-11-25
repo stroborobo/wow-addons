@@ -466,7 +466,7 @@ local function trim(s)
     return (s or ""):gsub("%s+$", "")
 end
 
-local pending, queued = false, false
+local pending, queued, retrying = false, false, false
 local iconSet = {} -- macro name -> icon written this session
 
 local function update()
@@ -480,6 +480,15 @@ local function update()
     local fed, eating = wellFed()
     if fed == nil then -- auras secret: try again after combat
         pending = true
+        -- Secret outside combat too, so no PLAYER_REGEN_ENABLED may come:
+        -- a timer tries again until the auras read.
+        if not retrying then
+            retrying = true
+            C_Timer.After(5, function()
+                retrying = false
+                update()
+            end)
+        end
         return
     end
     local counts, openable = bagContents()
@@ -565,7 +574,9 @@ frame:SetScript("OnEvent", function(_, event)
         if InCombatLockdown() then return end
         local fed, eating = wellFed()
         local state = fed ~= nil and tostring(fed) .. tostring(eating)
-        if state and state ~= fedBefore then
+        if not state then
+            queue() -- secret: update() retries until the auras read
+        elseif state ~= fedBefore then
             fedBefore = state
             queue()
         end
