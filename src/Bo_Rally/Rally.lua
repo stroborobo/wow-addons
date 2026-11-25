@@ -165,7 +165,7 @@ end
 
 -- Blizzard's settings dropdown with arrows, without its label (Bo picked it
 -- from the Settings, 25 Nov). items() gives { text, value } at open time.
-local function stepper(parent, col, y, defaultText, items, isSelected, select, current)
+local function stepper(parent, col, y, defaultText, items, isSelected, select)
     local s = CreateFrame("Frame", nil, parent, "Metal2DropdownWithSteppersAndLabelTemplate")
     s.Label:Hide()
     s:SetSize(PAIR_W, ROW_H)
@@ -178,25 +178,12 @@ local function stepper(parent, col, y, defaultText, items, isSelected, select, c
             root:CreateRadio(item.text, isSelected, select, item.value)
         end
     end)
-    -- Nothing picked yet: Blizzard's arrows count from the end, so back
-    -- would pick the last value and forward does nothing. Forward picks the
-    -- first value instead.
-    s.IncrementButton:SetScript("OnClick", function()
-        local list = items()
-        if current() == nil and list[1] then select(list[1].value) else s:Increment() end
-        PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
-    end)
-    s.current = current
     return s
 end
 
 local function updateStepper(s, enabled)
     s.Dropdown:GenerateMenu()
     s:SetEnabled(enabled)
-    if enabled and s.current() == nil then
-        s.DecrementButton:SetEnabled(false)
-        s.IncrementButton:SetEnabled(true)
-    end
 end
 
 -- A line with a check box in front; the whole line is the button.
@@ -384,7 +371,7 @@ refresh = function()
     end
 
     local ids = selectedIDs()
-    local ready = #ids > 0 and rolesChosen(roles) and (entry or db.playstyle)
+    local ready = #ids > 0 and rolesChosen(roles)
     frame.post:SetText(entry and "Update" or "List")
     frame.post:SetEnabled(ready and true or false)
     frame.delist:SetEnabled(entry and true or false)
@@ -392,8 +379,6 @@ refresh = function()
         frame.status:SetText("|cff00ff00Listed|r")
     elseif not rolesChosen(roles) then
         frame.status:SetText("Pick a role")
-    elseif not db.playstyle then
-        frame.status:SetText("Pick a play style")
     elseif #ids == 0 then
         frame.status:SetText("Tick an activity")
     else
@@ -486,8 +471,7 @@ local function createFrame()
             end
             buildActivityList(f.scroll:GetScrollChild())
             refresh()
-        end,
-        function() return db.category end)
+        end)
     f.playstyle = stepper(f, 3, SELECT_Y, "Play style",
         function()
             local items = {}
@@ -498,8 +482,7 @@ local function createFrame()
         function(value)
             db.playstyle = value
             refresh()
-        end,
-        function() return db.playstyle end)
+        end)
 
     -- The list's own line, under the dropdown each belongs to: "All
     -- <category>" ticks every activity, "All levels" is a filter.
@@ -587,6 +570,9 @@ events:SetScript("OnEvent", function(_, event, name)
         db = BoRallyDB
         db.activities = db.activities or {}
         if db.newPlayerFriendly == nil then db.newPlayerFriendly = false end
+        -- Blizzard asks for a play style every time; Rally starts with the
+        -- first one (Bo, 25 Nov), so the arrows always have a value to step.
+        db.playstyle = db.playstyle or PLAYSTYLES[1].value
     elseif event == "LFG_LIST_ACTIVE_ENTRY_UPDATE" then
         refresh()
     else
