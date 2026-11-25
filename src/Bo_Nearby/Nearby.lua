@@ -40,6 +40,7 @@ local FIRE, ANVIL, SMELT, OVEN = 135805, 136241, 135811, 629055
 -- Icons of Forever's camping spells that place the station (wago, build
 -- 70888: SpellName and SpellMisc, e.g. 1263031 Tanning Rack)
 local RACK, SEWING, LAB, FERMENTER = 4559256, 3622223, 4777830, 3566827
+local MASTER_FORGE, FOUNDRY = 4374708, 5931157
 local STATIONS = {
     ["Cooking Fire"]    = { icon = FIRE,  label = "Fire",    use = { "Cooking" } },
     ["Iron Oven"]       = { icon = OVEN,  label = "Oven",    use = { "Cooking" } },
@@ -49,8 +50,8 @@ local STATIONS = {
     ["Forge"]           = { icon = SMELT, label = "Forge",   use = { "Mining", "Engineering" } },
     ["Black Forge"]     = { icon = SMELT, label = "Forge",   use = { "Mining", "Enchanting" } },
     ["Radiant Forge"]   = { icon = SMELT, label = "Forge",   use = { "Blacksmithing" } },
-    ["Master Forge"]    = { icon = SMELT, label = "Forge",   use = { "Blacksmithing" } },
-    ["Molten Foundry"]  = { icon = SMELT, label = "Foundry", use = { "Mining" } },
+    ["Master Forge"]    = { icon = MASTER_FORGE, label = "Forge",   use = { "Blacksmithing" } },
+    ["Molten Foundry"]  = { icon = FOUNDRY, label = "Foundry", use = { "Mining" } },
     ["Tanning Rack"]    = { icon = RACK,  label = "Rack",    use = { "Leatherworking" } },
     ["Crusader's Tanning Rack"] = { icon = RACK, label = "Rack", use = { "Leatherworking" } },
     ["Sewing Machine"]  = { icon = SEWING, label = "Sewing", use = { "Tailoring" } },
