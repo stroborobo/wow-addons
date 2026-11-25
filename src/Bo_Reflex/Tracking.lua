@@ -55,6 +55,29 @@ local function remember()
     end
 end
 
+-- The tracking may switch off before PLAYER_DEAD or UnitIsDeadOrGhost show
+-- the death, so a change is only remembered once it has held for a while:
+-- by then a death has paused remembering.
+local REMEMBER_DELAY = 3 -- seconds
+local rememberTimer
+
+local function rememberLater()
+    if rememberTimer then rememberTimer:Cancel() end
+    rememberTimer = C_Timer.NewTimer(REMEMBER_DELAY, function()
+        rememberTimer = nil
+        remember()
+    end)
+end
+
+-- TODO(chore): diagnosis for a restore that stayed silent; drop it
+-- once a death restored the tracking.
+local function remembered()
+    local list = {}
+    for name in pairs(saved() or {}) do list[#list + 1] = name end
+    table.sort(list)
+    return #list > 0 and table.concat(list, ", ") or "none"
+end
+
 -- Remembered types that are off right now, sorted.
 local function missing()
     local names = saved() or {}
@@ -75,6 +98,8 @@ local running = false
 local function restore()
     if running then return end
     running = true
+    local off = missing()
+    print(PREFIX .. "alive, tracking to restore: " .. (#off > 0 and table.concat(off, ", ") or "none"))
     local steps = 0
     local ticker
     ticker = C_Timer.NewTicker(STEP, function()
@@ -99,9 +124,14 @@ local function restore()
 end
 
 function ns.actions.restoreTracking(on)
-    if on then paused = true else restore() end
+    if on then
+        paused = true
+        print(PREFIX .. "dead, tracking remembered: " .. remembered())
+    else
+        restore()
+    end
 end
 
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("MINIMAP_UPDATE_TRACKING")
-frame:SetScript("OnEvent", remember)
+frame:SetScript("OnEvent", rememberLater)
