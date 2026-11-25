@@ -457,7 +457,7 @@ local function createFrame()
     f:SetAttribute("UIPanelLayout-whileDead", true)
     f:SetTitle("Rally")
     -- Blizzard's finder art: the role band, then an inset with the finder's
-    -- background and a divider where they meet (same atlases and places).
+    -- background (same atlases and places).
     local band = f:CreateTexture(nil, "BACKGROUND", nil, 2)
     band:SetAtlas("groupfinder-roles-background")
     band:SetPoint("TOPLEFT", 2, -25)
@@ -470,24 +470,12 @@ local function createFrame()
     insetBorder:SetAtlas("common-insideframe")
     insetBorder:SetPoint("TOPLEFT", 4, INSET_TOP - 1)
     insetBorder:SetPoint("BOTTOMRIGHT", -4, 3)
-    -- The divider atlas is upright; Blizzard turns it by 90 degrees in XML.
-    -- Turned here through the texture coordinates, which needs no region
-    -- rotation, on its own frame above everything as in Blizzard's finder.
-    local dividerInfo = C_Texture.GetAtlasInfo("common-framedivider")
-    if dividerInfo then
-        local holder = CreateFrame("Frame", nil, f)
-        holder:SetFrameLevel(f:GetFrameLevel() + 50)
-        holder:SetSize(WIDTH - 4, 11)
-        holder:SetPoint("CENTER", f, "TOP", 0, INSET_TOP)
-        local divider = holder:CreateTexture(nil, "OVERLAY")
-        divider:SetAllPoints()
-        divider:SetTexture(dividerInfo.file)
-        local l, r = dividerInfo.leftTexCoord, dividerInfo.rightTexCoord
-        local t, b = dividerInfo.topTexCoord, dividerInfo.bottomTexCoord
-        -- Upper left, lower left, upper right, lower right: the source's
-        -- top edge becomes the left edge.
-        divider:SetTexCoord(r, t, l, t, r, b, l, b)
-    end
+    -- The line between form and list, as above the activity list in
+    -- Blizzard's finder (its ScrollLine, at the atlas's own height).
+    local line = f:CreateTexture(nil, "OVERLAY")
+    line:SetAtlas("groupfinder-ScrollLine", true)
+    line:SetPoint("LEFT", f, "TOPLEFT", 7, LIST_Y - LIST_GAP + 5)
+    line:SetPoint("RIGHT", f, "TOPRIGHT", -7, LIST_Y - LIST_GAP + 5)
     -- Blizzard's finder eye as portrait: still while not listed, it looks
     -- around once listed. Same size and place as in its finder.
     f:SetPortraitShown(false)
