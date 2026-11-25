@@ -116,16 +116,38 @@ local refresh
 -- and prefers the node in the straightest line, so every row's tiles share
 -- the same column centres; nodes off the grid are hard to reach. Activity
 -- rows leave room on the right for the scroll bar.
-local MARGIN, COL_W, GAP = 16, 100, 8
+local MARGIN, COL_W, GAP = 16, 100, 12
 local WIDTH = MARGIN * 2 + COL_W * 4 + GAP * 3
 local FULL_W = COL_W * 4 + GAP * 3
 
 -- Rows below the portrait frame's title bar.
-local TOP_Y, PLAYSTYLE_Y, CATEGORY_Y = -64, -128, -168
-local ROW_H = 32
+-- Each choice group sits in an inset that reaches INSET_PAD past its
+-- tiles; rows leave room for two insets plus a small gap.
+local INSET_PAD, ROW_H = 6, 32
+local TOP_Y = -64
+local PLAYSTYLE_Y = TOP_Y - 56 - INSET_PAD * 2 - 8
+local CATEGORY_Y = PLAYSTYLE_Y - ROW_H - INSET_PAD * 2 - 8
+local LIST_Y = CATEGORY_Y - ROW_H - INSET_PAD - 6
 local LIST_W = FULL_W - 24
 
 local function colX(col) return MARGIN + (col - 1) * (COL_W + GAP) end
+
+-- Blizzard's recessed box behind a group of tiles that belong together
+-- (roles, play style, category); single toggles stand outside one.
+local function inset(parent, y, firstCol, lastCol, height)
+    local hasTemplate = C_XMLUtil and C_XMLUtil.GetTemplateInfo
+        and C_XMLUtil.GetTemplateInfo("InsetFrameTemplate")
+    local box = CreateFrame("Frame", nil, parent, hasTemplate and "InsetFrameTemplate" or nil)
+    if not hasTemplate then
+        local bg = box:CreateTexture(nil, "BACKGROUND", nil, 3)
+        bg:SetAllPoints()
+        bg:SetColorTexture(0, 0, 0, 0.5)
+    end
+    box:SetFrameLevel(parent:GetFrameLevel()) -- under the tiles
+    box:SetPoint("TOPLEFT", colX(firstCol) - INSET_PAD, y + INSET_PAD)
+    box:SetSize(colX(lastCol) + COL_W - colX(firstCol) + INSET_PAD * 2, height + INSET_PAD * 2)
+    return box
+end
 
 local COLORS = { text = { 1, 0.82, 0 }, selText = { 1, 1, 1 } }
 
@@ -359,7 +381,7 @@ refresh = function()
     for _, b in ipairs(frame.playstyleButtons) do setTile(b, b.value == db.playstyle, not entry) end
     for _, b in ipairs(frame.categoryButtons) do setTile(b, b.id == db.category, not entry) end
     setTile(frame.friendly, db.newPlayerFriendly)
-    setTile(frame.showAll, db.showAll)
+    frame.showAll:SetChecked(db.showAll and true or false)
     for _, row in ipairs(frame.rows) do
         if row.tile then row.tile.selectedTex:SetShown(row.tile.selected and true or false) end
         if row.header then row.header.check:SetShown(row.header:AllSelected()) end
@@ -398,7 +420,7 @@ local function rebuild()
 
     for i, c in ipairs(cats) do
         local b = frame.categoryButtons[i]
-        if not b and i <= 3 then
+        if not b and i <= 4 then
             b = tile(frame, COL_W, ROW_H)
             b:SetPoint("TOPLEFT", colX(i), CATEGORY_Y)
             frame.categoryButtons[i] = b
@@ -478,18 +500,29 @@ local function createFrame()
     badge:SetAtlas("newplayerchat-chaticon-newcomer")
     badge:SetSize(18, 18)
     badge:SetPoint("CENTER", f.friendly.icon, "TOPRIGHT", -4, -4)
-    f.showAll = tile(f, COL_W, ROW_H, "All levels", function()
+    -- A filter on the list, not a choice like the categories: a check box
+    -- at the list's top right.
+    f.showAll = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+    f.showAll:SetSize(26, 26)
+    f.showAll:SetPoint("TOPRIGHT", -MARGIN - 70, LIST_Y)
+    f.showAll.text = f.showAll.text or f.showAll:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    f.showAll.text:ClearAllPoints()
+    f.showAll.text:SetPoint("LEFT", f.showAll, "RIGHT", 2, 0)
+    f.showAll.text:SetText("All levels")
+    f.showAll:SetScript("OnClick", function()
         db.showAll = not db.showAll
         buildActivityList(f.scroll:GetScrollChild())
         refresh()
     end)
-    f.showAll:SetPoint("TOPLEFT", colX(4), CATEGORY_Y)
+    inset(f, TOP_Y, 1, 3, 56)
+    inset(f, PLAYSTYLE_Y, 1, 4, ROW_H)
+    inset(f, CATEGORY_Y, 1, 4, ROW_H)
 
     f.categoryButtons = {}
     f.rows = {}
 
     f.scroll = CreateFrame("ScrollFrame", nil, f, "ScrollFrameTemplate")
-    f.scroll:SetPoint("TOPLEFT", MARGIN, CATEGORY_Y - 40)
+    f.scroll:SetPoint("TOPLEFT", MARGIN, LIST_Y - 30)
     f.scroll:SetPoint("BOTTOMRIGHT", -MARGIN - 24, 52)
     -- The template hangs its bar outside the frame; keep it inside.
     if f.scroll.ScrollBar then
