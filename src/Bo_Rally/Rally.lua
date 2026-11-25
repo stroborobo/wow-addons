@@ -134,7 +134,13 @@ local ROW_H, ROLE_SIZE = 32, 64
 -- The role row starts just under the title bar; its round icons leave the
 -- portrait's corner free.
 local TOP_Y = -42
-local SELECT_Y = TOP_Y - ROLE_SIZE - 16
+-- Blizzard's finder: a role band down to -127 over its own art, then an
+-- inset with the finder's background for everything below.
+local ROLES_BOTTOM, INSET_TOP = -127, -118
+local SELECT_Y = INSET_TOP - 12
+-- Role buttons sit closer than the grid columns, centred in the window,
+-- which keeps them clear of the portrait (Bo, 25 Nov).
+local ROLE_PITCH = 90
 -- One row above the list holds four cells: Select all, My level, Delist,
 -- List. Buttons below the list sat behind a long list, and ConsolePort's
 -- cursor fell into the list's wide rows when stepping from one far-apart
@@ -204,11 +210,23 @@ local function checkLine(parent, width, height)
 end
 
 -- A role button as in Blizzard's finder: the round icon, its check box at
--- the lower left. Centred in its grid column.
-local function roleButton(parent, col, atlas, background, onClick)
+-- the lower left, its tooltip on hover. The four sit centred in the window.
+local function roleButton(parent, index, atlas, background, tooltip, onClick)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(ROLE_SIZE, ROLE_SIZE)
-    b:SetPoint("TOPLEFT", colX(col) + (COL_W - ROLE_SIZE) / 2, TOP_Y)
+    local left = (WIDTH - ROLE_PITCH * 3 - ROLE_SIZE) / 2
+    b:SetPoint("TOPLEFT", left + (index - 1) * ROLE_PITCH, TOP_Y)
+    -- Disabled roles still explain themselves, as Blizzard's do.
+    b:SetMotionScriptsWhileDisabled(true)
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(tooltip, nil, nil, nil, nil, true)
+        if not self:IsEnabled() then
+            GameTooltip:AddLine(CLASS_ROLE_NOT_RECOMMENDED, RED_FONT_COLOR.r, RED_FONT_COLOR.g, RED_FONT_COLOR.b, true)
+        end
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", GameTooltip_Hide)
     if background then
         local bg = b:CreateTexture(nil, "BACKGROUND")
         bg:SetAtlas(background, true)
@@ -420,6 +438,7 @@ local function rebuild()
     refresh()
 end
 
+local ROLE_ID = { tank = "TANK", healer = "HEALER", dps = "DAMAGER" }
 local ROLE_ATLAS = { tank = "UI-LFG-RoleIcon-Tank", healer = "UI-LFG-RoleIcon-Healer", dps = "UI-LFG-RoleIcon-DPS" }
 
 local function createFrame()
@@ -437,14 +456,27 @@ local function createFrame()
     f:SetAttribute("UIPanelLayout-pushable", 7)
     f:SetAttribute("UIPanelLayout-whileDead", true)
     f:SetTitle("Rally")
-    -- The rock background alone is light; Blizzard's group finder darkens
-    -- it with its own panels.
-    local shade = f:CreateTexture(nil, "BACKGROUND", nil, 2)
-    shade:SetColorTexture(0, 0, 0, 0.6)
-    shade:SetPoint("TOPLEFT", 6, -24)
-    shade:SetPoint("BOTTOMRIGHT", -4, 4)
-    -- Blizzard's finder eye as portrait: closed while not listed, it opens
-    -- and looks around once listed. Same size and place as in its finder.
+    -- Blizzard's finder art: the role band, then an inset with the finder's
+    -- background and a divider where they meet (same atlases and places).
+    local band = f:CreateTexture(nil, "BACKGROUND", nil, 2)
+    band:SetAtlas("groupfinder-roles-background")
+    band:SetPoint("TOPLEFT", 2, -25)
+    band:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -2, ROLES_BOTTOM)
+    local insetBg = f:CreateTexture(nil, "BACKGROUND", nil, 3)
+    insetBg:SetAtlas("groupfinder-background")
+    insetBg:SetPoint("TOPLEFT", 6, INSET_TOP - 3)
+    insetBg:SetPoint("BOTTOMRIGHT", -5, 6)
+    local insetBorder = f:CreateTexture(nil, "BORDER")
+    insetBorder:SetAtlas("common-insideframe")
+    insetBorder:SetPoint("TOPLEFT", 4, INSET_TOP - 1)
+    insetBorder:SetPoint("BOTTOMRIGHT", -4, 3)
+    local divider = f:CreateTexture(nil, "OVERLAY")
+    divider:SetAtlas("common-framedivider")
+    divider:SetRotation(math.pi / 2)
+    divider:SetSize(11, WIDTH - 4)
+    divider:SetPoint("CENTER", f, "TOP", 0, INSET_TOP)
+    -- Blizzard's finder eye as portrait: still while not listed, it looks
+    -- around once listed. Same size and place as in its finder.
     f:SetPortraitShown(false)
     -- Only the animation, not Blizzard's hover and click: a mouse-enabled
     -- eye would be one more stop for ConsolePort's cursor.
@@ -462,7 +494,8 @@ local function createFrame()
     local available = { tank = canTank, healer = canHeal, dps = canDps }
     f.roles = {}
     for i, key in ipairs({ "tank", "healer", "dps" }) do
-        local b = roleButton(f, i, ROLE_ATLAS[key], ROLE_ATLAS[key] .. "-Background", function(self)
+        local b = roleButton(f, i, ROLE_ATLAS[key], ROLE_ATLAS[key] .. "-Background",
+            _G["ROLE_DESCRIPTION_" .. ROLE_ID[key]], function(self)
             self.selected = not self.selected
             refresh()
         end)
@@ -472,7 +505,8 @@ local function createFrame()
 
     -- Newcomers welcome: Blizzard's green flag with the newcomer badge, the
     -- flag meaning "I lead the way", not "I am new".
-    f.friendly = roleButton(f, 4, "UI-LFG-RoleIcon-Leader", nil, function()
+    f.friendly = roleButton(f, 4, "UI-LFG-RoleIcon-Leader", nil,
+        LFG_LIST_NEW_PLAYER_FRIENDLY_TOOLTIP, function()
         db.newPlayerFriendly = not db.newPlayerFriendly
         refresh()
     end)
