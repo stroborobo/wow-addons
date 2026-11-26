@@ -32,9 +32,10 @@ Symlinks `src/*` into each client's `Interface/AddOns`, so edits show up after
   "whisper Kaal ...", "reply ..."), follows your group, and opens or sends the
   chat on a key binding of your own (section "Diva").
 - **Stay** (Forever, working title): Blizzard windows keep their state
-  across `/reload`, per character. Objective tracker: collapsed or open,
-  also each section (put back once, out of combat). Professions: the
-  recipe last selected in each profession. Group finder: the play style
+  across `/reload`, per character. Professions: the recipe last selected
+  in each profession (put back once per opening; a recipe a toast or link
+  opens wins). No objective tracker: restoring it tainted Blizzard's
+  tracker updates. Group finder: the play style
   of a new listing. One rule per window.
 - **Rally** (Forever, working title): the group finder by controller. List
   yourself with roles, play style and newcomers; the activities
