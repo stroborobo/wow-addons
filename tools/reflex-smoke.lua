@@ -26,7 +26,7 @@ function CreateSettingsListSectionHeaderInitializer() end
 local ns={}
 for _,f in ipairs{"Situations","Actions","Tracking","Rules"} do assert(loadfile("src/Bo_Reflex/"..f..".lua"))("Bo_Reflex",ns) end
 fire("ADDON_LOADED","Bo_Reflex")
-fire("MINIMAP_UPDATE_TRACKING") assert(BoQuartermasterDB.tracking["Player-1"]==nil and BoReflexDB.tracking["Player-1"]["Find Treasure"])
+fire("MINIMAP_UPDATE_TRACKING") advance(3) assert(BoQuartermasterDB.tracking["Player-1"]==nil and BoReflexDB.tracking["Player-1"]["Find Treasure"])
 fire("UNIT_SPELLCAST_CHANNEL_START","player","x",7620) assert(cvars.Sound_SFXVolume=="1")
 fire("UNIT_SPELLCAST_CHANNEL_STOP","player","x",7620) advance(1) fire("UNIT_SPELLCAST_CHANNEL_START","player","x",7620)
 advance(5) assert(cvars.Sound_SFXVolume=="1","recast keeps boost")
