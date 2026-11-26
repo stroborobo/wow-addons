@@ -91,6 +91,7 @@ tools/pad.sh send frames.jsonl                     # play inputs (WoW must be in
 tools/pad.sh reload                                # reload macro, wait for Probe's save
 tools/macro-rename.py plan.json                    # rename macros, keeping IDs (dry run; --write)
 tools/sim.sh OPie                                  # load addons offline in wow-ui-sim, list Lua errors
+tools/sim.sh --test Bo_Reflex                      # run sim/tests/Bo_Reflex in wow-ui-sim
 nix flake update wow-ui-source wow-resources       # after a client patch
 ```
 
@@ -107,9 +108,12 @@ ConsolePort clicks their items by running the script from addon code, which
 taints what they set. Its click on an ordinary button counts as a hardware
 event.
 
-`tools/sim.sh` runs [wow-ui-sim](https://github.com/Osso/wow-ui-sim) in Docker
-with the install mounted read-only; `sim/!BoSimShim` fills client APIs the
-simulator lacks and is never linked into the game.
+`tools/sim.sh` runs [wow-ui-sim](https://github.com/Osso/wow-ui-sim) natively
+from its macOS release; it only reads the install and writes SavedVariables to
+a temporary folder. `sim/!BoSimShim` fills client APIs the simulator lacks and
+is never linked into the game. Tests in `sim/tests/<addon>/` drive the real
+addon with `A_Admin.FireEvent` and the manual clock; where the simulator has no
+state of its own, they stub the API with what Probe recorded in the game.
 
 Claude Code gets the language server from the local plugin marketplace in
 `.claude-plugin/` (registered as `wow-addons-local` in the user settings,

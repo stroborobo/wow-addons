@@ -1,35 +1,41 @@
 #!/bin/sh
-# Loads addons in wow-ui-sim (an offline WoW UI simulator) and reports their Lua
-# errors. Runs in Docker, with the WoW install mounted read-only and copies of
-# the addons; SavedVariables are not loaded. No game client needed.
+# Runs addons offline in wow-ui-sim (an offline WoW UI simulator), natively
+# from its macOS release. No game client needed; the WoW install is only
+# read (Blizzard's UI and textures), and SavedVariables go to a temporary
+# WTF folder, never to the real one.
 #
-# Usage: tools/sim.sh ADDON...    e.g. tools/sim.sh OPie
+# Usage: tools/sim.sh ADDON...        load test: Lua errors of the named addons
+#        tools/sim.sh --test ADDON    run sim/tests/ADDON/*.lua in the simulator
 #   ADDON folders come from the Forever install (symlinks resolved), plus
 #   the shim addons sim/!BoSimShim and sim/!BoSimShimSecure. Exit 0 when
-#   the named addons load without Lua errors, 1 when they have errors
-#   (summary on stdout, full JSON in $OUT/errors.json).
-# Env: WOW (install root), SIM_CACHE, DOCKER_CONTEXT (default orbstack).
+#   the addons load without Lua errors or all tests pass, 1 otherwise
+#   (details in the folder printed last), 2 on bad usage.
+# Env: WOW (install root), SIM_CACHE, SIM_TIMEOUT (seconds, default 180).
 set -eu
-[ $# -ge 1 ] || { sed -n 2,10p "$0"; exit 2; }
+[ $# -ge 1 ] || { sed -n 2,13p "$0"; exit 2; }
+test_mode=false
+if [ "$1" = "--test" ]; then test_mode=true; shift; [ $# -eq 1 ] || { sed -n 2,13p "$0"; exit 2; }; fi
 repo=$(cd "$(dirname "$0")/.." && pwd)
 wow=${WOW:-"/Applications/World of Warcraft"}
-version=v0.1.40
+version=v0.1.41
 cache=${SIM_CACHE:-"$HOME/.cache/bo-wow-sim"}
-bin="$cache/wow-ui-sim-$version-forever-linux-x86_64"
-export DOCKER_CONTEXT=${DOCKER_CONTEXT:-orbstack}
+dmg="$cache/wow-ui-sim-$version-forever-macos-aarch64.dmg"
+mnt="$cache/mnt-$version"
+sim="$mnt/WoW Sim Forever.app/Contents/MacOS/wow-sim"
 
-if [ ! -x "$bin/wow-sim" ]; then
+if [ ! -f "$dmg" ]; then
     mkdir -p "$cache"
-    url="https://github.com/Osso/wow-ui-sim/releases/download/$version/wow-ui-sim-$version-forever-linux-x86_64.tar.gz"
-    echo "downloading $url (about 170 MB)" >&2
-    curl -fsSL "$url" | tar xz -C "$cache"
+    url="https://github.com/Osso/wow-ui-sim/releases/download/$version/$(basename "$dmg")"
+    echo "downloading $url (about 80 MB)" >&2
+    curl -fsSL -o "$dmg.part" "$url" && mv "$dmg.part" "$dmg"
 fi
-if ! docker image inspect bo-wow-sim >/dev/null 2>&1; then
-    docker build --load -q -t bo-wow-sim "$repo/sim" >&2
+if [ ! -x "$sim" ]; then
+    mkdir -p "$mnt"
+    hdiutil attach -quiet -nobrowse -readonly -mountpoint "$mnt" "$dmg"
 fi
 
 OUT=$(mktemp -d "${TMPDIR:-/tmp}/bo-wow-sim.XXXXXX")
-mkdir -p "$OUT/addons" "$OUT/wtf" "$cache/ui"
+mkdir -p "$OUT/addons" "$OUT/wtf"
 cp -R "$repo/sim/!BoSimShim" "$repo/sim/!BoSimShimSecure" "$OUT/addons/"
 for a in "$@"; do
     src="$wow/_forever_/Interface/AddOns/$a"
@@ -38,12 +44,29 @@ for a in "$@"; do
 done
 
 # The simulator pins an older Forever build than the installed one; the newer
-# UI source is the one we want to test against.
-docker run --rm -v "$bin":/sim:ro -v "$wow":/wow:ro -v "$OUT":/run \
-    -v "$cache/ui":/root/.cache -e WOW_INSTALL_PATH=/wow -e WOW_SIM_NO_SOUND=1 \
-    bo-wow-sim /sim/wow-sim --addons-path /run/addons --session-wtf-path /run/wtf \
-    --no-saved-vars --allow-ui-version-mismatch lua-errors \
-    >"$OUT/errors.json" 2>"$OUT/stderr.log" || true
+# UI source is the one we want to test against. Without the flag the
+# simulator asks in a dialog on screen. The alarm stops a run whose events
+# call each other for good (a stub that fires the event it answers).
+run() {
+    WOW_INSTALL_PATH="$wow" WOW_SIM_NO_SOUND=1 perl -e 'alarm shift; exec @ARGV' \
+        "${SIM_TIMEOUT:-180}" "$sim" --allow-ui-version-mismatch \
+        --addons-path "$OUT/addons" --session-wtf-path "$OUT/wtf" "$@"
+}
+
+if $test_mode; then
+    tests="$repo/sim/tests/$1"
+    [ -d "$tests" ] || { echo "no tests in $tests" >&2; exit 2; }
+    mkdir -p "$OUT/addons/$1/tests"
+    cp "$tests"/*.lua "$OUT/addons/$1/tests/"
+    status=0
+    run run-tests "$1" >"$OUT/tests.log" 2>&1 || status=$?
+    grep -a -e '✓' -e '✗' -e 'expected' -e 'tests, ' "$OUT/tests.log" | sed 's/\x1b\[[0-9;]*m//g'
+    echo "details: $OUT" >&2
+    [ $status -eq 0 ] || exit 1
+    exit 0
+fi
+
+run --no-saved-vars lua-errors >"$OUT/errors.json" 2>"$OUT/stderr.log" || true
 
 python3 - "$OUT/errors.json" "$@" <<'PY'
 import json, re, sys, collections
