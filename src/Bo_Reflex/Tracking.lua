@@ -29,6 +29,11 @@ local function saved()
         db[guid] = old and old[guid] or {}
         if old then old[guid] = nil end
     end
+    -- Only type names with true belong here; Quartermaster's old entries
+    -- also carried the character's name, which then showed as a type.
+    for name, on in pairs(db[guid]) do
+        if on ~= true then db[guid][name] = nil end
+    end
     return db[guid]
 end
 

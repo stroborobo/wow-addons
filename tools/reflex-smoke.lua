@@ -17,7 +17,7 @@ local tracking={{name="Find Minerals",active=true},{name="Find Treasure",active=
 C_Minimap={GetNumTrackingTypes=function() return #tracking end, GetTrackingInfo=function(i) return tracking[i] end,
   SetTracking=function(i,v) tracking[i].active=v end}
 function UnitGUID() return "Player-1" end; function UnitIsDeadOrGhost() return dead end
-BoQuartermasterDB={tracking={["Player-1"]={["Find Minerals"]=true}}}
+BoQuartermasterDB={tracking={["Player-1"]={["Find Minerals"]=true,name="Paula"}}}
 local settings={}
 Settings={RegisterVerticalLayoutCategory=function() return {}, {AddInitializer=function() end} end, RegisterAddOnCategory=function() end,
   VarType={Boolean=1}, RegisterProxySetting=function(_,var,_,_,_,get,set) local s={get=get,set=set}
@@ -26,7 +26,7 @@ function CreateSettingsListSectionHeaderInitializer() end
 local ns={}
 for _,f in ipairs{"Situations","Actions","Tracking","Rules"} do assert(loadfile("src/Bo_Reflex/"..f..".lua"))("Bo_Reflex",ns) end
 fire("ADDON_LOADED","Bo_Reflex")
-fire("MINIMAP_UPDATE_TRACKING") advance(3) assert(BoQuartermasterDB.tracking["Player-1"]==nil and BoReflexDB.tracking["Player-1"]["Find Treasure"])
+fire("MINIMAP_UPDATE_TRACKING") advance(3) assert(BoQuartermasterDB.tracking["Player-1"]==nil and BoReflexDB.tracking["Player-1"]["Find Treasure"] and BoReflexDB.tracking["Player-1"].name==nil)
 fire("UNIT_SPELLCAST_CHANNEL_START","player","x",7620) assert(cvars.Sound_SFXVolume=="1")
 fire("UNIT_SPELLCAST_CHANNEL_STOP","player","x",7620) advance(1) fire("UNIT_SPELLCAST_CHANNEL_START","player","x",7620)
 advance(5) assert(cvars.Sound_SFXVolume=="1","recast keeps boost")
