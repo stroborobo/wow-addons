@@ -46,8 +46,35 @@ local SEAL_TINT = {
 }
 local SEAL_TINT_OTHER = { 1, 1, 1, 0.6 }
 
--- Spell IDs of the spells this character knows, by name. Self-cast buffs
--- carry the ID of the rank cast. Returns name -> list of IDs.
+-- The spellbook lists only a spell's highest rank, and only the ranks known
+-- at login: a lower rank cast, or one learned later, would count as
+-- missing. So a known name matches every ID of that name in Forever's
+-- SpellName table (wago.tools, build 1.60.1.70888). NPC variants are in
+-- it too; they only match while on the player.
+local ALL_RANKS = {
+    ["Devotion Aura"] = { 465, 643, 1032, 1876, 8258, 10290, 10291, 10292, 10293, 17232, 1233344 },
+    ["Retribution Aura"] = { 7294, 8990, 10298, 10299, 10300, 10301, 13008, 420998, 449669,
+        463620, 463621, 1232703 },
+    ["Shadow Resistance Aura"] = { 19876, 19895, 19896 },
+    ["Frost Resistance Aura"] = { 19888, 19897, 19898 },
+    ["Fire Resistance Aura"] = { 19891, 19899, 19900 },
+    ["Blessing of Might"] = { 19740, 19834, 19835, 19836, 19837, 19838, 25291 },
+    ["Blessing of Wisdom"] = { 19742, 19850, 19852, 19853, 19854, 25290 },
+    ["Blessing of Kings"] = { 20217, 1213408 },
+    ["Greater Blessing of Might"] = { 25782, 25916 },
+    ["Greater Blessing of Wisdom"] = { 25894, 25918 },
+    ["Righteous Fury"] = { 25780, 407627, 407628 },
+    ["Holy Shield"] = { 9800, 20925, 20927, 20928, 456544, 1239570 },
+    ["Seal of Righteousness"] = { 864, 3093, 3094, 20154, 20287, 20288, 20289, 20290, 20291,
+        20292, 20293, 21084, 25713, 25735, 25736, 25737, 25738, 25739, 25740, 25741, 25742 },
+    ["Seal of the Crusader"] = { 20162, 20305, 20306, 20307, 20308, 21082 },
+    ["Seal of Light"] = { 20165, 20167, 20333, 20334, 20340, 20347, 20348, 20349 },
+    ["Seal of Wisdom"] = { 1105, 3713, 7327, 20166, 20168, 20350, 20351, 20356, 20357 },
+    ["Seal of Command"] = { 20375, 20424, 20915, 20918, 20919, 20920 },
+}
+
+-- Spell IDs of the spells this character knows, by name, widened to all
+-- ranks (ALL_RANKS). Returns name -> list of IDs.
 local function knownSpells(match)
     local found = {}
     for line = 1, C_SpellBook.GetNumSpellBookSkillLines() do
@@ -60,6 +87,11 @@ local function knownSpells(match)
                     table.insert(found[info.name], info.spellID)
                 end
             end
+        end
+    end
+    for name, ids in pairs(found) do
+        for _, id in ipairs(ALL_RANKS[name] or {}) do
+            if not tContains(ids, id) then ids[#ids + 1] = id end
         end
     end
     return found
