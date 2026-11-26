@@ -1091,7 +1091,8 @@ ns.add("watch", function()
         local log = topic("tracking")
         local function state(event)
             log(event, UnitIsDeadOrGhost("player") and "dead" or "alive",
-                "on: " .. activeTracking(), "reflex: " .. reflexRemembered())
+                "on: " .. activeTracking(), "reflex: " .. reflexRemembered(),
+                "guid: " .. tostring(UnitGUID("player")))
         end
         for _, event in ipairs({ "MINIMAP_UPDATE_TRACKING", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST" }) do
             on(event, state)

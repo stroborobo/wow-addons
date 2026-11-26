@@ -84,6 +84,7 @@ direnv exec . lua tools/test-diva.lua              # Diva keywords and names
 direnv exec . tools/record-diva.sh                 # record the Diva test sentences (--status, --devices)
 direnv exec . tools/diva-live.sh record            # record a play session; then review (status, devices)
 direnv exec . lua tools/probe-results.lua _forever_ 1   # newest Probe run
+direnv exec . lua tools/replay-tracking.lua data/traces/reflex-tracking-login.txt  # Reflex against a trace Probe recorded
 tools/wtf-backup.sh _forever_                       # archive WTF before a test session
 tools/pad.sh start                                 # virtual Xbox pad for end-to-end tests
 tools/pad.sh send frames.jsonl                     # play inputs (WoW must be in front)
