@@ -14,8 +14,13 @@ local RESTORE_PLAYSTYLE = false
 -- Professions: the recipe last selected in each profession. Blizzard
 -- forgets it on /reload and on switching professions (it then picks the
 -- first recipe).
+--
+-- Keyed by the base profession: a recipe opened by a toast or the stone
+-- macro opens its expansion's skill line (Blacksmithing 2938, Probe 27
+-- Nov), the profession button the base line (164). Same idiom as
+-- Blizzard's Crafting page (parentProfessionID or professionID).
 local function professionKey(info)
-    return info and info.professionID
+    return info and (info.parentProfessionID or info.professionID)
 end
 
 local function hookProfessions()

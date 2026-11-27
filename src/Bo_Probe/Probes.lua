@@ -1124,9 +1124,10 @@ ns.add("watch", function()
         end
         local function state(page)
             local info = page.professionInfo
-            local key = info and info.professionID
+            local key = info and (info.parentProfessionID or info.professionID)
             local db = BoStayDB and BoStayDB.recipe
-            return "profession: " .. tostring(key),
+            return "profession: " .. tostring(info and info.professionID)
+                .. " parent " .. tostring(info and info.parentProfessionID),
                 "asked: " .. name(info and info.openRecipeID),
                 "list: " .. name(page.RecipeList:GetPreviousRecipeID()),
                 "stay: " .. name(key and db and db[key])

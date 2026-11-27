@@ -62,6 +62,15 @@ scripts.OnHide()
 list.selected = nil -- as after /reload: Blizzard picks the first recipe
 page:Init({ professionID = PROF })
 check("next opening: the own pick is back", 3)
+-- the stone macro opens the expansion's skill line, the profession button
+-- the base line: a pick in one is restored in the other
+scripts.OnHide()
+page:Init({ professionID = 2938, parentProfessionID = PROF, openRecipeID = 4 })
+list:SelectRecipe({ recipeID = 2 })
+scripts.OnHide()
+list.selected = nil
+page:Init({ professionID = PROF })
+check("pick after the macro, back on the base line", 2)
 assert(BoStayDB.tracker == nil, "tracker state not dropped")
 if failed then os.exit(1) end
 print("ok")
