@@ -2,6 +2,7 @@
 -- Disenchant cast, orders the rows (free soulbound first, then kept: set,
 -- /equip, worn; then absent), and rewrites the macro to open the window.
 -- Usage: direnv exec . lua tools/disenchant-smoke.lua   (exit 0 ok, 1 failed)
+local stubs = dofile("tools/stubs.lua")
 
 local bags = { [0] = {} }
 local function put(slot, id, bound) bags[0][slot] = { itemID = id, isBound = bound } end
@@ -53,12 +54,7 @@ local function shape()
     return table.concat(out, " ")
 end
 
-local failed = false
-local function check(what, got, want)
-    io.write((got == want and "ok   " or "FAIL ") .. what .. "\n")
-    if got ~= want then io.write("  got:  " .. tostring(got) .. "\n  want: " .. tostring(want) .. "\n") end
-    failed = failed or got ~= want
-end
+local check, finish = stubs.checker()
 
 put(1, 100, false); put(2, 100, true); put(3, 100, false); put(4, 200, false); put(5, 300, false)
 fire("PLAYER_ENTERING_WORLD")
@@ -128,5 +124,4 @@ check("Quartermaster's copy untouched", BoQuartermasterDB.disenchant[8], nil)
 BoQuartermasterDB.disenchant[9] = true
 check("moves only once", opts.db().list[9], nil)
 
-if failed then os.exit(1) end
-io.write("ok\n")
+finish()

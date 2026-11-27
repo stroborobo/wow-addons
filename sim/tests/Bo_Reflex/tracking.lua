@@ -7,7 +7,7 @@
 -- Run: tools/sim.sh --test Bo_Reflex
 
 local types = {
-    "Account Completed Quests", "Find Minerals", "Find Treasure",
+    "Account Completed Quests", "Find Herbs", "Find Treasure",
     "Flight Master", "Innkeeper", "Track Quest POIs",
 }
 local on, dead, switched = {}, false, {}
@@ -51,15 +51,16 @@ test("login: remembers the gathering types that come late", function()
     set { "Account Completed Quests", "Flight Master", "Innkeeper", "Track Quest POIs" }
     A_Admin.FireEvent("PLAYER_ALIVE")
     A_Admin.AdvanceTime(1)
-    set { "Account Completed Quests", "Find Minerals", "Find Treasure",
+    set { "Account Completed Quests", "Find Herbs", "Find Treasure",
         "Flight Master", "Innkeeper", "Track Quest POIs" }
     A_Admin.AdvanceTime(4)
-    assertEquals("Account Completed Quests, Find Minerals, Find Treasure, "
+    assertEquals("Account Completed Quests, Find Herbs, Find Treasure, "
         .. "Flight Master, Innkeeper, Track Quest POIs", remembered())
 end)
 
 test("death: off before PLAYER_DEAD, restored one by one", function()
-    -- the order 546856f assumes: the tracking goes off before the death shows
+    -- the order Reflex's remember delay assumes: the tracking goes off less
+    -- than 3 s before the death shows in PLAYER_DEAD and UnitIsDeadOrGhost
     set { "Account Completed Quests", "Flight Master", "Innkeeper", "Track Quest POIs" }
     A_Admin.AdvanceTime(0.5)
     dead = true
@@ -71,6 +72,6 @@ test("death: off before PLAYER_DEAD, restored one by one", function()
     dead = false
     A_Admin.FireEvent("PLAYER_UNGHOST")
     A_Admin.AdvanceTime(10)
-    assertEquals("Find Minerals, Find Treasure", table.concat(switched, ", "))
-    assertTrue(on["Find Minerals"] and on["Find Treasure"])
+    assertEquals("Find Herbs, Find Treasure", table.concat(switched, ", "))
+    assertTrue(on["Find Herbs"] and on["Find Treasure"])
 end)

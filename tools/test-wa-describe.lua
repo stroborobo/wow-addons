@@ -79,10 +79,17 @@ WeakAurasSaved = { displays = {
 f:close()
 
 local here = arg[0]:match("^(.*)/") or "."
-local p = assert(io.popen("lua " .. here .. "/wa-describe.lua " .. fixture))
+local function quote(s) return "'" .. s:gsub("'", "'\\''") .. "'" end
+local p = assert(io.popen("lua " .. quote(here .. "/wa-describe.lua") .. " " .. quote(fixture)))
 local text = p:read("*a")
 p:close()
 os.remove(fixture)
+-- a crash prints nothing on stdout (its error goes to stderr): say so once
+-- instead of failing every check below
+if not text:match("%S") then
+    io.stderr:write("FAIL wa-describe printed nothing\n")
+    os.exit(1)
+end
 
 local failures = 0
 local function has(trap, needle)

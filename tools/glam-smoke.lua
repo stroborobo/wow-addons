@@ -1,6 +1,7 @@
 -- Glam against fake profession frames: each bar's text gets bigger, outlined
 -- and shadowed, once, also when the window is loaded later.
 -- Usage: direnv exec . lua tools/glam-smoke.lua   (exit 0 ok, 1 failed)
+local stubs = dofile("tools/stubs.lua")
 
 local function text(size)
     local t = { font = { "Fonts\\ARIALN.TTF", size, "" } }
@@ -29,12 +30,7 @@ _G.ProfessionsBookFrame = frame({ ProfessionsContentFrame = { GetChildren = func
 
 assert(loadfile("src/Bo_Glam/Glam.lua"))("Bo_Glam")
 
-local failed = false
-local function check(what, got, want)
-    io.write((got == want and "ok   " or "FAIL ") .. what .. "\n")
-    if got ~= want then io.write("  got:  " .. tostring(got) .. "\n  want: " .. tostring(want) .. "\n") end
-    failed = failed or got ~= want
-end
+local check, finish = stubs.checker()
 
 check("book bar styled at load", table.concat(bookText.font, ","), "Fonts\\FRIZQT__.TTF,12,THICKOUTLINE")
 ProfessionsBookFrame.scripts.OnShow()
@@ -55,5 +51,4 @@ check("order bar styled", orderText.font[2], 14)
 check("Forever overview page in the profession window styled", pageText.font[2], 14)
 check("shadow black", table.concat(craftText.shadow, ","), "0,0,0,1")
 
-if failed then os.exit(1) end
-io.write("ok\n")
+finish()

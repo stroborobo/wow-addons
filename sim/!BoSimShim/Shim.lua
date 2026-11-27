@@ -1,6 +1,8 @@
 -- Client APIs that wow-ui-sim lacks, so third-party addons load in it. Loads
 -- first by its "!" name. Simulator only: tools/sim.sh adds it, link.sh never
--- does. Each entry fills a gap and never replaces what the simulator has.
+-- does. Each fill() entry fills a gap and never replaces what the simulator
+-- has; the two wrappers at the end (CreateFrame, AddBreakpoint) wrap the
+-- simulator's own functions on purpose, to behave as the client does.
 -- Values follow Probe's "record" run in Forever 1.60.1 (70862) on
 -- 2026-11-10; where the client's answer can't be derived offline, the
 -- comment says what is approximated.
@@ -17,12 +19,14 @@ end)
 
 -- The client returns 0 for an unknown atlas, else its element ID. The
 -- simulator has no IDs, so a known atlas gets 1 (approximated).
+_G.C_Texture = _G.C_Texture or {}
 fill(C_Texture, "GetAtlasElementID", function(atlas)
     return C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas) and 1 or 0
 end)
 
 -- The client answers its own interface for every installed addon (16001
 -- for OPie, ConsolePort, Bo_Probe) and 0 for an unknown one.
+_G.C_AddOns = _G.C_AddOns or {}
 fill(C_AddOns, "GetAddOnInterfaceVersion", function(addon)
     return C_AddOns.GetAddOnInfo and C_AddOns.GetAddOnInfo(addon) and select(4, GetBuildInfo()) or 0
 end)
@@ -40,6 +44,7 @@ local PAD_BUTTONS = { "PADDUP", "PADDRIGHT", "PADDDOWN", "PADDLEFT", "PAD1", "PA
     "PADLSTICKLEFT", "PADRSTICKUP", "PADRSTICKRIGHT", "PADRSTICKDOWN", "PADRSTICKLEFT",
     "PADPADDLE1", "PADPADDLE2", "PADPADDLE3", "PADPADDLE4", "PADFORWARD", "PADBACK",
     "PADSYSTEM", "PADSOCIAL" }
+_G.C_GamePad = _G.C_GamePad or {}
 fill(C_GamePad, "ButtonIndexToBinding", function(index)
     if index < 0 then error("bad button index " .. tostring(index)) end
     return PAD_BUTTONS[index + 1]

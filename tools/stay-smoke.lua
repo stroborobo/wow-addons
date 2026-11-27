@@ -44,7 +44,7 @@ onEvent(nil, "ADDON_LOADED", "Bo_Stay")
 local failed = false
 local function check(what, want)
     local got = list.selected
-    print((got == want and "ok   " or "FAIL ") .. what .. ": " .. recipes[got])
+    print((got == want and "ok   " or "FAIL ") .. what .. ": " .. tostring(recipes[got]))
     failed = failed or got ~= want
 end
 

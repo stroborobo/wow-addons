@@ -7,7 +7,7 @@
     "utf8": "disable"
   },
   "workspace.library": [".wow-api/Annotations/Core", ".wow-api/Annotations/FrameXML"],
-  "workspace.ignoreDir": [".wow-api", ".direnv", "tools"],
+  "workspace.ignoreDir": [".wow-api", ".direnv", "tools", "sim"],
   "workspace.checkThirdParty": false,
   "diagnostics.globals": ["SlashCmdList"]
 }

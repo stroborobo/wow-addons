@@ -569,7 +569,6 @@ local function describeTickSub(line, sub, d, key, used)
     if u("tick_rotation") ~= 0 then line = line .. ", rotated " .. fmt(sub.tick_rotation) .. " degrees" end
     local ox, oy = u("tick_xOffset") or 0, u("tick_yOffset") or 0
     if ox ~= 0 or oy ~= 0 then line = line .. string.format(", nudged %s/%s", fmt(ox), fmt(oy)) end
-    if mode == "ValueOffset" then markAll(sub.progressSources or {}, key .. "progressSources.", used) end
     markAll(sub.progressSources or {}, key .. "progressSources.", used)
     if u("tick_visible") == false then line = line .. "; hidden by default" end
     return line

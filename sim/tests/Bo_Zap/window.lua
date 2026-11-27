@@ -93,15 +93,19 @@ test("a press on a row shows that item on the card while it casts", function()
     UnitCastingInfo = function() return "Disenchant", "", 132871, now, now + 3000, true, "cast", false, 13262 end
     b:GetScript("PreClick")(b)
     A_Admin.FireEvent("UNIT_SPELLCAST_START", "player", "cast", 13262)
-    assertEquals("DISENCHANTING", f.card.label:GetText())
-    assertTrue(f.card.cast:IsShown())
-    assertTrue(f.card.name:GetText():find(b.row.name or "item 25", 1, true) ~= nil)
-    -- the card still disenchants the next item when pressed
-    assertEquals(2589, f.card.row.id)
+    local casting = { label = f.card.label:GetText(), cast = f.card.cast:IsShown(),
+        name = f.card.name:GetText() or "", id = f.card.row and f.card.row.id }
     A_Admin.FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 13262)
-    assertEquals("PRESS TO DISENCHANT", f.card.label:GetText())
-    assertTrue(not f.card.cast:IsShown())
+    local done = { label = f.card.label:GetText(), cast = f.card.cast:IsShown() }
+    -- restored before the asserts, so a failed one leaves later tests the real API
     UnitCastingInfo = realCasting
+    assertEquals("DISENCHANTING", casting.label)
+    assertTrue(casting.cast)
+    assertTrue(casting.name:find(b.row.name or "item 25", 1, true) ~= nil)
+    -- the card still disenchants the next item when pressed
+    assertEquals(2589, casting.id)
+    assertEquals("PRESS TO DISENCHANT", done.label)
+    assertTrue(not done.cast)
 end)
 
 test("forgetting by the X removes the row", function()
@@ -112,9 +116,7 @@ test("forgetting by the X removes the row", function()
 end)
 
 test("nothing ready: the card disenchants by hand", function()
-    BoZapDB.list = {}
-    SlashCmdList.BOZAP("list") -- any edit path runs update
-    SlashCmdList.BOZAP("clear")
+    SlashCmdList.BOZAP("clear") -- empties the list and updates the window
     local f = frame()
     assertEquals(nil, f.card.row)
     assertEquals("spell", f.card:GetAttribute("type1"))
@@ -130,6 +132,10 @@ end)
 test("Enchanting's skill bar sits under the title", function()
     local f = frame()
     assertTrue(f.rank ~= nil)
+    local point, relativeTo, relativePoint = f.rank:GetPoint(1)
+    assertEquals("TOP", point)
+    assertTrue(relativeTo == f.TitleContainer)
+    assertEquals("BOTTOM", relativePoint)
 end)
 
 -- With Tailoring's crafting window open the API answered for Tailoring

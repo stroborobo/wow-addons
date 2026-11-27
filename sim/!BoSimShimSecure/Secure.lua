@@ -3,6 +3,7 @@
 -- calls these methods and checks issecure(): a wrapper from a normal addon
 -- taints it ("Wrap frame cannot be used"). Globals set here stay in the
 -- secure environment, so plain API fills live in !BoSimShim instead.
+
 -- Widget script handling, where the simulator is stricter than the client.
 -- Each widget type has its own method table, so every type is patched.
 -- Names the client accepts (Probe "record": HasScript per type) but the

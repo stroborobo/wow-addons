@@ -17,6 +17,8 @@
 local path = arg[1]
 if not path then io.stderr:write("usage: lua tools/replay-tracking.lua TRACE\n"); os.exit(2) end
 
+local stubs = dofile("tools/stubs.lua")
+
 local LOGIN_GAP = 10 -- seconds of silence before a PLAYER_ALIVE that start a new login
 local SLACK = 1      -- seconds of timestamp rounding
 
@@ -95,45 +97,15 @@ end
 
 -- One login: a fresh Reflex with fresh stubs, seeded from the first line.
 local function replay(login)
-    local frames, timers, now = {}, {}, 0
+    local fire, clock = stubs.frames(), stubs.clock()
     local dead = false
     local tracking = {}
     for i, n in ipairs(order) do tracking[i] = { name = n, active = false } end
     local switched = {}
 
-    _G.CreateFrame = function()
-        local f = { ev = {} }
-        function f:RegisterEvent(e) self.ev[e] = true end
-        f.RegisterUnitEvent = f.RegisterEvent
-        function f:UnregisterEvent(e) self.ev[e] = nil end
-        function f:SetScript(_, fn) self.fn = fn end
-        frames[#frames + 1] = f
-        return f
-    end
-    local function fire(e, ...) for _, f in ipairs(frames) do if f.ev[e] then f.fn(f, e, ...) end end end
-    local function timer(d, fn, n)
-        local t = { at = now + d, fn = fn, d = d, n = n or 1 }
-        function t:Cancel() self.dead = true end
-        timers[#timers + 1] = t
-        return t
-    end
-    _G.C_Timer = { After = function(d, fn) timer(d, fn) end, NewTimer = timer, NewTicker = timer }
-    local function advance(to)
-        while true do
-            table.sort(timers, function(a, b) return a.at < b.at end)
-            local t = timers[1]
-            if not t or t.at > to then break end
-            table.remove(timers, 1); now = t.at
-            if not t.dead then
-                t.fn(); t.n = t.n - 1
-                if t.n > 0 and not t.dead then t.at = now + t.d; timers[#timers + 1] = t end
-            end
-        end
-        now = to
-    end
     local function pendingNear()
-        for _, t in ipairs(timers) do
-            if not t.dead and math.abs(t.at - now) <= SLACK then return true end
+        for _, t in ipairs(clock.timers) do
+            if not t.dead and math.abs(t.at - clock.now) <= SLACK then return true end
         end
         return false
     end
@@ -143,7 +115,7 @@ local function replay(login)
         GetTrackingInfo = function(i) return tracking[i] end,
         SetTracking = function(i, v)
             tracking[i].active = v
-            switched[#switched + 1] = string.format("+%ds %s", now, tracking[i].name)
+            switched[#switched + 1] = string.format("+%ds %s", clock.now, tracking[i].name)
         end,
     }
     _G.UnitGUID = function() return login[1].guid or "Player-replay" end
@@ -151,13 +123,7 @@ local function replay(login)
     _G.BoQuartermasterDB = nil
     _G.BoReflexDB = { tracking = { [UnitGUID()] = {} } }
     for n in pairs(login[1].reflex) do BoReflexDB.tracking[UnitGUID()][n] = true end
-    _G.Settings = {
-        RegisterVerticalLayoutCategory = function() return {}, { AddInitializer = function() end } end,
-        RegisterAddOnCategory = function() end, VarType = { Boolean = 1 },
-        RegisterProxySetting = function() return { SetValueChangedCallback = function() end } end,
-        CreateCheckbox = function() end,
-    }
-    _G.CreateSettingsListSectionHeaderInitializer = function() end
+    stubs.settings()
     _G.print = function() end
 
     local ns = {}
@@ -169,7 +135,7 @@ local function replay(login)
     local mismatches, ambiguous = {}, {}
     local t0 = login[1].time
     for _, e in ipairs(login) do
-        advance(e.time - t0)
+        clock.advanceTo(e.time - t0)
         dead = e.dead
         for _, t in ipairs(tracking) do t.active = e.on[t.name] == true end
         local remembered = {}
@@ -182,7 +148,7 @@ local function replay(login)
         end
         fire(e.event)
     end
-    advance(now + 60) -- let a restore run out
+    clock.advance(60) -- let a restore run out
     return mismatches, ambiguous, switched
 end
 

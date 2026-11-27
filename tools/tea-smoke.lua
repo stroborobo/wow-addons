@@ -3,6 +3,7 @@
 -- intro lines that every load prints again only once).
 -- Usage: direnv exec . lua tools/tea-smoke.lua   (exit 0 ok, 1 failed)
 
+local stubs = dofile("tools/stubs.lua")
 local clock, now = 1000, 1700000000
 _G.GetTime = function() return clock end
 _G.time = function() return now end
@@ -53,13 +54,7 @@ _G.CreateFrame = function()
     return f
 end
 local function fire(e, ...) teaFrame.fn(teaFrame, e, ...) end
-_G.Settings = {
-    RegisterVerticalLayoutCategory = function() return {}, { AddInitializer = function() end } end,
-    RegisterAddOnCategory = function() end, VarType = { String = "string" },
-    RegisterProxySetting = function() return { SetValueChangedCallback = function() end } end,
-    CreateDropdown = function() end,
-}
-_G.CreateSettingsListSectionHeaderInitializer = function() end
+stubs.settings()
 _G.C_AddOns = { IsAddOnLoaded = function() return false end }
 _G.C_FriendList = { ShowFriends = function() end, GetNumOnlineFriends = function() return 0 end }
 _G.C_Timer = { After = function() end }
@@ -74,13 +69,7 @@ _G.CHAT_PARTY_GET = "|Hchannel:PARTY|h[Party]|h %s: "
 _G.CHAT_PARTY_LEADER_GET = "|Hchannel:PARTY|h[Party Leader]|h %s: "
 _G.print = function() end
 
-local failed = false
-local function check(what, got, want)
-    print = _G.realPrint or print
-    io.write((got == want and "ok   " or "FAIL ") .. what .. "\n")
-    if got ~= want then io.write("  got:  " .. tostring(got) .. "\n  want: " .. tostring(want) .. "\n") end
-    failed = failed or got ~= want
-end
+local check, finish = stubs.checker()
 
 local function load()
     _G.teaFrame = nil
@@ -172,5 +161,4 @@ check("system intro once, despite its time", count(general, "Welcome"), 1)
 check("later print kept", count(general, "a later print"), 1)
 check("intro line seen once kept", count(general, "only this time"), 1)
 
-if failed then os.exit(1) end
-io.write("ok\n")
+finish()
