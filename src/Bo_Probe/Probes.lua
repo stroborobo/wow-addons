@@ -995,6 +995,7 @@ local WATCH = {
     food = true,     -- Quartermaster's food macro after Well Fed ends
     tracking = true, -- Reflex's tracking restore after death
     lfg = true,      -- blocked LFG searches and the input right before
+    recipe = true,   -- Stay's recipe memory after an asked-for recipe (stone macro)
 }
 local WATCH_MAX = 200
 local WELL_FED_ICONS = { [136000] = true, [133943] = true }
@@ -1113,5 +1114,40 @@ ns.add("watch", function()
         on("GAME_PAD_BUTTON_DOWN", function(event, button)
             if rallyOpen() then log("gamepad", button) end
         end)
+    end
+
+    if WATCH.recipe then
+        local log = topic("recipe")
+        local function name(id)
+            local info = id and C_TradeSkillUI.GetRecipeInfo(id)
+            return tostring(id) .. " " .. (info and info.name or "?")
+        end
+        local function state(page)
+            local info = page.professionInfo
+            local key = info and info.professionID
+            local db = BoStayDB and BoStayDB.recipe
+            return "profession: " .. tostring(key),
+                "asked: " .. name(info and info.openRecipeID),
+                "list: " .. name(page.RecipeList:GetPreviousRecipeID()),
+                "stay: " .. name(key and db and db[key])
+        end
+        local hooked = false
+        local function hook()
+            local page = ProfessionsFrame and ProfessionsFrame.CraftingPage
+            if hooked or not page then return end
+            hooked = true
+            hooksecurefunc(page, "Init", function(self, info)
+                log("Init", "passed asked: " .. name(info and info.openRecipeID), state(self))
+            end)
+            EventRegistry:RegisterCallback("ProfessionsRecipeListMixin.Event.OnRecipeSelected",
+                function(_, recipeInfo, list)
+                    log("selected", name(recipeInfo and recipeInfo.recipeID),
+                        list == page.RecipeList and "page list" or tostring(list), state(page))
+                end, "Bo_Probe")
+            ProfessionsFrame:HookScript("OnShow", function() log("shown", state(page)) end)
+            ProfessionsFrame:HookScript("OnHide", function() log("hidden", state(page)) end)
+        end
+        on("ADDON_LOADED", function(_, addon) if addon == "Blizzard_Professions" then hook() end end)
+        if C_AddOns.IsAddOnLoaded("Blizzard_Professions") then hook() end
     end
 end)
