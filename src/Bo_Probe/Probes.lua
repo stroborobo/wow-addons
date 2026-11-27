@@ -660,7 +660,7 @@ local WATCH = {
     cursor = false,    -- ConsolePort's cursor and the disenchant window (answered 27 Nov)
     rankbar = false,   -- the disenchant window's skill bar didn't show (answered 27 Nov)
     deskill = true,    -- which disenchants still raise Enchanting, by item level
-    craft = true,      -- why Quartermaster's 0C Weapon offers no stone to craft (Bo, 27 Nov)
+    craft = false,     -- why 0C Weapon offered no stone to craft: the reagent bag (answered 27 Nov)
 }
 local WATCH_MAX = 200
 local WELL_FED_ICONS = { [136000] = true, [133943] = true }
