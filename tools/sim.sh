@@ -10,6 +10,9 @@
 #   the shim addons sim/!BoSimShim and sim/!BoSimShimSecure. Exit 0 when
 #   the addons load without Lua errors or all tests pass, 1 otherwise
 #   (details in the folder printed last), 2 on bad usage.
+# The simulator's disk image comes from the dev shell (flake input
+# wow-ui-sim, hash pinned in flake.lock), so enter it first (direnv). The
+# image stays mounted under SIM_CACHE after a run.
 # Env: WOW (install root), SIM_CACHE, SIM_TIMEOUT (seconds, default 180).
 set -eu
 [ $# -ge 1 ] || { sed -n 2,13p "$0"; exit 2; }
@@ -17,18 +20,13 @@ test_mode=false
 if [ "$1" = "--test" ]; then test_mode=true; shift; [ $# -eq 1 ] || { sed -n 2,13p "$0"; exit 2; }; fi
 repo=$(cd "$(dirname "$0")/.." && pwd)
 wow=${WOW:-"/Applications/World of Warcraft"}
-version=v0.1.41
 cache=${SIM_CACHE:-"$HOME/.cache/bo-wow-sim"}
-dmg="$cache/wow-ui-sim-$version-forever-macos-aarch64.dmg"
-mnt="$cache/mnt-$version"
+dmg=$(readlink "$repo/.wow-ui-sim.dmg") ||
+    { echo "no $repo/.wow-ui-sim.dmg: the dev shell links it (direnv allow, or nix develop)" >&2; exit 2; }
+# one mount point per image, so a new version gets a new one
+mnt="$cache/mnt-$(basename "$dmg")"
 sim="$mnt/WoW Sim Forever.app/Contents/MacOS/wow-sim"
 
-if [ ! -f "$dmg" ]; then
-    mkdir -p "$cache"
-    url="https://github.com/Osso/wow-ui-sim/releases/download/$version/$(basename "$dmg")"
-    echo "downloading $url (about 80 MB)" >&2
-    curl -fsSL -o "$dmg.part" "$url" && mv "$dmg.part" "$dmg"
-fi
 if [ ! -x "$sim" ]; then
     mkdir -p "$mnt"
     hdiutil attach -quiet -nobrowse -readonly -mountpoint "$mnt" "$dmg"
@@ -76,7 +74,8 @@ fi
 
 run --no-saved-vars lua-errors >"$OUT/errors.json" 2>"$OUT/stderr.log" || true
 
-python3 - "$OUT/errors.json" "$@" <<'PY'
+status=0
+python3 - "$OUT/errors.json" "$@" <<'PY' || status=$?
 import json, re, sys, collections
 errors = json.load(open(sys.argv[1]))
 wanted = sys.argv[2:]
@@ -93,6 +92,5 @@ for (owner, msg), n in sorted(counts.items(), key=lambda kv: -kv[1]):
 print(f"{sum(counts.values())} error(s) in {', '.join(wanted)}")
 sys.exit(1 if counts else 0)
 PY
-status=$?
 echo "details: $OUT" >&2
 exit $status

@@ -21,6 +21,7 @@
         "nixpkgs": "nixpkgs",
         "wow-api": "wow-api",
         "wow-resources": "wow-resources",
+        "wow-ui-sim": "wow-ui-sim",
         "wow-ui-source": "wow-ui-source"
       }
     },
@@ -55,6 +56,18 @@
         "ref": "forever",
         "repo": "BlizzardInterfaceResources",
         "type": "github"
+      }
+    },
+    "wow-ui-sim": {
+      "flake": false,
+      "locked": {
+        "narHash": "sha256-14//oa2TVux/FqalDvFTw9luYeJWkUzaMUocjmTNxJg=",
+        "type": "file",
+        "url": "https://github.com/Osso/wow-ui-sim/releases/download/v0.1.41/wow-ui-sim-v0.1.41-forever-macos-aarch64.dmg"
+      },
+      "original": {
+        "type": "file",
+        "url": "https://github.com/Osso/wow-ui-sim/releases/download/v0.1.41/wow-ui-sim-v0.1.41-forever-macos-aarch64.dmg"
       }
     },
     "wow-ui-source": {

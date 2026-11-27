@@ -20,6 +20,13 @@
       url = "github:Ketho/BlizzardInterfaceResources/forever";
       flake = false;
     };
+    # wow-ui-sim's macOS release (Apple Silicon), run by tools/sim.sh. As an
+    # input its hash is pinned in flake.lock, so a replaced download fails.
+    # To update: change the version here, then `nix flake update wow-ui-sim`.
+    wow-ui-sim = {
+      url = "https://github.com/Osso/wow-ui-sim/releases/download/v0.1.41/wow-ui-sim-v0.1.41-forever-macos-aarch64.dmg";
+      flake = false;
+    };
   };
 
   outputs = inputs@{ nixpkgs, ... }:
@@ -41,6 +48,7 @@
               ln -sfn ${inputs.wow-api} .wow-api
               ln -sfn ${inputs.wow-ui-source} .wow-ui-source
               ln -sfn ${inputs.wow-resources} .wow-resources
+              ln -sfn ${inputs.wow-ui-sim} .wow-ui-sim.dmg
             '';
           };
         });

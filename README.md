@@ -8,6 +8,29 @@ name clashes, grouped under "Bo's stuff" in the addon list.
 - `data/`: game data the addons and macros build on (`data/forever-spells/`:
   class spells and auto attack flags for Forever, with sources)
 
+## Read this before installing
+
+**These are my settings, written without asking.** The addons are built for
+one player (WoW Forever, controller, my macro names) and apply my defaults
+as soon as they load. Nothing asks first, and most of it is not undone by
+switching the addon off again. Take them as code to read and borrow from;
+install one only after reading what it changes:
+
+- **Quartermaster** creates macros and rewrites existing ones whose names
+  match its scheme, in the account and character macro slots, at login and
+  whenever spells or bags change.
+- **Zap** keeps a macro named `0P Disenchant`.
+- **Reflex** sets console variables (sound, self highlight) and the minimap
+  tracking, the same townsfolk tracking on every character at each login.
+- **Tea** changes the chat's font and channel names and replays old chat
+  after `/reload`.
+- **Stay** puts Blizzard windows back into the state it saved.
+- **Fluffy** summons a companion pet at login.
+- **Hush** mutes sounds; **Glam** restyles text in Blizzard's UI.
+
+Where an addon has an "Enabled" checkbox, it is under Options → AddOns →
+Bo's stuff, and on by default.
+
 ## Install
 
 ```sh

@@ -8,3 +8,4 @@ testdata/
 # third-party patches whose license forbids redistribution
 patches/opie-*.patch
 .envrc.local
+.wow-ui-sim.dmg
