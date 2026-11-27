@@ -47,8 +47,8 @@ Symlinks `src/*` into each client's `Interface/AddOns`, so edits show up after
   first 5 seconds) only once, fresh. Stays off while
   BasicChatMods is loaded. Test: `lua tools/tea-smoke.lua`.
 - **Glam** (Forever): Blizzard's UI made up where it is hard to read. For
-  now the text on the profession skill bars: two points bigger, outlined,
-  with a shadow. Restyles text only, no taint. Test:
+  now the text on the profession skill bars: Blizzard's standard font, two
+  points bigger, thick outline, shadow. Restyles text only, no taint. Test:
   `lua tools/glam-smoke.lua`.
 - **Rally** (Forever, working title): the group finder by controller. List
   yourself with roles, play style and newcomers; the activities
