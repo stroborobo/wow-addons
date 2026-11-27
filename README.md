@@ -43,6 +43,10 @@ Symlinks `src/*` into each client's `Interface/AddOns`, so edits show up after
   and after `/reload` the chat comes back without markers, talk (say,
   party, whispers, ...) older than 15 minutes left out. Stays off while
   BasicChatMods is loaded. Test: `lua tools/tea-smoke.lua`.
+- **Glam** (Forever): Blizzard's UI made up where it is hard to read. For
+  now the text on the profession skill bars: two points bigger, outlined,
+  with a shadow. Restyles text only, no taint. Test:
+  `lua tools/glam-smoke.lua`.
 - **Rally** (Forever, working title): the group finder by controller. List
   yourself with roles, play style and newcomers; the activities
   you listed last are ticked again. Own buttons only, no dropdowns. Opens
