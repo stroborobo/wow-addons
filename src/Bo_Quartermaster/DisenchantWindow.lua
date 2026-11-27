@@ -33,7 +33,9 @@ local CARD_H = CARD_ICON + 12
 local LIST_TOP = PAD + CARD_H + 12
 -- The tray with the results, docked at the inset's bottom, so the list
 -- above never moves when a result comes in.
-local TILE, TILE_GAP, TRAY_PAD = 40, 8, 8
+-- The tray is a section across the inset's whole width, inside its
+-- border (EDGE); its tiles line up with the list's icons (PAD).
+local TILE, TILE_GAP, TRAY_PAD, EDGE = 40, 8, 10, 3
 local FOOT_H = TILE + 2 * TRAY_PAD
 local FLASH_TIME, FLOAT_TIME, FLOAT_RISE = 0.7, 1.4, 22
 local ROW_H, HEADER_H, ICON = 36, 24, 30
@@ -169,7 +171,7 @@ end
 local function createScroll(f)
     local scroll = CreateFrame("ScrollFrame", nil, f, "ScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", f.Inset, "TOPLEFT", PAD, -LIST_TOP)
-    scroll:SetPoint("BOTTOMRIGHT", f.Inset, "BOTTOMRIGHT", -PAD - 24, PAD - TRAY_PAD + FOOT_H + 8)
+    scroll:SetPoint("BOTTOMRIGHT", f.Inset, "BOTTOMRIGHT", -PAD - 24, EDGE + FOOT_H + 8)
     if scroll.ScrollBar then
         scroll.ScrollBar:ClearAllPoints()
         scroll.ScrollBar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 8, 0)
@@ -269,14 +271,19 @@ local function header(f, i)
 end
 
 -- A big item tile as in the bags: icon, quality frame, count, tooltip.
--- The tray's looks, to pick one in the game (Bo's stuff menu); applyLook
--- dresses the tray by name.
--- TODO(refactor): drop the other looks and the menu entries once Bo has
--- picked one.
+-- Section backgrounds to pick one in the game (Bo's stuff menu), all in
+-- Forever's atlas table (wago.tools UiTextureAtlasMember, 1.60.1.71139).
+-- TODO(refactor): keep only the one Bo picks, and drop the menu entries.
 local LOOKS = {
-    { name = "tray" }, -- a sunken band with empty bag slots
-    { name = "loot toast", atlas = "LootToast-LessAwesome" },
-    { name = "plain" },
+    { name = "none" },
+    { name = "Rally's role band", atlas = "groupfinder-roles-background" },
+    { name = "professions footer", atlas = "professions-specializations-background-footer" },
+    { name = "talents bottom bar", atlas = "talents-background-bottombar" },
+    { name = "recipe toast", atlas = "recipetoast-bg" },
+    { name = "group finder card", atlas = "groupfinder-background-custom-pve" },
+    { name = "mount equipment", atlas = "mountequipment-background" },
+    { name = "weekly rewards", atlas = "weeklyrewards-background-currency-unlocked" },
+    { name = "loot tab set", atlas = "loottab-set-background" },
 }
 
 local function lookIndex()
@@ -323,61 +330,35 @@ local function newTile(parent)
     return t
 end
 
-local function slotX(i) return TRAY_PAD + (i - 1) * (TILE + TILE_GAP) end
+local function tileX(i) return PAD - EDGE + (i - 1) * (TILE + TILE_GAP) end
 
 local function createFooter(f)
     local foot = CreateFrame("Frame", nil, f)
-    foot:SetPoint("BOTTOMLEFT", f.Inset, "BOTTOMLEFT", PAD - TRAY_PAD, PAD - TRAY_PAD)
-    foot:SetPoint("BOTTOMRIGHT", f.Inset, "BOTTOMRIGHT", -(PAD - TRAY_PAD), PAD - TRAY_PAD)
+    foot:SetPoint("BOTTOMLEFT", f.Inset, "BOTTOMLEFT", EDGE, EDGE)
+    foot:SetPoint("BOTTOMRIGHT", f.Inset, "BOTTOMRIGHT", -EDGE, EDGE)
     foot:SetHeight(FOOT_H)
     -- "+N" rises above the tray, over the list's last row.
     foot:SetFrameLevel(f:GetFrameLevel() + 20)
-    -- tray: a darker band, a shadow along the top edge, a faint light along
-    -- the bottom one, so it reads as set into the inset
-    foot.band = foot:CreateTexture(nil, "BACKGROUND")
-    foot.band:SetAllPoints()
-    foot.band:SetColorTexture(0, 0, 0, 0.45)
-    foot.shadow = foot:CreateTexture(nil, "BORDER")
-    foot.shadow:SetPoint("TOPLEFT") foot.shadow:SetPoint("TOPRIGHT")
-    foot.shadow:SetHeight(6)
-    foot.shadow:SetColorTexture(1, 1, 1, 1)
-    foot.shadow:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0), CreateColor(0, 0, 0, 0.7))
-    foot.light = foot:CreateTexture(nil, "BORDER")
-    foot.light:SetPoint("BOTTOMLEFT") foot.light:SetPoint("BOTTOMRIGHT")
-    foot.light:SetHeight(1)
-    foot.light:SetColorTexture(1, 1, 1, 0.12)
-    -- loot toast: the art of the toast for loot
     foot.art = foot:CreateTexture(nil, "BACKGROUND")
     foot.art:SetAllPoints()
-    foot.slots, foot.tiles = {}, {}
+    foot.tiles = {}
     f.foot = foot
 end
 
-local function slotCount(foot)
-    return math.max(1, math.floor((foot:GetWidth() - 2 * TRAY_PAD + TILE_GAP) / (TILE + TILE_GAP)))
+local function tileCount(foot)
+    return math.max(1, math.floor((foot:GetWidth() - 2 * (PAD - EDGE) + TILE_GAP) / (TILE + TILE_GAP)))
 end
 
+local warned = {}
 local function applyLook(foot)
     local look = LOOKS[lookIndex()]
-    local art = look.atlas and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(look.atlas)
-    if look.atlas and not art then look = LOOKS[1] end -- missing in this client
-    local tray = look.name == "tray"
-    foot.band:SetShown(tray)
-    foot.shadow:SetShown(tray)
-    foot.light:SetShown(tray)
-    foot.art:SetShown(art ~= nil)
-    if art then foot.art:SetAtlas(look.atlas) end
-    for i = 1, slotCount(foot) do
-        local slot = foot.slots[i]
-        if not slot then
-            slot = foot:CreateTexture(nil, "ARTWORK", nil, -1)
-            slot:SetTexture("Interface\\PaperDoll\\UI-Backpack-EmptySlot")
-            slot:SetSize(TILE, TILE)
-            slot:SetPoint("BOTTOMLEFT", slotX(i), TRAY_PAD)
-            foot.slots[i] = slot
-        end
-        slot:SetShown(tray)
+    local found = look.atlas and C_Texture.GetAtlasInfo(look.atlas)
+    if look.atlas and not found and not warned[look.atlas] then
+        warned[look.atlas] = true
+        print(PREFIX .. "atlas " .. look.atlas .. " is missing in this client")
     end
+    foot.art:SetShown(found ~= nil and found ~= false)
+    if found then foot.art:SetAtlas(look.atlas) end
 end
 
 local function itemCount(id)
@@ -390,10 +371,10 @@ local function showResults(f)
     applyLook(foot)
     for _, t in ipairs(foot.tiles) do t:Hide() end
     for i, r in ipairs(results) do
-        if i > slotCount(foot) then break end
+        if i > tileCount(foot) then break end
         local t = foot.tiles[i] or newTile(foot)
         foot.tiles[i] = t
-        t:SetPoint("BOTTOMLEFT", slotX(i), TRAY_PAD)
+        t:SetPoint("BOTTOMLEFT", tileX(i), TRAY_PAD)
         t.item = r.link
         local n = itemCount(r.id)
         showItem(t.icon, r.id, n == 0)

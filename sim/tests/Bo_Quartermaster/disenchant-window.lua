@@ -65,7 +65,6 @@ end
 test("the tray shows what is in the bags of each result, and the gain", function()
     local f = frame()
     assertTrue(not (f.foot.tiles[1] and f.foot.tiles[1]:IsShown()))
-    assertTrue(f.foot.slots[1]:IsShown()) -- look 1: empty bag slots
     dustInBags = 4 -- some dust from before
     disenchant(3)
     assertEquals("7", f.foot.tiles[1].count:GetText())
@@ -76,18 +75,20 @@ test("the tray shows what is in the bags of each result, and the gain", function
     assertTrue(not (f.foot.tiles[2] and f.foot.tiles[2]:IsShown()))
 end)
 
-test("the looks switch from Bo's stuff menu", function()
+test("the section backgrounds switch from Bo's stuff menu", function()
     local f = frame()
-    local plain
+    local looks = {}
     for _, e in ipairs(BoStuffMenu) do
-        if e.text:find("^Disenchant look 3") then plain = e end
+        local i = e.text:match("^Disenchant look (%d+)")
+        if i then looks[tonumber(i)] = e end
         assertTrue(e.text ~= "Disenchant")
     end
-    plain.func()
-    assertTrue(not f.foot.slots[1]:IsShown())
-    assertTrue(not f.foot.band:IsShown())
+    assertEquals(9, #looks)
+    looks[2].func()
+    assertEquals(C_Texture.GetAtlasInfo("groupfinder-roles-background") ~= nil, f.foot.art:IsShown())
+    looks[1].func()
+    assertTrue(not f.foot.art:IsShown())
     assertTrue(f.foot.tiles[1]:IsShown())
-    BoQuartermasterDB.disenchantLook = nil
 end)
 
 test("forgetting by the X removes the row", function()
