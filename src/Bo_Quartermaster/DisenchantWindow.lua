@@ -38,6 +38,10 @@ local LIST_TOP = PAD + CARD_H + 12
 local TILE, TILE_GAP, TRAY_PAD, EDGE = 40, 8, 10, 3
 local FOOT_H = TILE + 2 * TRAY_PAD
 local FLASH_TIME, FLOAT_TIME, FLOAT_RISE = 0.7, 1.4, 22
+-- Blizzard's quest title highlight at full strength paints a whole row
+-- yellow; a third of it still shows where the mouse is.
+local HOVER = "Interface\\QuestFrame\\UI-QuestTitleHighlight"
+local HOVER_ALPHA = 0.35
 local ROW_H, HEADER_H, ICON = 36, 24, 30
 local X_SIZE, X_GAP = 28, 10
 local ARM_TIME = 4 -- seconds a red row stays armed
@@ -129,7 +133,8 @@ local function createCard(f)
     local bg = c:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()
     bg:SetColorTexture(1, 1, 1, 0.06)
-    c:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    c:SetHighlightTexture(HOVER, "ADD")
+    c:GetHighlightTexture():SetAlpha(HOVER_ALPHA)
     c.icon = itemIcon(c, CARD_ICON)
     c.icon:SetPoint("LEFT", 8, 0)
     c.count = c:CreateFontString(nil, "OVERLAY", "NumberFontNormalLarge")
@@ -258,7 +263,8 @@ end
 local function newRow(content)
     local b = ns.newDisenchantButton(nil, content)
     b:SetHeight(ROW_H)
-    b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    b:SetHighlightTexture(HOVER, "ADD")
+    b:GetHighlightTexture():SetAlpha(HOVER_ALPHA)
     b.tint = b:CreateTexture(nil, "BACKGROUND")
     b.tint:SetAllPoints()
     b.icon = itemIcon(b, ICON)
