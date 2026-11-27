@@ -2,22 +2,31 @@
 
 Data for class macros on WoW Forever (client 1.60.1, build 70888): which
 spells get a macro, and which of them need `/startattack`. Collected on
-2026-11-12; the planned macro addon reads its exceptions from here.
+2026-11-12. Quartermaster (`src/Bo_Quartermaster`) uses it: `make-macros.py`
+turns `macros.tsv` into the generated `src/Bo_Quartermaster/Data.lua`, and
+the addon manages only the macros listed there.
 
 ## Plan it serves
 
 - One macro per class spell, named `<CL> <Spell>`, `#showtooltip` and
   `/cast <Spell>`:
-  - for attacks, with `/startattack` unless the spell starts auto attack
-    itself;
+  - for attacks, with `/startattack` unless a rule below leaves it out
+    (spells that start auto attack themselves, among others);
   - for spells with ranks, so the highest rank sits on the bar. No automatic
     rank upgrade: lower ranks on purpose stay where they are.
 - No macro for spells cast on others (ConsolePort's raid cursor doesn't
   target through macros), for self-replacing spells (Paladin auras, stances)
   or for rage/energy abilities that aren't attacks (their ranks replace
   each other).
-- The addon walks the spellbook and applies these rules through the API;
-  the files here are only for what the API can't tell.
+- Rage/energy attacks get a macro only when it adds `/startattack`: in
+  `macros.tsv` every one of them has `startattack yes`, and the ones
+  `auto-attack.tsv` decides as `no` (most Warrior, Rogue and Feral attacks,
+  which start auto attack themselves, plus Gouge and Cheap Shot) have no
+  macro. Mana spells decided `no` (Holy Strike, the ground AoE, Entangling
+  Roots) keep their macro, without `/startattack`.
+- `macros.tsv` is the decided set. Quartermaster reads it through the
+  generated `Data.lua` and asks the spellbook only which of those spells
+  the character knows.
 
 ## `/startattack` rules (decided 2026-11-12)
 
@@ -45,15 +54,21 @@ spells get a macro, and which of them need `/startattack`. Collected on
   - `type`: `ability` (rage/energy) or `spell` (mana), from the tooltip cost.
   - `note`: `friendly`, `self-replacing`, `self-replacing?` (unchecked:
     Hunter aspects, Mage armors and wards), `stance`.
-  - `macro`: `startattack`, `rank` or empty.
+  - `macro`: `startattack`, `rank` or empty. The first pass only: it marks
+    every attack `startattack`, also the ones `auto-attack.tsv` decides as
+    `no`. What counts is `auto-attack.tsv` and `macros.tsv`.
   - Not authoritative: Wowhead's Forever lists include Season of Discovery
     rune spells and book ranks (one more rank than the trainer, e.g. Holy
     Light 9). Runes, passives and pet skills were removed by hand.
 - `auto-attack.tsv`: for each attack spell of `class-spells.tsv`, how many
-  of its spell IDs carry each auto attack flag, the verdict from the flags
-  alone (`startattack_needed`: `yes`, `no`, `check` where a next-swing flag
-  is also set) and the `decision` after the rules below, with `why`.
-- `fetch-flags.js`: recomputes `auto-attack.tsv` (see the file).
+  of its spell IDs carry each auto attack flag (`spell_ids`,
+  `initiates_combat`, `post_cast`, `next_swing`), then three columns decided
+  by hand: the verdict from the flags alone (`startattack_needed`: `yes`,
+  `no`, `check` where a next-swing flag is also set), the `decision` after
+  the rules above (`yes`, `no`, `skip` for Hunter), and `why`.
+- `fetch-flags.js`: prints the count columns of `auto-attack.tsv` for a
+  hand-typed list of spells (`WANT`); run in a browser console on wago.tools
+  (see the file). The last three columns stay hand-made.
 - `macros.tsv`: the decided macro set: `class spell level startattack`
   (Hunter left out).
 - `make-macros.py`: turns `macros.tsv` into `src/Bo_Quartermaster/Data.lua`.

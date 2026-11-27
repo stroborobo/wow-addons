@@ -1,4 +1,6 @@
-// Recomputes auto-attack.tsv from Forever's client tables on wago.tools.
+// Prints the count columns of auto-attack.tsv (spell IDs and how many carry
+// each auto attack flag) from Forever's client tables on wago.tools; the
+// columns startattack_needed, decision and why are decided by hand.
 // Run in a browser console on https://wago.tools (same origin, so fetch works;
 // curl from an agent's shell was refused). Set BUILD to the client's version
 // (.build.info, product "wowf") and WANT to "CL|Spell;CL|Spell;..." (the
@@ -24,14 +26,27 @@ function csv(t) {
   if (f || row.length) { row.push(f); rows.push(row) }
   return rows;
 }
-const table = async name => csv(await (await fetch(`/db2/${name}/csv?build=${BUILD}`)).text());
+const table = async name => {
+  const res = await fetch(`/db2/${name}/csv?build=${BUILD}`);
+  if (!res.ok)
+    throw new Error(`${name}: HTTP ${res.status} for build ${BUILD}`);
+  return csv(await res.text());
+};
+// A renamed column would make every count 0 without a word; fail instead.
+const column = (rows, name, k) => {
+  const i = rows[0].indexOf(k);
+  if (i < 0)
+    throw new Error(`${name}: no column ${k} (has ${rows[0].join(', ')})`);
+  return i;
+};
 
 const [misc, names, sla] = await Promise.all(['SpellMisc', 'SpellName', 'SkillLineAbility'].map(table));
 // Only spells some skill line teaches; drops NPC spells of the same name.
-const taught = new Set(sla.slice(1).map(r => r[sla[0].indexOf('Spell')]));
+const spellCol = column(sla, 'SkillLineAbility', 'Spell');
+const taught = new Set(sla.slice(1).map(r => r[spellCol]));
 const byName = {};
 for (const [id, name] of names.slice(1)) if (taught.has(id)) (byName[name] = byName[name] || []).push(id);
-const col = k => misc[0].indexOf(k);
+const col = k => column(misc, 'SpellMisc', k);
 const attrs = {};
 for (const r of misc.slice(1)) attrs[r[col('SpellID')]] = [0, 1, 2].map(i => +r[col('Attributes_' + i)]);
 const has = (a, [i, bit]) => (a[i] & bit) != 0;
