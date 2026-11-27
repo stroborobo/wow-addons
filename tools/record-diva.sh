@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Records the Diva test sentences, one WAV per sentence, so speech
-# recognizers can be compared on the same audio. The sentences live in the
-# vault note "Testsätze (Diva)", section "## Sätze", as a numbered list; this
-# script only reads it.
+# recognizers can be compared on the same audio. The sentences live in a
+# Markdown note of your own, section "## Sätze", as a numbered list; this
+# script only reads it. DIVA_SENTENCES is the note's path (.envrc.local is a
+# good place for it).
 #
-# Usage (from the repo root): direnv exec . tools/record-diva.sh [--status] [--devices]
+# Usage: direnv exec . tools/record-diva.sh [--status] [--devices]
 #   no option  record every sentence that has no recording yet, or whose
 #              text changed since it was recorded
 #   --status   list each sentence as ok / missing / changed, record nothing
@@ -14,8 +15,13 @@
 # Per sentence N: testdata/diva-audio/NN.wav and NN.txt (the text it was
 # recorded with). testdata/ is not in git: it is my voice.
 set -euo pipefail
+cd "$(dirname "$0")/.." # paths below are from the repo root, wherever it is started
 
-NOTE="${DIVA_SENTENCES:?set DIVA_SENTENCES to the note with the test sentences}"
+case "${1:-}" in
+"" | --status | --devices) ;;
+*) sed -n 2,17p "$0" >&2; exit 2 ;; # a typo must not start a recording
+esac
+
 OUT="testdata/diva-audio"
 MIC="${DIVA_MIC:-default}"
 
@@ -24,6 +30,7 @@ if [[ "${1:-}" == "--devices" ]]; then
     exit 0
 fi
 
+NOTE="${DIVA_SENTENCES:?set DIVA_SENTENCES to the note with the test sentences}"
 [[ -f "$NOTE" ]] || { echo "Note not found: $NOTE" >&2; exit 1; }
 mkdir -p "$OUT"
 
