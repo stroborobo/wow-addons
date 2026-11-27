@@ -3,12 +3,12 @@
 -- rules:
 --   - A UI panel like Blizzard's own: placed beside other open windows,
 --     closed by Escape, with the character window's sounds.
---   - The "Next" card on top glows like a proc: the one button pressed
+--   - The card on top glows like a proc: the one button pressed
 --     over and over. With nothing ready it casts Disenchant without a
 --     target, to pick a new item by hand.
---   - Below, the rest in groups: Ready (listed), Available (other
---     weapons and armour from Uncommon up in the bags, so the bags need
---     not be opened at all), Kept (equipment set, /equip line, worn: the
+--   - Below, the rest in groups: Next (the listed ones after the card),
+--     Available (other weapons and armour from Uncommon up in the bags,
+--     so the bags need not be opened at all), Kept (equipment set, /equip line, worn: the
 --     first press only arms the row, the second disenchants) and Not in
 --     bags. Every listed row has its own X button on the right to forget
 --     it; one column for rows, one for the X buttons, so the d-pad steps
@@ -100,7 +100,7 @@ local function postClick(b)
     end)
 end
 
--- The "Next" card.
+-- The card: the first listed item.
 local function createCard(f)
     local c = ns.newDisenchantButton(nil, f)
     c:SetPoint("TOPLEFT", f.Inset, "TOPLEFT", PAD, -PAD)
@@ -137,7 +137,7 @@ local function showCard(c, row)
         ns.armDisenchant(c, row)
         showItem(c.icon, row.id, false)
         c.count:SetText(row.count > 1 and tostring(row.count) or "")
-        c.label:SetText("NEXT  ·  press to disenchant")
+        c.label:SetText("PRESS TO DISENCHANT")
         c.name:SetText(nameText(row))
     else
         armByHand(c)
@@ -238,7 +238,7 @@ local function fillRow(b, row)
 end
 
 local GROUPS = {
-    { state = "ok", title = "Ready", color = NORMAL_FONT_COLOR },
+    { state = "ok", title = "Next", color = NORMAL_FONT_COLOR },
     { state = "other", title = "Available", color = NORMAL_FONT_COLOR },
     { state = "kept", title = "Kept: in a set, a macro or worn", color = RED_FONT_COLOR },
     { state = "absent", title = "Not in bags", color = GRAY_FONT_COLOR },

@@ -28,11 +28,11 @@ Symlinks `src/*` into each client's `Interface/AddOns`, so edits show up after
   (`data/forever-spells/make-macros.py`); `/qm` reruns it and lists
   class spells it doesn't handle.
   Disenchant window (draft; `/qmde`, the macro `0P Disenchant` or the
-  minimap menu): learns every item you disenchant. A glowing "Next" card
+  minimap menu): learns every item you disenchant. A glowing card
   disenchants the next bag copy (soulbound first), or with nothing ready
   starts Disenchant to pick an item by hand; below, the rest in groups
-  (Ready; Available: other green-or-better weapons and armour
-  in the bags; Kept: set, `/equip` or worn, in red, the second press
+  (Next: listed ones after the card; Available: other green-or-better
+  weapons and armour in the bags; Kept: set, `/equip` or worn, in red, the second press
   disenchants; Not in bags), listed ones with an X to forget; "Last:" shows
   what the latest disenchant gave. A UI panel beside other windows,
   closes in combat. `/qmde list`, `/qmde forget N` and `/qmde clear` edit
