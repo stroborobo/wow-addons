@@ -478,27 +478,37 @@ function refresh()
 end
 ns.refreshDisenchantWindow = refresh
 
--- Enchanting's skill bar under the title, as on the professions book's
--- cards: Blizzard's rank bar with the book's settings (Camelot
--- Blizzard_ProfessionsBookTemplates.xml), fed the way the book feeds it.
+-- Enchanting's skill bar under the title, as in the crafting window
+-- (Camelot Blizzard_ProfessionsCrafting): Blizzard's rank bar in its own
+-- art, only narrower, fed the way the professions book feeds its bars.
 local ENCHANTING = 333 -- skill line
-local RANK_X, RANK_Y = 62, -30 -- right of the portrait, above the inset
+local ATTIC = 72 -- inset top: 12 more than the template's, room for the bar
+local RANK_LEFT, RANK_RIGHT = 60, 10 -- the strip right of the portrait
+local RANK_W = 300
+local RANK_FONT = 14 -- the template's 12 reads smaller than the crafting window's
 
 local function createRankBar(f)
     if C_AddOns and not C_AddOns.IsAddOnLoaded("Blizzard_ProfessionsTemplates") then
         C_AddOns.LoadAddOn("Blizzard_ProfessionsTemplates")
     end
     if not (C_XMLUtil and C_XMLUtil.GetTemplateInfo("ProfessionsRankBarTemplate")) then return end
+    if FrameTemplate_SetAtticHeight then FrameTemplate_SetAtticHeight(f, ATTIC) end
     local bar = CreateFrame("Frame", nil, f, "ProfessionsRankBarTemplate")
-    bar.overrideBorderAtlas = "Profession-ProgressBar-frame"
-    bar.overrideBackgroundAtlas = "Profession-ProgressBar-BG"
-    bar.overrideWidth = WIDTH - RANK_X - 14
-    bar.overrideFillAnchorLeft = 2
-    bar.overrideMaskRightOffset = -7
+    bar.overrideWidth = RANK_W
+    bar.overrideMaskRightOffset = -12 -- the fill ends inside the frame's right cap
     bar.ownerManagesEvents = true -- the window updates it
     bar:OnLoad() -- again, now with the settings above
     bar.ExpansionDropdownButton:Hide()
-    bar:SetPoint("TOPLEFT", f, "TOPLEFT", RANK_X, RANK_Y)
+    local font, _, flags = bar.Rank.Text:GetFont()
+    if font then
+        bar.Rank.Text:SetFont(font, RANK_FONT, flags)
+        bar.Rank.Text:SetHeight(RANK_FONT + 2) -- the template fixes it at 9
+    end
+    -- centred in the strip between the title bar (22 high) and the inset;
+    -- the frame art is 29 high
+    local x = RANK_LEFT + (WIDTH - RANK_LEFT - RANK_RIGHT - RANK_W) / 2
+    local y = -(22 + (ATTIC - 22 - 29) / 2)
+    bar:SetPoint("TOPLEFT", f, "TOPLEFT", x, y)
     -- The template sits in the BACKGROUND strata, behind the window's art;
     -- the book lifts its bars the same way.
     bar:SetFrameStrata(f:GetFrameStrata())
