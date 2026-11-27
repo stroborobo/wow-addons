@@ -83,8 +83,11 @@ test("the section backgrounds switch from Bo's stuff menu", function()
         if i then looks[tonumber(i)] = e end
         assertTrue(e.text ~= "Disenchant")
     end
-    assertEquals(13, #looks)
+    assertEquals(14, #looks)
     looks[2].func()
+    assertTrue(f.foot.inset:IsShown())
+    looks[3].func()
+    assertTrue(not f.foot.inset:IsShown())
     assertEquals(C_Texture.GetAtlasInfo("weeklyrewards-background-currency-unlocked") ~= nil, f.foot.art:IsShown())
     looks[1].func()
     assertTrue(not f.foot.art:IsShown())

@@ -277,6 +277,8 @@ end
 -- TODO(refactor): keep only the one Bo picks, and drop the menu entries.
 local LOOKS = {
     { name = "none" },
+    -- the boxes that grouped Rally's choices (45a68b7): Blizzard's inset
+    { name = "Rally inset", inset = true },
     { name = "weekly rewards", atlas = "weeklyrewards-background-currency-unlocked" },
     { name = "weekly rewards, gold edge", atlas = "weeklyrewards-background-currency-unlocked", edge = true },
     { name = "talents bottom bar", atlas = "talents-background-bottombar" },
@@ -351,6 +353,9 @@ local function createFooter(f)
     foot.edge:SetPoint("TOPLEFT") foot.edge:SetPoint("TOPRIGHT")
     foot.edge:SetHeight(1)
     foot.edge:SetColorTexture(NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b, 0.6)
+    foot.inset = CreateFrame("Frame", nil, foot, "InsetFrameTemplate")
+    foot.inset:SetAllPoints()
+    foot.inset:SetFrameLevel(foot:GetFrameLevel()) -- under the tiles
     foot.tiles = {}
     f.foot = foot
 end
@@ -370,6 +375,7 @@ local function applyLook(foot)
     foot.art:SetShown(found ~= nil and found ~= false)
     if found then foot.art:SetAtlas(look.atlas) end
     foot.edge:SetShown(look.edge == true)
+    foot.inset:SetShown(look.inset == true)
 end
 
 local function itemCount(id)

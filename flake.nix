@@ -33,7 +33,9 @@
           default = pkgs.mkShell {
             # ffmpeg records the Diva test sentences from the microphone
             # (tools/record-diva.sh); macOS has no recorder on the command line.
-            packages = [ pkgs.lua5_1 pkgs.lua-language-server pkgs.ffmpeg ];
+            # Pillow reads the game's BLP textures (tools/atlas-sheet.py).
+            packages = [ pkgs.lua5_1 pkgs.lua-language-server pkgs.ffmpeg
+              (pkgs.python3.withPackages (ps: [ ps.pillow ])) ];
             # .luarc.json and tools/ can't name a store path, so they use links.
             shellHook = ''
               ln -sfn ${inputs.wow-api} .wow-api

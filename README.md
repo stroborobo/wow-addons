@@ -38,7 +38,7 @@ Symlinks `src/*` into each client's `Interface/AddOns`, so edits show up after
   at the bottom shows every item disenchanting gave since login with what
   is in the bags now; a new result lights its tile up and "+N" rises from
   it. Section backgrounds for the tray, for now, to pick in the minimap
-  menu. A UI
+  menu (chosen with `tools/atlas-sheet.py`). A UI
   panel as high as the professions window, beside other windows, closes
   in combat. `/qmde list`, `/qmde forget N` and `/qmde clear` edit
   the list. Tests: `lua tools/disenchant-smoke.lua`,
@@ -123,6 +123,7 @@ tools/pad.sh send frames.jsonl                     # play inputs (WoW must be in
 tools/pad.sh reload                                # reload macro, wait for Probe's save
 tools/macro-rename.py plan.json                    # rename macros, keeping IDs (dry run; --write)
 tools/sim.sh OPie                                  # load addons offline in wow-ui-sim, list Lua errors
+direnv exec . python3 tools/atlas-sheet.py --match footer --width 250- --tile 40 --out /tmp/a.png  # pick UI art by eye (--help)
 tools/sim.sh --test Bo_Reflex                      # run sim/tests/Bo_Reflex in wow-ui-sim
 nix flake update wow-ui-source wow-resources       # after a client patch
 ```
