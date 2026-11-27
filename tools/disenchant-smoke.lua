@@ -1,6 +1,6 @@
--- Quartermaster's disenchant macro against fake bags: learns from a
--- Disenchant cast, targets the next listed bag item (soulbound first),
--- leaves equipment set and /equip items alone, plain Disenchant when none.
+-- Quartermaster's disenchant list against fake bags: learns from a
+-- Disenchant cast, orders the rows (free soulbound first, then kept: set,
+-- /equip, worn; then absent), and rewrites the macro to open the window.
 -- Usage: direnv exec . lua tools/disenchant-smoke.lua   (exit 0 ok, 1 failed)
 
 local bags = { [0] = {} }
@@ -10,13 +10,14 @@ _G.C_Container = {
     GetContainerNumSlots = function(bag) return bag == 0 and 8 or 0 end,
     GetContainerItemInfo = function(bag, slot) return bags[bag] and bags[bag][slot] end,
 }
-local names = { [100] = "Brown Linen Robe", [200] = "Rusty Sword", [300] = "Set Helm" }
+local names = { [100] = "Brown Linen Robe", [200] = "Rusty Sword", [300] = "Set Helm", [500] = "Worn Shield" }
 _G.C_Item = { GetItemNameByID = function(id) return names[id] end }
 _G.C_EquipmentSet = {
     GetEquipmentSetIDs = function() return { 1 } end,
     GetItemIDs = function() return { [1] = 300 } end,
 }
-local macros = { { name = "Weapons", body = "/equip [combat] Rusty Sword" } }
+local macros = { { name = "Weapons", body = "/equip [combat] Rusty Sword" },
+    { name = "0P Disenchant", body = "#showtooltip item:100\n/cast Disenchant\n/use 0 2" } }
 _G.Constants = { MacroConsts = { MAX_ACCOUNT_MACROS = 120 } }
 _G.GetNumMacros = function() return #macros, 0 end
 _G.GetMacroBody = function(i) return macros[i] and macros[i].body end
@@ -25,6 +26,7 @@ _G.EditMacro = function(i, _, _, text) macros[i].body = text end
 _G.CreateMacro = function(n, _, text) macros[#macros + 1] = { name = n, body = text } end
 _G.IsPlayerSpell = function() return true end
 _G.InCombatLockdown = function() return false end
+_G.GetInventoryItemID = function(_, slot) return slot == 1 and 500 or nil end
 _G.print = function() end
 _G.BoQuartermasterDB = {}
 local onEvent
@@ -37,6 +39,13 @@ local ns = { enabled = function() return true end }
 assert(loadfile("src/Bo_Quartermaster/Disenchant.lua"))("Bo_Quartermaster", ns)
 local function fire(event, ...) onEvent(nil, event, ...) end
 local function macro() return macros[GetMacroIndexByName("0P Disenchant")].body end
+local function shape()
+    local out = {}
+    for _, r in ipairs(ns.disenchantRows()) do
+        out[#out + 1] = r.id .. ":" .. r.state .. (r.slot and ("@" .. r.slot) or "")
+    end
+    return table.concat(out, " ")
+end
 
 local failed = false
 local function check(what, got, want)
@@ -47,7 +56,8 @@ end
 
 put(1, 100, false); put(2, 100, true); put(3, 100, false); put(4, 200, false); put(5, 300, false)
 fire("PLAYER_ENTERING_WORLD")
-check("nothing learned: plain Disenchant", macro(), "#showtooltip Disenchant\n/cast Disenchant")
+check("old macro text rewritten", macro(), "#showtooltip Disenchant\n/qmde")
+check("nothing learned: no rows", shape(), "")
 
 -- a robe disenchanted by hand
 fire("UNIT_SPELLCAST_START", "player", "g", 13262)
@@ -55,11 +65,11 @@ fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 13262)
 bags[0][1] = nil
 fire("BAG_UPDATE_DELAYED")
 check("learned the robe", BoQuartermasterDB.disenchant[100], true)
-check("next robe, soulbound first", macro(), "#showtooltip item:100\n/cast Disenchant\n/use 0 2")
+check("robe row, soulbound copy first", shape(), "100:ok@2")
 
 bags[0][2] = nil
 fire("BAG_UPDATE_DELAYED")
-check("then the BoE robe", macro(), "#showtooltip item:100\n/cast Disenchant\n/use 0 3")
+check("then the BoE robe", shape(), "100:ok@3")
 
 -- sword and helm disenchanted once each by hand: on the list, but kept
 for _, slot in ipairs({ 4, 5 }) do
@@ -71,7 +81,9 @@ for _, slot in ipairs({ 4, 5 }) do
 end
 bags[0][3] = nil
 fire("BAG_UPDATE_DELAYED")
-check("/equip and set items stay: plain Disenchant", macro(), "#showtooltip Disenchant\n/cast Disenchant")
+BoQuartermasterDB.disenchant[500] = true -- worn, a spare in the bags
+put(7, 500, false)
+check("kept after free, absent last", shape(), "200:kept@4 300:kept@5 500:kept@7 100:absent")
 
 -- a failed cast teaches nothing
 put(6, 400, false)

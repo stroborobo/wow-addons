@@ -1,27 +1,28 @@
--- Disenchant macro ("0P Disenchant"), minimal version to test the idea:
---   - Every item this account disenchants goes on a list (by item id). The
---     macro then targets the next item from the bags that is on the list,
---     so each press disenchants one more; with none left it is a plain
---     Disenchant, for picking a new item by hand.
+-- Disenchant list for the window (DisenchantWindow.lua):
+--   - Every item this account disenchants goes on a list (by item id); the
+--     window offers the bag copies of listed items.
 --   - Soulbound copies first, Bind on Equip after (most disenchants are
 --     BoE, so they count).
---   - Left out: items of an equipment set, and items an /equip line of any
---     macro names (Bo's weapon swaps): no bind popup in combat later.
---   - Only bag items: the macro names bag and slot, never an equipped item.
--- /qmde lists the list, /qmde forget <number> takes one off, /qmde clear
--- empties it.
+--   - Kept: items of an equipment set, items an /equip line of any macro
+--     names (Bo's weapon swaps: no bind popup in combat later), and items
+--     worn right now. The window shows them in red.
+--   - Only bag items: the target is bag and slot, never an equipped item.
+-- The macro "0P Disenchant" only opens the window (/qmde); it once carried
+-- "/use <bag> <slot>", which equips the item on a second press mid-cast,
+-- so the addon rewrites any older text.
+-- /qmde opens the window, /qmde list prints the list, /qmde forget <number>
+-- takes one off, /qmde clear empties it.
 --
--- Untested assumptions (Probe topic "disenchant" logs them):
---   - "/cast Disenchant" followed by "/use <bag> <slot>" in one macro
---     disenchants that item (remembered from Classic; not tried in Forever).
---   - The item a Disenchant took is the one whose count went down between
---     the cast's start and the next bag update after it succeeded.
+-- Tested in the game (Probe, 27 Nov): a Disenchant onto bag and slot takes
+-- that item, and the item a cast took is the one whose count went down
+-- between its start and the next bag update.
 local _, ns = ...
 
 local PREFIX = "|cff88ccffQuartermaster:|r "
 local NAME = "0P Disenchant"
 local SPELL = 13262 -- Disenchant (wago.tools SpellName, Forever 71139)
-local ICON = 134400 -- question mark: #showtooltip shows the item
+local ICON = 134400 -- question mark: #showtooltip shows Disenchant
+local BODY = "#showtooltip Disenchant\n/qmde"
 
 local function list()
     BoQuartermasterDB = BoQuartermasterDB or {}
@@ -70,34 +71,89 @@ local function kept()
     return ids, names
 end
 
--- Bag and slot of the next listed item, soulbound first; nil if none.
-local function nextItem()
+-- Items worn right now: a copy in the bags may be the spare.
+local function worn()
+    local ids = {}
+    for slot = 1, 19 do
+        local id = GetInventoryItemID("player", slot)
+        if id then ids[id] = true end
+    end
+    return ids
+end
+
+-- One row per listed item, in the order the macro takes them:
+--   "ok"     in the bags, free to go; bag and slot of the copy to take
+--            (soulbound first)
+--   "kept"   in the bags, but in an equipment set, an /equip line or worn
+--   "absent" not in the bags
+local function rows()
     local wanted = list()
     local ids, names = kept()
-    local best
+    local wearing = worn()
+    local byId = {}
     for bag = 0, NUM_BAG_SLOTS do
         for slot = 1, C_Container.GetContainerNumSlots(bag) do
             local info = C_Container.GetContainerItemInfo(bag, slot)
             local id = info and info.itemID
-            if id and wanted[id] and not ids[id] then
-                local name = C_Item.GetItemNameByID(id)
-                if not (name and names[name:lower()]) then
-                    local candidate = { bag = bag, slot = slot, id = id, bound = info.isBound }
-                    if candidate.bound then return candidate end
-                    best = best or candidate
+            if id and wanted[id] then
+                local row = byId[id]
+                if not row then
+                    row = { id = id, count = 0 }
+                    byId[id] = row
+                end
+                row.count = row.count + (info.stackCount or 1)
+                if not row.bag or (info.isBound and not row.bound) then
+                    row.bag, row.slot, row.bound = bag, slot, info.isBound
                 end
             end
         end
     end
-    return best
+    local result = {}
+    for id in pairs(wanted) do
+        local row = byId[id] or { id = id, count = 0 }
+        local name = C_Item.GetItemNameByID(id)
+        row.name = name
+        if row.count == 0 then
+            row.state = "absent"
+        elseif ids[id] or wearing[id] or (name and names[name:lower()]) then
+            row.state = "kept"
+        else
+            row.state = "ok"
+        end
+        result[#result + 1] = row
+    end
+    local rank = { ok = 1, kept = 2, absent = 3 }
+    table.sort(result, function(a, b)
+        if rank[a.state] ~= rank[b.state] then return rank[a.state] < rank[b.state] end
+        if (a.bound or false) ~= (b.bound or false) then return a.bound == true end
+        return (a.name or "") < (b.name or "")
+    end)
+    return result
 end
 
-local function body()
-    local item = nextItem()
-    if item then
-        return "#showtooltip item:" .. item.id .. "\n/cast Disenchant\n/use " .. item.bag .. " " .. item.slot
+-- Disenchant onto one bag item: a secure button with the spell and the
+-- item as target-bag/target-slot. Blizzard uses the item only while the
+-- spell waits for a target, so a second press mid-cast does nothing; a
+-- macro's "/use <bag> <slot>" would equip the item then.
+function ns.armDisenchant(button, row)
+    if row then
+        button:SetAttribute("type1", "spell")
+        button:SetAttribute("spell1", SPELL)
+        button:SetAttribute("target-bag", row.bag)
+        button:SetAttribute("target-slot", row.slot)
+    else
+        button:SetAttribute("type1", nil)
+        button:SetAttribute("target-bag", nil)
+        button:SetAttribute("target-slot", nil)
     end
-    return "#showtooltip Disenchant\n/cast Disenchant"
+end
+
+function ns.newDisenchantButton(name, parent)
+    local b = CreateFrame("Button", name, parent, "SecureActionButtonTemplate")
+    b:RegisterForClicks("AnyUp")
+    -- act on release for mouse and ConsolePort alike
+    b:SetAttribute("useOnKeyDown", false)
+    return b
 end
 
 local function trim(s) return (s or ""):gsub("%s+$", "") end
@@ -110,14 +166,14 @@ local function update()
         return
     end
     pending = false
+    if ns.refreshDisenchantWindow then ns.refreshDisenchantWindow() end
     local account = GetNumMacros()
     if account == 0 then return end
-    local text = body()
     local index = GetMacroIndexByName(NAME)
     if index and index > 0 then
-        if trim(GetMacroBody(index)) ~= text then EditMacro(index, nil, ICON, text) end
+        if trim(GetMacroBody(index)) ~= BODY then EditMacro(index, nil, ICON, BODY) end
     elseif account < Constants.MacroConsts.MAX_ACCOUNT_MACROS then
-        CreateMacro(NAME, ICON, text, false)
+        CreateMacro(NAME, ICON, BODY, false)
         print(PREFIX .. "created " .. NAME)
     end
 end
@@ -180,6 +236,9 @@ SlashCmdList.BOQUDISENCHANT = function(msg)
     elseif cmd == "clear" then
         BoQuartermasterDB.disenchant = {}
         print(PREFIX .. "disenchant list emptied")
+    elseif cmd == "" and ns.toggleDisenchantWindow then
+        ns.toggleDisenchantWindow()
+        return
     else
         if #ids == 0 then print(PREFIX .. "disenchant list is empty") end
         for i, id in ipairs(ids) do print(PREFIX .. i .. ". " .. (C_Item.GetItemNameByID(id) or id)) end
@@ -188,4 +247,11 @@ SlashCmdList.BOQUDISENCHANT = function(msg)
     update()
 end
 
-ns.disenchantMacroBody = body -- for the smoke test
+
+ns.disenchantRows = rows
+ns.updateDisenchant = update
+function ns.forgetDisenchant(id)
+    list()[id] = nil
+    print(PREFIX .. "disenchant list: - " .. (C_Item.GetItemNameByID(id) or id))
+    update()
+end
