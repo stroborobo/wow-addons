@@ -30,9 +30,11 @@ _G.hooksecurefunc = function(t, name, fn)
     t[name] = function(...) orig(...); fn(...) end
 end
 _G.EventRegistry = { RegisterCallback = function(_, _, fn) callbacks[#callbacks + 1] = fn end }
-_G.C_TradeSkillUI = { GetRecipeInfo = function(id) return recipes[id] and { recipeID = id } end }
+_G.C_TradeSkillUI = { GetRecipeInfo = function(id) return recipes[id] and { recipeID = id, name = recipes[id] } end }
 _G.C_AddOns = { IsAddOnLoaded = function(n) return n == "Blizzard_Professions" end }
 local onEvent
+local realPrint = print
+_G.print = function() end
 _G.CreateFrame = function()
     return { RegisterEvent = function() end, SetScript = function(_, _, fn) onEvent = fn end }
 end
@@ -44,7 +46,7 @@ onEvent(nil, "ADDON_LOADED", "Bo_Stay")
 local failed = false
 local function check(what, want)
     local got = list.selected
-    print((got == want and "ok   " or "FAIL ") .. what .. ": " .. recipes[got])
+    realPrint((got == want and "ok   " or "FAIL ") .. what .. ": " .. recipes[got])
     failed = failed or got ~= want
 end
 
@@ -64,4 +66,4 @@ page:Init({ professionID = PROF })
 check("next opening: the own pick is back", 3)
 assert(BoStayDB.tracker == nil, "tracker state not dropped")
 if failed then os.exit(1) end
-print("ok")
+realPrint("ok")
