@@ -34,11 +34,11 @@ Symlinks `src/*` into each client's `Interface/AddOns`, so edits show up after
   card's included, with counts; Available: other green-or-better weapons
   and armour in the bags; Kept, per copy: the copy an equipment set holds
   and one copy for an `/equip` line unless one is worn, in red, the second
-  press disenchants; Not in bags), listed ones with an X to forget. A tray
-  at the bottom shows every item disenchanting gave since login with what
-  is in the bags now; a new result lights its tile up and "+N" rises from
-  it. Section backgrounds for the tray, for now, to pick in the minimap
-  menu (chosen with `tools/atlas-sheet.py`). A UI
+  press disenchants; Previously: listed, none in the bags), listed ones
+  with an X to forget. A tray at the bottom shows every item
+  disenchanting gave since login with what is in the bags now; a new
+  result lights its tile up and "+N" rises from it (its art chosen with
+  `tools/atlas-sheet.py`). Enchanting's skill bar under the title. A UI
   panel as high as the professions window, beside other windows, closes
   in combat. `/qmde list`, `/qmde forget N` and `/qmde clear` edit
   the list. Tests: `lua tools/disenchant-smoke.lua`,

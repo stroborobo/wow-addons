@@ -75,23 +75,12 @@ test("the tray shows what is in the bags of each result, and the gain", function
     assertTrue(not (f.foot.tiles[2] and f.foot.tiles[2]:IsShown()))
 end)
 
-test("the section backgrounds switch from Bo's stuff menu", function()
+test("the tray has its section art; the menu has no disenchant entries", function()
     local f = frame()
-    local looks = {}
-    for _, e in ipairs(BoStuffMenu) do
-        local i = e.text:match("^Disenchant look (%d+)")
-        if i then looks[tonumber(i)] = e end
-        assertTrue(e.text ~= "Disenchant")
+    assertTrue(f.foot.art:IsShown())
+    for _, e in ipairs(BoStuffMenu or {}) do
+        assertTrue(not e.text:find("Disenchant"))
     end
-    assertEquals(14, #looks)
-    looks[2].func()
-    assertTrue(f.foot.inset:IsShown())
-    looks[3].func()
-    assertTrue(not f.foot.inset:IsShown())
-    assertEquals(C_Texture.GetAtlasInfo("weeklyrewards-background-currency-unlocked") ~= nil, f.foot.art:IsShown())
-    looks[1].func()
-    assertTrue(not f.foot.art:IsShown())
-    assertTrue(f.foot.tiles[1]:IsShown())
 end)
 
 test("forgetting by the X removes the row", function()
@@ -115,4 +104,9 @@ end)
 test("closes when combat starts", function()
     A_Admin.FireEvent("PLAYER_REGEN_DISABLED")
     assertTrue(not frame():IsShown())
+end)
+
+test("Enchanting's skill bar sits under the title", function()
+    local f = frame()
+    assertTrue(f.rank ~= nil)
 end)

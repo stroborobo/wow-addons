@@ -251,7 +251,7 @@ local GROUPS = {
     { state = "ok", title = "Next", color = NORMAL_FONT_COLOR },
     { state = "other", title = "Available", color = NORMAL_FONT_COLOR },
     { state = "kept", title = "Kept: in a set, a macro or worn", color = RED_FONT_COLOR },
-    { state = "absent", title = "Not in bags", color = GRAY_FONT_COLOR },
+    { state = "absent", title = "Previously", color = GRAY_FONT_COLOR },
 }
 
 local function header(f, i)
@@ -271,33 +271,6 @@ local function header(f, i)
 end
 
 -- A big item tile as in the bags: icon, quality frame, count, tooltip.
--- Section backgrounds to pick one in the game (Bo's stuff menu), all in
--- Forever's atlas table (wago.tools UiTextureAtlasMember, 1.60.1.71139),
--- each looked at as a tray preview first.
--- TODO(refactor): keep only the one Bo picks, and drop the menu entries.
-local LOOKS = {
-    { name = "none" },
-    -- the boxes that grouped Rally's choices (45a68b7): Blizzard's inset
-    { name = "Rally inset", inset = true },
-    { name = "weekly rewards", atlas = "weeklyrewards-background-currency-unlocked" },
-    { name = "weekly rewards, gold edge", atlas = "weeklyrewards-background-currency-unlocked", edge = true },
-    { name = "talents bottom bar", atlas = "talents-background-bottombar" },
-    { name = "professions footer", atlas = "professions-specializations-background-footer" },
-    { name = "gamepad footer", atlas = "gamepad-glues-footer-bga" },
-    { name = "quest details footer", atlas = "ui-dialog-new-questdetails-footer" },
-    { name = "inset shadow", atlas = "mountequipment-insetshadow" },
-    { name = "quality pane", atlas = "professions-minimizedview-qualitypane-bg" },
-    { name = "loot roll entry", atlas = "lootroll-itementry-background" },
-    { name = "bronze frame", atlas = "legacy-tree-frame-points-bar-c60-2x" },
-    { name = "stone", atlas = "ui-character-info-stat-stonebg-c60-2x" },
-    { name = "stables footer", atlas = "ui-stables-footer-bg-c60" },
-}
-
-local function lookIndex()
-    local i = BoQuartermasterDB and BoQuartermasterDB.disenchantLook
-    return LOOKS[i] and i or 1
-end
-
 local function newTile(parent)
     local t = CreateFrame("Button", nil, parent)
     t:SetSize(TILE, TILE)
@@ -346,36 +319,22 @@ local function createFooter(f)
     foot:SetHeight(FOOT_H)
     -- "+N" rises above the tray, over the list's last row.
     foot:SetFrameLevel(f:GetFrameLevel() + 20)
+    -- Bo picked this section art and the gold edge from candidates
+    -- (tools/atlas-sheet.py, then in the game, 27 Nov).
     foot.art = foot:CreateTexture(nil, "BACKGROUND")
     foot.art:SetAllPoints()
+    foot.art:SetAtlas("weeklyrewards-background-currency-unlocked")
     -- the gold line under the list's group headers, along the top edge
     foot.edge = foot:CreateTexture(nil, "ARTWORK")
     foot.edge:SetPoint("TOPLEFT") foot.edge:SetPoint("TOPRIGHT")
     foot.edge:SetHeight(1)
     foot.edge:SetColorTexture(NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b, 0.6)
-    foot.inset = CreateFrame("Frame", nil, foot, "InsetFrameTemplate")
-    foot.inset:SetAllPoints()
-    foot.inset:SetFrameLevel(foot:GetFrameLevel()) -- under the tiles
     foot.tiles = {}
     f.foot = foot
 end
 
 local function tileCount(foot)
     return math.max(1, math.floor((foot:GetWidth() - 2 * (PAD - EDGE) + TILE_GAP) / (TILE + TILE_GAP)))
-end
-
-local warned = {}
-local function applyLook(foot)
-    local look = LOOKS[lookIndex()]
-    local found = look.atlas and C_Texture.GetAtlasInfo(look.atlas)
-    if look.atlas and not found and not warned[look.atlas] then
-        warned[look.atlas] = true
-        print(PREFIX .. "atlas " .. look.atlas .. " is missing in this client")
-    end
-    foot.art:SetShown(found ~= nil and found ~= false)
-    if found then foot.art:SetAtlas(look.atlas) end
-    foot.edge:SetShown(look.edge == true)
-    foot.inset:SetShown(look.inset == true)
 end
 
 local function itemCount(id)
@@ -385,7 +344,6 @@ end
 
 local function showResults(f)
     local foot = f.foot
-    applyLook(foot)
     for _, t in ipairs(foot.tiles) do t:Hide() end
     for i, r in ipairs(results) do
         if i > tileCount(foot) then break end
@@ -458,6 +416,52 @@ function refresh()
 end
 ns.refreshDisenchantWindow = refresh
 
+-- Enchanting's skill bar under the title, as on the professions book's
+-- cards: Blizzard's rank bar with the book's settings (Camelot
+-- Blizzard_ProfessionsBookTemplates.xml), fed the way the book feeds it.
+local ENCHANTING = 333 -- skill line
+local RANK_X, RANK_Y = 62, -30 -- right of the portrait, above the inset
+
+local function createRankBar(f)
+    if C_AddOns and not C_AddOns.IsAddOnLoaded("Blizzard_ProfessionsTemplates") then
+        C_AddOns.LoadAddOn("Blizzard_ProfessionsTemplates")
+    end
+    if not (C_XMLUtil and C_XMLUtil.GetTemplateInfo("ProfessionsRankBarTemplate")) then return end
+    local bar = CreateFrame("Frame", nil, f, "ProfessionsRankBarTemplate")
+    bar.overrideBorderAtlas = "Profession-ProgressBar-frame"
+    bar.overrideBackgroundAtlas = "Profession-ProgressBar-BG"
+    bar.overrideWidth = WIDTH - RANK_X - 14
+    bar.overrideFillAnchorLeft = 2
+    bar.overrideMaskRightOffset = -7
+    bar.ownerManagesEvents = true -- the window updates it
+    bar:OnLoad() -- again, now with the settings above
+    bar.ExpansionDropdownButton:Hide()
+    bar:SetPoint("TOPLEFT", f, "TOPLEFT", RANK_X, RANK_Y)
+    f.rank = bar
+end
+
+local function updateRankBar(f)
+    local bar = f.rank
+    if not bar then return end
+    local found
+    for i = 1, 5 do
+        local index = select(i, GetProfessions())
+        if index then
+            local _, _, rank, maxRank, _, _, skillLine, modifier = GetProfessionInfo(index)
+            if skillLine == ENCHANTING then found = { rank, maxRank, modifier } end
+        end
+    end
+    local info = found and C_TradeSkillUI.GetProfessionInfoBySkillLineID(ENCHANTING)
+    bar:SetShown(info ~= nil)
+    if not info then return end
+    -- as the book does: the API may not know the levels outside the
+    -- crafting window
+    if info.skillLevel == 0 and info.maxSkillLevel == 0 then
+        info.skillLevel, info.maxSkillLevel, info.skillModifier = found[1], found[2], found[3]
+    end
+    bar:Update(info)
+end
+
 local function create()
     local f = CreateFrame("Frame", "BoQuDisenchantFrame", UIParent, "ButtonFrameTemplate")
     frame = f
@@ -473,6 +477,7 @@ local function create()
     -- no buttons below the inset, so no empty bar either
     if ButtonFrameTemplate_HideButtonBar then ButtonFrameTemplate_HideButtonBar(f) end
     f:SetPortraitToAsset(C_Spell.GetSpellTexture(SPELL) or 132871)
+    createRankBar(f)
     createCard(f)
     createFooter(f)
     createScroll(f)
@@ -482,6 +487,7 @@ local function create()
     f.empty:SetText("Nothing learned yet. Disenchant an item by hand with the card above: it joins the list.")
     f:SetScript("OnShow", function()
         PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN)
+        updateRankBar(f)
         refresh()
     end)
     f:SetScript("OnHide", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_CLOSE) end)
@@ -528,6 +534,7 @@ local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_REGEN_DISABLED")
 events:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 events:RegisterEvent("CHAT_MSG_LOOT")
+events:RegisterEvent("SKILL_LINES_CHANGED")
 events:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 events:SetScript("OnEvent", function(_, event, a, _, c)
     if event == "PLAYER_REGEN_DISABLED" then
@@ -544,14 +551,7 @@ events:SetScript("OnEvent", function(_, event, a, _, c)
         refresh()
     elseif event == "GET_ITEM_INFO_RECEIVED" then
         refresh()
+    elseif event == "SKILL_LINES_CHANGED" then
+        if frame and frame:IsShown() then updateRankBar(frame) end
     end
 end)
-
-BoStuffMenu = BoStuffMenu or {}
-for i, look in ipairs(LOOKS) do
-    table.insert(BoStuffMenu, { text = "Disenchant look " .. i .. ": " .. look.name, func = function()
-        BoQuartermasterDB = BoQuartermasterDB or {}
-        BoQuartermasterDB.disenchantLook = i
-        refresh()
-    end })
-end
