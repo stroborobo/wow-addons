@@ -22,7 +22,8 @@ local _, ns = ...
 
 local PREFIX = "|cff88ccffQuartermaster:|r "
 local SPELL = 13262
-local WIDTH, HEIGHT = 400, 560
+-- as high as the professions window (Camelot ProfessionsFrame, 594)
+local WIDTH, HEIGHT = 400, 594
 local PAD = 14 -- inside the inset
 local CARD_ICON = 52
 local CARD_H = CARD_ICON + 12
@@ -30,17 +31,20 @@ local CARD_H = CARD_ICON + 12
 -- from frames, and an anchor chain that ends at a text fails ("Cannot
 -- anchor protected frames to regions", BugSack 27 Nov).
 local LIST_TOP = PAD + CARD_H + 12
--- The footer with the last result, docked at the inset's bottom, so the
--- list above never moves when a result comes in.
+-- The footer with the results since login, docked at the inset's bottom,
+-- so the list above never moves when a result comes in.
 local TILE = 40
 local FOOT_H = TILE + 24
-local MAX_TILES = 5
+local TILE_GAP, RUN_GAP = 8, 17 -- a run's divider sits in RUN_GAP
 local ROW_H, HEADER_H, ICON = 36, 24, 30
 local X_SIZE, X_GAP = 28, 10
 local ARM_TIME = 4 -- seconds a red row stays armed
 
 local frame
-local last -- { from = itemID, got = { {link, count} } }
+-- Results since login in runs, newest first: a run sums the disenchants
+-- in a row; any other spell or combat closes it.
+local runs = {} -- { { {id, link, count}, ... }, ... }
+local runOpen = false
 
 local function quality(id)
     local q = C_Item.GetItemQualityByID and C_Item.GetItemQualityByID(id)
@@ -294,44 +298,53 @@ local function createFooter(f)
     line:SetColorTexture(NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b, 0.4)
     foot.title = foot:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     foot.title:SetPoint("TOPLEFT", 2, -2)
-    foot.title:SetText("Last disenchant")
+    foot.title:SetText("Since login")
     foot.none = foot:CreateFontString(nil, "OVERLAY", "GameFontDisable")
     foot.none:SetPoint("BOTTOMLEFT", 2, 14)
-    foot.none:SetText("What a disenchant gives shows here.")
-    foot.from = newTile(foot)
-    foot.from:SetPoint("BOTTOMLEFT", 0, 0)
-    -- an arrow texture: the game font has no arrow character
-    foot.arrow = foot:CreateTexture(nil, "ARTWORK")
-    foot.arrow:SetTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up")
-    foot.arrow:SetSize(28, 28)
-    foot.arrow:SetPoint("LEFT", foot.from, "RIGHT", 4, 0)
-    foot.tiles = {}
-    for i = 1, MAX_TILES do
-        local t = newTile(foot)
-        t:SetPoint("LEFT", i == 1 and foot.arrow or foot.tiles[i - 1], "RIGHT", i == 1 and 4 or 8, 0)
-        foot.tiles[i] = t
-    end
+    foot.none:SetText("What disenchanting gives shows here.")
+    foot.tiles, foot.dividers = {}, {}
     f.foot = foot
 end
 
-local function showLast(f)
-    local foot = f.foot
-    local got = last and last.got or {}
-    foot.none:SetShown(#got == 0)
-    foot.from:SetShown(#got > 0 and last.from ~= nil)
-    foot.arrow:SetShown(#got > 0 and last.from ~= nil)
-    if last and last.from then
-        foot.from.item = last.from
-        showItem(foot.from.icon, last.from, false)
-        foot.from.count:SetText("")
+local function divider(foot, i)
+    local d = foot.dividers[i]
+    if not d then
+        d = foot:CreateTexture(nil, "ARTWORK")
+        d:SetSize(1, TILE)
+        d:SetColorTexture(NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b, 0.6)
+        foot.dividers[i] = d
     end
-    for i, t in ipairs(foot.tiles) do
-        local g = got[i]
-        t:SetShown(g ~= nil)
-        if g then
+    return d
+end
+
+-- Newest run left; older runs follow behind a divider while they fit.
+local function showRuns(f)
+    local foot = f.foot
+    for _, t in ipairs(foot.tiles) do t:Hide() end
+    for _, d in ipairs(foot.dividers) do d:Hide() end
+    foot.none:SetShown(#runs == 0 or #runs[1] == 0)
+    local width = foot:GetWidth()
+    local x, used, dividers = 0, 0, 0
+    for r, run in ipairs(runs) do
+        if r > 1 and #run > 0 then
+            if x + RUN_GAP + TILE > width then break end
+            dividers = dividers + 1
+            local d = divider(foot, dividers)
+            d:SetPoint("BOTTOMLEFT", x + (RUN_GAP - TILE_GAP) / 2 - 1, 0)
+            d:Show()
+            x = x + RUN_GAP - TILE_GAP
+        end
+        for _, g in ipairs(run) do
+            if x + TILE > width then break end
+            used = used + 1
+            local t = foot.tiles[used] or newTile(foot)
+            foot.tiles[used] = t
+            t:SetPoint("BOTTOMLEFT", x, 0)
             t.item = g.link
             showItem(t.icon, g.link, false)
             t.count:SetText(g.count > 1 and tostring(g.count) or "")
+            t:Show()
+            x = x + TILE + TILE_GAP
         end
     end
 end
@@ -342,7 +355,7 @@ function refresh()
     local rows = ns.disenchantRows()
     local first = rows[1] and rows[1].state == "ok" and rows[1] or nil
     showCard(f.card, first)
-    showLast(f)
+    showRuns(f)
     for _, b in ipairs(f.rowPool) do b:Hide() b.x:Hide() end
     for _, h in ipairs(f.headerPool) do h:Hide() end
     wipe(f.placed)
@@ -355,7 +368,7 @@ function refresh()
     for _, g in ipairs(GROUPS) do
         local members = {}
         for _, row in ipairs(rows) do
-            if row.state == g.state and row ~= first then members[#members + 1] = row end
+            if row.state == g.state then members[#members + 1] = row end
         end
         if #members > 0 then
             headers = headers + 1
@@ -400,6 +413,8 @@ local function create()
     f:SetAttribute("UIPanelLayout-area", "left")
     f:SetAttribute("UIPanelLayout-pushable", 5)
     f:SetTitle("Disenchant")
+    -- no buttons below the inset, so no empty bar either
+    if ButtonFrameTemplate_HideButtonBar then ButtonFrameTemplate_HideButtonBar(f) end
     f:SetPortraitToAsset(C_Spell.GetSpellTexture(SPELL) or 132871)
     createCard(f)
     createFooter(f)
@@ -427,8 +442,7 @@ function ns.toggleDisenchantWindow()
     if frame:IsShown() then HideUIPanel(frame) else ShowUIPanel(frame) end
 end
 
--- "Last:": the item a disenchant took (from Disenchant.lua) and the loot
--- lines right after it.
+-- Results: the loot lines right after a disenchant.
 local function lootPattern(fmt)
     local p = fmt:gsub("[%(%)%.%+%-%*%?%[%]%^%$]", "%%%0")
     p = p:gsub("%%s", "(.-)"):gsub("%%d", "(%%d+)")
@@ -442,9 +456,14 @@ local LOOT_ONE = lootPattern(LOOT_ITEM_SELF or "You receive loot: %s.")
 local LOOT_WINDOW = 5 -- seconds after the cast that count as its loot
 
 local castAt
-function ns.disenchanted(id)
-    if last then last.from = id end
-    refresh()
+
+local function addLoot(link, count)
+    local run = runs[1]
+    local id = tonumber(link:match("item:(%d+)"))
+    for _, g in ipairs(run) do
+        if g.id == id then g.count = g.count + count return end
+    end
+    run[#run + 1] = { id = id, link = link, count = count }
 end
 
 local events = CreateFrame("Frame")
@@ -455,18 +474,22 @@ events:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 events:SetScript("OnEvent", function(_, event, a, _, c)
     if event == "PLAYER_REGEN_DISABLED" then
         -- Combat locks secure buttons: close before the lock sets in.
+        runOpen = false
         if frame and frame:IsShown() then HideUIPanel(frame) end
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
         if c == SPELL then
             castAt = GetTime()
-            last = { got = {} }
+            if not runOpen then table.insert(runs, 1, {}) end
+            runOpen = true
+        else
+            runOpen = false
         end
     elseif event == "CHAT_MSG_LOOT" then
-        if not castAt or GetTime() - castAt > LOOT_WINDOW or not last then return end
+        if not castAt or GetTime() - castAt > LOOT_WINDOW or not runs[1] then return end
         local link, count = a:match(LOOT_MULTI)
         if not link then link, count = a:match(LOOT_ONE), 1 end
         if not link then return end
-        table.insert(last.got, { link = link, count = tonumber(count) or 1 })
+        addLoot(link, tonumber(count) or 1)
         refresh()
     elseif event == "GET_ITEM_INFO_RECEIVED" then
         refresh()

@@ -256,7 +256,6 @@ frame:SetScript("OnEvent", function(_, event, _, _, spellID)
             local now = counts()
             for id, n in pairs(before) do
                 if (now[id] or 0) < n then
-                    if ns.disenchanted then ns.disenchanted(id) end
                     if not list()[id] then
                         list()[id] = true
                         print(PREFIX .. "disenchant list: + " .. (C_Item.GetItemNameByID(id) or id))
