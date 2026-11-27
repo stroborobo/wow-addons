@@ -177,10 +177,11 @@ enabled in `.claude/settings.json`).
 
 `patches/` holds local fixes to third-party addons, as unified diffs against
 the addon folder (`patch -p1 -d <AddOns>`). An addon manager update overwrites
-them, so the patched addon is taken out of it.
+them, so the patched addon is taken out of it. Patches to addons whose license
+forbids redistribution stay local: they are gitignored and not in this repo.
 
-- `opie-forever-gamepad.patch`: OPie 8.10.2 on Forever, two fixes for rings
-  on the gamepad camera stick:
+- `opie-forever-gamepad.patch` (local only; OPie is "All rights reserved"):
+  OPie 8.10.2 on Forever, two fixes for rings on the gamepad camera stick:
   - The camera stick still turned the camera, because Forever ignores OPie's
     camera-speed CVar writes; OPie now also swallows the stick's events, as
     it already does for the left stick.
@@ -188,3 +189,9 @@ them, so the patched addon is taken out of it.
     OPie's secure code uses the stick only while the cursor sits exactly at
     its centered position, and on Forever it sat at y=0.600386 instead of
     0.6; the tolerance is now about one pixel.
+
+## License
+
+ISC, see `LICENSE`. Exception: the data tables in
+`src/Bo_Quartermaster/Connoisseur/` are MIT, by Gogo1951 (see the `LICENSE`
+there).

@@ -4,3 +4,6 @@
 .wow-ui-source
 .wow-resources
 testdata/
+
+# third-party patches whose license forbids redistribution
+patches/opie-*.patch
