@@ -656,7 +656,7 @@ local WATCH = {
     lfg = true,      -- blocked LFG searches and the input right before
     recipe = false,  -- Stay's recipe memory after an asked-for recipe (answered 27 Nov)
     chat = true,     -- sender flags (newcomer, guide, GM) and whether Tea marks them
-    disenchant = true, -- Quartermaster's disenchant macro: which item a cast took, errors
+    disenchant = true, -- Zap's disenchant macro: which item a cast took, errors
     cursor = false,    -- ConsolePort's cursor and the disenchant window (answered 27 Nov)
     rankbar = false,   -- the disenchant window's skill bar didn't show (answered 27 Nov)
     deskill = true,    -- which disenchants still raise Enchanting, by item level
@@ -881,7 +881,7 @@ ns.add("watch", function()
         end
         local function listSize()
             local n = 0
-            for _ in pairs(BoQuartermasterDB and BoQuartermasterDB.disenchant or {}) do n = n + 1 end
+            for _ in pairs(BoZapDB and BoZapDB.list or {}) do n = n + 1 end
             return "list: " .. n
         end
         local casting = false
@@ -910,7 +910,7 @@ ns.add("watch", function()
         -- visible and its anchoring isn't restricted (Stack.lua checkVisible);
         -- logged right at ShowUIPanel and after, for both windows.
         local log = topic("cursor")
-        local WATCHED = { BoQuDisenchantFrame = true, BoRallyFrame = true }
+        local WATCHED = { BoZapFrame = true, BoRallyFrame = true }
         local function state(f, when)
             local db = ConsolePort and ConsolePort.GetData and ConsolePort:GetData()
             local names = {}
@@ -987,7 +987,7 @@ ns.add("watch", function()
     if WATCH.rankbar then
         local log = topic("rankbar")
         hooksecurefunc("ShowUIPanel", function(f)
-            if not (f and f.GetName and f:GetName() == "BoQuDisenchantFrame") then return end
+            if not (f and f.GetName and f:GetName() == "BoZapFrame") then return end
             C_Timer.After(0.5, function()
                 local bar = f.rank
                 local lines = {}

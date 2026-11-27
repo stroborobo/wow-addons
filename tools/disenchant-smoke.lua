@@ -1,4 +1,4 @@
--- Quartermaster's disenchant list against fake bags: learns from a
+-- Zap's disenchant list against fake bags: learns from a
 -- Disenchant cast, orders the rows (free soulbound first, then kept: set,
 -- /equip, worn; then absent), and rewrites the macro to open the window.
 -- Usage: direnv exec . lua tools/disenchant-smoke.lua   (exit 0 ok, 1 failed)
@@ -34,15 +34,15 @@ _G.IsPlayerSpell = function() return true end
 _G.InCombatLockdown = function() return false end
 _G.GetInventoryItemID = function(_, slot) return slot == 1 and 500 or nil end
 _G.print = function() end
-_G.BoQuartermasterDB = {}
+_G.BoZapDB = { list = {} }
 local onEvent
 _G.CreateFrame = function()
     return { RegisterEvent = function() end, RegisterUnitEvent = function() end,
         SetScript = function(_, _, fn) onEvent = fn end }
 end
 _G.SlashCmdList = {}
-local ns = { enabled = function() return true end }
-assert(loadfile("src/Bo_Quartermaster/Disenchant.lua"))("Bo_Quartermaster", ns)
+local ns = { enabled = function() return true end, db = function() return BoZapDB end }
+assert(loadfile("src/Bo_Zap/Zap.lua"))("Bo_Zap", ns)
 local function fire(event, ...) onEvent(nil, event, ...) end
 local function macro() return macros[GetMacroIndexByName("0P Disenchant")].body end
 local function shape()
@@ -62,7 +62,7 @@ end
 
 put(1, 100, false); put(2, 100, true); put(3, 100, false); put(4, 200, false); put(5, 300, false)
 fire("PLAYER_ENTERING_WORLD")
-check("old macro text rewritten", macro(), "#showtooltip Disenchant\n/qmde")
+check("old macro text rewritten", macro(), "#showtooltip Disenchant\n/zap")
 check("nothing learned: no rows", shape(), "")
 
 -- a robe disenchanted by hand
@@ -70,7 +70,7 @@ fire("UNIT_SPELLCAST_START", "player", "g", 13262)
 fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 13262)
 bags[0][1] = nil
 fire("BAG_UPDATE_DELAYED")
-check("learned the robe", BoQuartermasterDB.disenchant[100], true)
+check("learned the robe", BoZapDB.list[100], true)
 check("robe row, soulbound copy first", shape(), "100:ok@2")
 
 bags[0][2] = nil
@@ -87,7 +87,7 @@ for _, slot in ipairs({ 4, 5 }) do
 end
 bags[0][3] = nil
 fire("BAG_UPDATE_DELAYED")
-BoQuartermasterDB.disenchant[500] = true -- worn, a spare in the bags
+BoZapDB.list[500] = true -- worn, a spare in the bags
 put(7, 500, false)
 -- worn (500): the worn copy isn't in the bags, the bag copy is free
 check("kept per copy: macro and set copies stay, worn item's spare goes",
@@ -104,7 +104,7 @@ fire("UNIT_SPELLCAST_START", "player", "g", 13262)
 fire("UNIT_SPELLCAST_FAILED", "player", "g", 13262)
 bags[0][6] = nil
 fire("BAG_UPDATE_DELAYED")
-check("failed cast not learned", BoQuartermasterDB.disenchant[400], nil)
+check("failed cast not learned", BoZapDB.list[400], nil)
 
 -- not listed: a green armour piece shows as "other", green cloth not at all
 bags[0][8] = { itemID = 600, quality = 2 }
@@ -113,8 +113,20 @@ check("unlisted green armour offered", shape():match("600:other@8") ~= nil, true
 check("trade goods not offered", shape():match("700") == nil, true)
 bags[0][8], bags[0][3] = nil, nil
 
-SlashCmdList.BOQUDISENCHANT("forget 1")
-check("forget the first entry", BoQuartermasterDB.disenchant[100], nil)
+SlashCmdList.BOZAP("forget 1")
+check("forget the first entry", BoZapDB.list[100], nil)
+
+-- Options.lua: the list Quartermaster kept moves over once; its copy stays.
+_G.CopyTable = function(t) local c = {} for k, v in pairs(t) do c[k] = v end return c end
+_G.BoQuartermasterDB = { disenchant = { [7] = true } }
+_G.BoZapDB = nil
+local opts = {}
+assert(loadfile("src/Bo_Zap/Options.lua"))("Bo_Zap", opts)
+check("Quartermaster's list moved over", opts.db().list[7], true)
+opts.db().list[8] = true
+check("Quartermaster's copy untouched", BoQuartermasterDB.disenchant[8], nil)
+BoQuartermasterDB.disenchant[9] = true
+check("moves only once", opts.db().list[9], nil)
 
 if failed then os.exit(1) end
 io.write("ok\n")
