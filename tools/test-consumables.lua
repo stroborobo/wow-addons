@@ -27,6 +27,7 @@ C_UnitAuras = { GetAuraDataByIndex=function(_,i) if fed and i==1 then return fed
 C_Item = { GetItemInfo=function(id) return nil,nil,nil,nil,1 end }
 UnitLevel=function() return 60 end
 UnitName=function() return "Tester" end
+UnitGUID=function() return "Player-1-TEST" end
 GetRealmName=function() return "Realm" end
 local class, enchanted = "WARRIOR", {}
 UnitClass=function() return "Warrior", class end
@@ -52,7 +53,7 @@ C_Timer={After=function() end}
 CreateFrame=function() return setmetatable({}, {__index=function() return function() end end}) end
 EventUtil={ContinueOnAddOnLoaded=function() end}
 local ns = {}
-for _, f in ipairs{"Connoisseur/Food-and-Water.lua","Connoisseur/Potions.lua","Connoisseur/Healthstones.lua","Connoisseur/Mana-Gems.lua","Connoisseur/Bandages.lua","Connoisseur/Well-Fed-Buffs.lua","Consumables.lua"} do
+for _, f in ipairs{"Connoisseur/Food-and-Water.lua","Connoisseur/Potions.lua","Connoisseur/Healthstones.lua","Connoisseur/Mana-Gems.lua","Connoisseur/Bandages.lua","Connoisseur/Well-Fed-Buffs.lua","Store.lua","Consumables.lua"} do
   assert(loadfile(dir.."/"..f))("Bo_Quartermaster", ns)
 end
 local function check(name, want)
@@ -151,6 +152,13 @@ bags[0] = { {itemID=2836,stackCount=1} }; macros = {}; ns.updateConsumables()
 check("0C Weapon", "#showtooltip item:2863\n/run BoQuCraft(2665)")
 recipes = {}; macros = {}; ns.updateConsumables()
 assert(not macros["0C Weapon"]:find("/run"), "unknown recipe: no craft")
+-- the reagent sits in the reagent bag (Forever has one, bag 5): still craft
+_G.NUM_REAGENTBAG_SLOTS = 1
+_G.NUM_TOTAL_EQUIPPED_BAG_SLOTS = 1 -- NUM_BAG_SLOTS (0 here) + the reagent bag
+recipes = { [2665] = true }
+bags[0] = {}; bags[1] = { {itemID=2836,stackCount=14} }; macros = {}; ns.updateConsumables()
+check("0C Weapon", "#showtooltip item:2863\n/run BoQuCraft(2665)")
+bags[1] = nil
 -- secret auras raise an error: no macro changes, no error, retry later
 C_UnitAuras.GetAuraDataByIndex = function() error("Auras cannot be accessed when secret") end
 macros = {}; ns.updateConsumables()

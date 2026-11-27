@@ -144,11 +144,13 @@ local function isLocked(bag, slot)
     return false
 end
 
--- Item id -> count over the backpack and the bags, and the first item that
--- can be opened.
+-- Item id -> count over the backpack, the bags and the reagent bag, and the
+-- first item that can be opened. Forever has a reagent bag after the bags
+-- (NUM_TOTAL_EQUIPPED_BAG_SLOTS); stones' reagents land there, and a scan
+-- up to NUM_BAG_SLOTS never saw them (Probe topic craft, 27 Nov).
 local function bagContents()
     local counts, openable = {}, nil
-    for bag = 0, NUM_BAG_SLOTS do
+    for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS do
         for slot = 1, C_Container.GetContainerNumSlots(bag) do
             local info = C_Container.GetContainerItemInfo(bag, slot)
             if info and info.itemID then
