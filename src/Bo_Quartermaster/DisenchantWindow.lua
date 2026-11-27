@@ -517,6 +517,8 @@ local function createRankBar(f)
     f.rank = bar
 end
 
+local enchantingInfo -- the API's last answer for Enchanting
+
 local function updateRankBar(f)
     local bar = f.rank
     if not bar then return end
@@ -530,16 +532,17 @@ local function updateRankBar(f)
     end
     bar:SetShown(found ~= nil)
     if not found then return end
-    -- Without the API's table the bar still works from the spell book's
-    -- numbers; it only lacks Enchanting's own fill art.
-    local info = C_TradeSkillUI.GetProfessionInfoBySkillLineID
+    -- The API's table brings Enchanting's fill art. While a crafting
+    -- window is open it answers for that profession whatever line is asked
+    -- (Tailoring, seen 27 Nov), so keep its last answer for Enchanting;
+    -- without one the bar shows Blizzard's default fill.
+    local asked = C_TradeSkillUI.GetProfessionInfoBySkillLineID
         and C_TradeSkillUI.GetProfessionInfoBySkillLineID(ENCHANTING)
-        or { professionName = found[4], skillLevel = 0, maxSkillLevel = 0 }
-    -- as the book does: the API may not know the levels outside the
-    -- crafting window
-    if info.skillLevel == 0 and info.maxSkillLevel == 0 then
-        info.skillLevel, info.maxSkillLevel, info.skillModifier = found[1], found[2], found[3]
-    end
+    if asked and asked.professionName == found[4] then enchantingInfo = asked end
+    local info = CopyTable(enchantingInfo or { professionName = found[4] })
+    -- the levels from the spell book: current, and known outside the
+    -- crafting window too
+    info.skillLevel, info.maxSkillLevel, info.skillModifier = found[1], found[2], found[3]
     bar:Update(info)
 end
 
