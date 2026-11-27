@@ -20,6 +20,11 @@ Symlinks `src/*` into each client's `Interface/AddOns`, so edits show up after
 
 ## Addons
 
+- **Core**: shared code, a dependency of the addons that use it (`##
+  Dependencies: Bo_Core`): windows as UI panels (`BoCore.panel`), scroll
+  lists for the controller (`BoCore.scrollList`), the Bo's stuff options
+  page (`BoCore.settingsSection`, `BoCore.booleanSetting`). Kept small: a
+  bug here breaks every addon on it. No section on the options page.
 - **Hush**: mutes target change/loss sounds and the big cat idle yawn.
 - **Quartermaster** (Forever, working title): one macro per class spell, created as soon as the
   character knows it (up to level 10 as account macros, above as character
@@ -27,8 +32,8 @@ Symlinks `src/*` into each client's `Interface/AddOns`, so edits show up after
   macros whose name is in its generated `Data.lua`
   (`data/forever-spells/make-macros.py`); `/qm` reruns it and lists
   class spells it doesn't handle.
-  Disenchant window (draft; `/qmde` or the macro `0P Disenchant`):
-  learns every item you disenchant. A glowing card disenchants the next
+- **Zap** (Forever, draft; `/zap` or the macro `0P Disenchant`): the
+  disenchant window, learns every item you disenchant. A glowing card disenchants the next
   bag copy (soulbound first), or with nothing ready starts Disenchant to
   pick an item by hand; below, the rest in groups (Next: listed ones, the
   card's included, with counts; Available: other green-or-better weapons
@@ -40,9 +45,9 @@ Symlinks `src/*` into each client's `Interface/AddOns`, so edits show up after
   result lights its tile up and "+N" rises from it (its art chosen with
   `tools/atlas-sheet.py`). Enchanting's skill bar under the title. A UI
   panel as high as the professions window, beside other windows, closes
-  in combat. `/qmde list`, `/qmde forget N` and `/qmde clear` edit
-  the list. Tests: `lua tools/disenchant-smoke.lua`,
-  `tools/sim.sh --test Bo_Quartermaster`.
+  in combat. `/zap list`, `/zap forget N` and `/zap clear` edit
+  the list; the list Quartermaster kept moves over once. Tests: `lua tools/disenchant-smoke.lua`,
+  `tools/sim.sh --test Bo_Zap`.
 - **Diva** (Forever): chat by voice and controller. macOS dictation types,
   Diva picks the channel from a keyword at the start ("party, ...",
   "whisper Kaal ...", "reply ..."), follows your group, and opens or sends the
@@ -70,7 +75,8 @@ Symlinks `src/*` into each client's `Interface/AddOns`, so edits show up after
   yourself with roles, play style and newcomers; the activities
   you listed last are ticked again. Own buttons only, no dropdowns. Opens
   with `/rally` or a key binding (category "Rally"). No comment: Blizzard's
-  comment box refuses addon text, so Custom is left out.
+  comment box refuses addon text, so Custom is left out. Test:
+  `tools/sim.sh --test Bo_Rally`.
 - **Reflex** (Forever): if this, then that. Situations (fishing, in combat,
   dead) are joined to actions (change sound or other console variables and
   put them back afterwards, switch the minimap tracking on again) by rules,
@@ -134,12 +140,27 @@ in the login `GetRealmName` is still empty. Quartermaster's
 `ns.characterStore` (`src/Bo_Quartermaster/Store.lua`) shows the pattern,
 including moving entries from old name-realm keys.
 
-Own windows are made for the controller: register them with ConsolePort's
-cursor (`ConsolePort:AddInterfaceCursorFrame`), close them on Escape (name in
-`UISpecialFrames`), and never use Blizzard dropdowns (`Blizzard_Menu`):
-ConsolePort clicks their items by running the script from addon code, which
-taints what they set. Its click on an ordinary button counts as a hardware
-event.
+Own windows are made for the controller and look like Blizzard's:
+
+- Build them with `BoCore.panel` (`src/Bo_Core/Core.lua`). It holds what a
+  tool can: a UI panel the panel manager places on the left beside other
+  windows and closes on Escape (layout as frame attributes, never written
+  into `UIPanelWindows`, which would taint it), the character window's
+  sounds, ConsolePort's cursor (`ConsolePort:AddInterfaceCursorFrame`), and
+  for windows with secure buttons (`secure = true`): never open in combat,
+  close when it starts. Add behaviour with `HookScript`, not `SetScript`.
+- Lists scroll with `BoCore.scrollList`: rows scrolled out above hide, so
+  the cursor doesn't stop on a sliver of one.
+- One cursor stop per row, on a grid the d-pad can step through (shared
+  column centres); no interactive widgets inside a row.
+- Never Blizzard dropdowns (`Blizzard_Menu`): ConsolePort clicks their
+  items by running the script from addon code, which taints what they set.
+  Its click on an ordinary button counts as a hardware event, so use own
+  buttons.
+- The look of the nearest Blizzard window: its templates and atlases,
+  picked with `tools/atlas-sheet.py` and then judged in the game; readable
+  text through Glam where Blizzard's is hard to read.
+- English text, with the usual WoW words.
 
 `tools/sim.sh` runs [wow-ui-sim](https://github.com/Osso/wow-ui-sim) natively
 from its macOS release; it only reads the install and writes SavedVariables to
