@@ -995,7 +995,7 @@ local WATCH = {
     food = true,     -- Quartermaster's food macro after Well Fed ends
     tracking = true, -- Reflex's tracking restore after death
     lfg = true,      -- blocked LFG searches and the input right before
-    recipe = true,   -- Stay's recipe memory after an asked-for recipe (stone macro)
+    recipe = false,  -- Stay's recipe memory after an asked-for recipe (answered 27 Nov)
 }
 local WATCH_MAX = 200
 local WELL_FED_ICONS = { [136000] = true, [133943] = true }
