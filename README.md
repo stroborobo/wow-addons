@@ -27,6 +27,10 @@ Symlinks `src/*` into each client's `Interface/AddOns`, so edits show up after
   macros whose name is in its generated `Data.lua`
   (`data/forever-spells/make-macros.py`); `/qm` reruns it and lists
   class spells it doesn't handle.
+  `0P Disenchant` (draft): learns every item you disenchant and then
+  targets the next bag copy of a listed item, soulbound first, leaving
+  equipment set and `/equip` items alone; `/qmde` lists, `/qmde forget N`
+  and `/qmde clear` edit the list. Test: `lua tools/disenchant-smoke.lua`.
 - **Diva** (Forever): chat by voice and controller. macOS dictation types,
   Diva picks the channel from a keyword at the start ("party, ...",
   "whisper Kaal ...", "reply ..."), follows your group, and opens or sends the

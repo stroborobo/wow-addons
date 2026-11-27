@@ -15,5 +15,6 @@ Connoisseur/Well-Fed-Buffs.lua
 Store.lua
 Data.lua
 Consumables.lua
+Disenchant.lua
 Toggles.lua
 Quartermaster.lua

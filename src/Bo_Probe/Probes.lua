@@ -997,6 +997,7 @@ local WATCH = {
     lfg = true,      -- blocked LFG searches and the input right before
     recipe = false,  -- Stay's recipe memory after an asked-for recipe (answered 27 Nov)
     chat = true,     -- sender flags (newcomer, guide, GM) and whether Tea marks them
+    disenchant = true, -- Quartermaster's disenchant macro: which item a cast took, errors
 }
 local WATCH_MAX = 200
 local WELL_FED_ICONS = { [136000] = true, [133943] = true }
@@ -1194,6 +1195,52 @@ ns.add("watch", function()
                 local cf = _G[frameName]
                 if cf and cf.historyBuffer then hooksecurefunc(cf.historyBuffer, "PushFront", pushed(frameName)) end
             end
+        end)
+    end
+    if WATCH.disenchant then
+        local log = topic("disenchant")
+        local SPELL = 13262
+        local function locked()
+            local out = {}
+            for bag = 0, NUM_BAG_SLOTS do
+                for slot = 1, C_Container.GetContainerNumSlots(bag) do
+                    local info = C_Container.GetContainerItemInfo(bag, slot)
+                    if info and info.isLocked then
+                        out[#out + 1] = bag .. "/" .. slot .. " " .. tostring(info.itemID)
+                            .. (info.isBound and " bound" or " unbound")
+                    end
+                end
+            end
+            return "locked: " .. (#out > 0 and table.concat(out, ", ") or "none")
+        end
+        local function macro()
+            local body = macroBody("0P Disenchant")
+            return "macro: " .. (body and body:gsub("\n", " | ") or "nil")
+        end
+        local function listSize()
+            local n = 0
+            for _ in pairs(BoQuartermasterDB and BoQuartermasterDB.disenchant or {}) do n = n + 1 end
+            return "list: " .. n
+        end
+        local casting = false
+        local function cast(event, unit, _, spellID)
+            if spellID ~= SPELL then return end
+            casting = event == "UNIT_SPELLCAST_START" or event == "UNIT_SPELLCAST_SENT"
+            log(event, locked(), macro(), listSize())
+        end
+        on("UNIT_SPELLCAST_SENT", function(event, unit, _, _, spellID) cast(event, unit, nil, spellID) end, "player")
+        for _, event in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_SUCCEEDED",
+            "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED" }) do
+            on(event, cast, "player")
+        end
+        -- "Item must be in your bags" and the like, while a Disenchant is up
+        on("UI_ERROR_MESSAGE", function(event, _, message)
+            if casting or (SpellIsTargeting and SpellIsTargeting()) then log(event, tostring(message)) end
+        end)
+        local lastBody
+        on("UPDATE_MACROS", function(event)
+            local m = macro()
+            if m ~= lastBody then lastBody = m; log(event, m, listSize()) end
         end)
     end
 end)

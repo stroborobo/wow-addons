@@ -1,0 +1,88 @@
+-- Quartermaster's disenchant macro against fake bags: learns from a
+-- Disenchant cast, targets the next listed bag item (soulbound first),
+-- leaves equipment set and /equip items alone, plain Disenchant when none.
+-- Usage: direnv exec . lua tools/disenchant-smoke.lua   (exit 0 ok, 1 failed)
+
+local bags = { [0] = {} }
+local function put(slot, id, bound) bags[0][slot] = { itemID = id, isBound = bound } end
+_G.NUM_BAG_SLOTS = 0
+_G.C_Container = {
+    GetContainerNumSlots = function(bag) return bag == 0 and 8 or 0 end,
+    GetContainerItemInfo = function(bag, slot) return bags[bag] and bags[bag][slot] end,
+}
+local names = { [100] = "Brown Linen Robe", [200] = "Rusty Sword", [300] = "Set Helm" }
+_G.C_Item = { GetItemNameByID = function(id) return names[id] end }
+_G.C_EquipmentSet = {
+    GetEquipmentSetIDs = function() return { 1 } end,
+    GetItemIDs = function() return { [1] = 300 } end,
+}
+local macros = { { name = "Weapons", body = "/equip [combat] Rusty Sword" } }
+_G.Constants = { MacroConsts = { MAX_ACCOUNT_MACROS = 120 } }
+_G.GetNumMacros = function() return #macros, 0 end
+_G.GetMacroBody = function(i) return macros[i] and macros[i].body end
+_G.GetMacroIndexByName = function(n) for i, m in ipairs(macros) do if m.name == n then return i end end return 0 end
+_G.EditMacro = function(i, _, _, text) macros[i].body = text end
+_G.CreateMacro = function(n, _, text) macros[#macros + 1] = { name = n, body = text } end
+_G.IsPlayerSpell = function() return true end
+_G.InCombatLockdown = function() return false end
+_G.print = function() end
+_G.BoQuartermasterDB = {}
+local onEvent
+_G.CreateFrame = function()
+    return { RegisterEvent = function() end, RegisterUnitEvent = function() end,
+        SetScript = function(_, _, fn) onEvent = fn end }
+end
+_G.SlashCmdList = {}
+local ns = { enabled = function() return true end }
+assert(loadfile("src/Bo_Quartermaster/Disenchant.lua"))("Bo_Quartermaster", ns)
+local function fire(event, ...) onEvent(nil, event, ...) end
+local function macro() return macros[GetMacroIndexByName("0P Disenchant")].body end
+
+local failed = false
+local function check(what, got, want)
+    io.write((got == want and "ok   " or "FAIL ") .. what .. "\n")
+    if got ~= want then io.write("  got:  " .. tostring(got) .. "\n  want: " .. tostring(want) .. "\n") end
+    failed = failed or got ~= want
+end
+
+put(1, 100, false); put(2, 100, true); put(3, 100, false); put(4, 200, false); put(5, 300, false)
+fire("PLAYER_ENTERING_WORLD")
+check("nothing learned: plain Disenchant", macro(), "#showtooltip Disenchant\n/cast Disenchant")
+
+-- a robe disenchanted by hand
+fire("UNIT_SPELLCAST_START", "player", "g", 13262)
+fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 13262)
+bags[0][1] = nil
+fire("BAG_UPDATE_DELAYED")
+check("learned the robe", BoQuartermasterDB.disenchant[100], true)
+check("next robe, soulbound first", macro(), "#showtooltip item:100\n/cast Disenchant\n/use 0 2")
+
+bags[0][2] = nil
+fire("BAG_UPDATE_DELAYED")
+check("then the BoE robe", macro(), "#showtooltip item:100\n/cast Disenchant\n/use 0 3")
+
+-- sword and helm disenchanted once each by hand: on the list, but kept
+for _, slot in ipairs({ 4, 5 }) do
+    fire("UNIT_SPELLCAST_START", "player", "g", 13262)
+    fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 13262)
+    local copy = bags[0][slot]; bags[0][slot] = nil
+    fire("BAG_UPDATE_DELAYED")
+    bags[0][slot] = copy -- another copy in the bags
+end
+bags[0][3] = nil
+fire("BAG_UPDATE_DELAYED")
+check("/equip and set items stay: plain Disenchant", macro(), "#showtooltip Disenchant\n/cast Disenchant")
+
+-- a failed cast teaches nothing
+put(6, 400, false)
+fire("UNIT_SPELLCAST_START", "player", "g", 13262)
+fire("UNIT_SPELLCAST_FAILED", "player", "g", 13262)
+bags[0][6] = nil
+fire("BAG_UPDATE_DELAYED")
+check("failed cast not learned", BoQuartermasterDB.disenchant[400], nil)
+
+SlashCmdList.BOQUDISENCHANT("forget 1")
+check("forget the first entry", BoQuartermasterDB.disenchant[100], nil)
+
+if failed then os.exit(1) end
+io.write("ok\n")
