@@ -564,7 +564,7 @@ local window = BoCore.panel({
     height = HEIGHT,
     pushable = 5,
     secure = true,
-    combatText = PREFIX .. "the disenchant window opens after combat",
+    combatText = PREFIX .. "not in combat",
     build = build,
 })
 

@@ -1,0 +1,51 @@
+-- A scrolled list for the controller. ConsolePort's cursor also picks a row
+-- scrolled up out of sight but for a sliver, instead of the controls above
+-- (Bo, 25 Nov): rows above the top hide once their middle is out of sight.
+-- Rows at the bottom stay: the cursor scrolls down by reaching the partly
+-- visible one.
+--
+-- opts.entries: function returning the rows placed now, each
+--   { widget = frame, y = offset from the content's top, h = height or nil
+--   for the widget's own }.
+-- opts.onClip: function(entry, shown), optional, after a row is shown or
+--   hidden (for widgets that go with it).
+-- Returns scroll, content. The caller places the scroll frame (its bar sits
+-- 8 to the right, inside 24 more), sets the content's width and height, and
+-- calls BoCore.clipRows(scroll) after placing rows.
+function BoCore.scrollList(parent, opts)
+    -- Without entries clipRows would do nothing, and rows scrolled out above
+    -- would quietly stay in the cursor's way.
+    if type(opts) ~= "table" or type(opts.entries) ~= "function" then
+        error("BoCore.scrollList: opts.entries must be a function returning the rows placed now", 2)
+    end
+    local scroll = CreateFrame("ScrollFrame", nil, parent, "ScrollFrameTemplate")
+    -- The template hangs its bar outside the frame; keep it inside.
+    if scroll.ScrollBar then
+        scroll.ScrollBar:ClearAllPoints()
+        scroll.ScrollBar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 8, 0)
+        scroll.ScrollBar:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", 8, 0)
+    end
+    local content = CreateFrame("Frame", nil, scroll)
+    content:SetSize(1, 1)
+    scroll:SetScrollChild(content)
+    scroll.boEntries, scroll.boOnClip = opts.entries, opts.onClip
+    scroll:HookScript("OnVerticalScroll", BoCore.clipRows)
+    scroll:HookScript("OnSizeChanged", BoCore.clipRows)
+    return scroll, content
+end
+
+function BoCore.clipRows(scroll)
+    local rows = scroll.boEntries and scroll.boEntries()
+    if not rows then return end
+    local top = scroll:GetVerticalScroll()
+    -- secure rows can't show or hide in combat
+    local locked = InCombatLockdown()
+    for _, row in ipairs(rows) do
+        local w = row.widget
+        if not (locked and w:IsProtected()) then
+            local shown = row.y + (row.h or w:GetHeight()) / 2 >= top
+            w:SetShown(shown)
+            if scroll.boOnClip then scroll.boOnClip(row, shown) end
+        end
+    end
+end

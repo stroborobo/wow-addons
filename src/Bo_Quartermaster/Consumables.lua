@@ -471,10 +471,6 @@ local function body(m, ids, counts, last, known)
     return itemBody(m, ids, counts, last), ICON
 end
 
-local function trim(s)
-    return (s or ""):gsub("%s+$", "")
-end
-
 local pending, queued, retrying = false, false, false
 local iconSet = {} -- macro name -> icon written this session
 
@@ -508,20 +504,14 @@ local function update()
         -- reaches the error handler (BugGrabber).
         local ok, ids = xpcall(function() return pick(m.kind, counts, fed, openable, eating) end, geterrorhandler())
         local text, icon = body(m, ok and ids or {}, counts, last, known)
-        local index = GetMacroIndexByName(m.name)
-        if index and index > 0 then
-            -- A fixed icon from an earlier version would hide the item, so
-            -- each session sets the icon once, and again when it changes.
-            if trim(GetMacroBody(index)) ~= text or iconSet[m.name] ~= icon then
-                EditMacro(index, nil, icon, text)
-                iconSet[m.name] = icon
-            end
-        elseif account < Constants.MacroConsts.MAX_ACCOUNT_MACROS then
-            CreateMacro(m.name, icon, text, false)
-            iconSet[m.name] = icon
-            account = account + 1
+        -- A fixed icon from an earlier version would hide the item, so
+        -- each session sets the icon once, and again when it changes.
+        local status, reason = BoCore.ensureMacro({ name = m.name, body = text, icon = icon,
+            rewrite = iconSet[m.name] ~= icon })
+        if status == "created" or status == "updated" then iconSet[m.name] = icon end
+        if status == "created" then
             print(PREFIX .. "created " .. m.name)
-        else
+        elseif reason == "no free slot" then
             print(PREFIX .. "|cffff6666no room for|r " .. m.name)
         end
     end

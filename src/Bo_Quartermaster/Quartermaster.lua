@@ -36,10 +36,6 @@ end
 
 ns.knownSpells = knownSpells -- the consumable macros offer conjure spells
 
-local function trim(s)
-    return (s or ""):gsub("%s+$", "")
-end
-
 -- Options → AddOns → Bo's stuff: one shared page, a section per addon. The
 -- first of Bo's addons to load creates it, the others find it in
 -- BoStuffSettings. The same few lines are in each of Bo's addons; they share
@@ -82,7 +78,7 @@ local function sync(verbose)
         return
     end
     pending = false
-    local account, character = GetNumMacros()
+    local account = GetNumMacros()
     -- Before the client has loaded the macros, every lookup misses and we
     -- would create duplicates. The account always has macros.
     if account == 0 then
@@ -95,22 +91,17 @@ local function sync(verbose)
     for _, m in ipairs(ns.macros[CLASS] or {}) do
         managed[m.spell] = true
         if known[m.spell] then
-            local index = GetMacroIndexByName(m.name)
-            if index and index > 0 then
-                if trim(GetMacroBody(index)) ~= m.body then
-                    EditMacro(index, nil, nil, m.body)
-                    updated[#updated + 1] = m.name
-                end
-            else
-                local perCharacter = m.level > ACCOUNT_UP_TO_LEVEL
-                if perCharacter and character >= Constants.MacroConsts.MAX_CHARACTER_MACROS
-                    or not perCharacter and account >= Constants.MacroConsts.MAX_ACCOUNT_MACROS then
-                    full[#full + 1] = m.name
-                else
-                    CreateMacro(m.name, ICON, m.body, perCharacter)
-                    created[#created + 1] = m.name .. (perCharacter and " (char)" or "")
-                    if perCharacter then character = character + 1 else account = account + 1 end
-                end
+            -- "character", not "characterOnly": a macro moved to the
+            -- account by hand stays the one kept.
+            local perCharacter = m.level > ACCOUNT_UP_TO_LEVEL
+            local status, reason = BoCore.ensureMacro({ name = m.name, body = m.body, icon = ICON,
+                scope = perCharacter and "character" or "account", keepIcon = true })
+            if status == "updated" then
+                updated[#updated + 1] = m.name
+            elseif status == "created" then
+                created[#created + 1] = m.name .. (perCharacter and " (char)" or "")
+            elseif reason == "no free slot" then
+                full[#full + 1] = m.name
             end
         end
     end
@@ -231,16 +222,6 @@ end
 -- The sets live in BoQuartermasterDB per character, not in the macro text.
 local WEAPONS_MACRO = "0B Weapons"
 
--- Account macros come first and GetMacroIndexByName returns the first
--- match, so look among the character macros only.
-local function characterMacroIndex(name)
-    local _, character = GetNumMacros()
-    local base = Constants.MacroConsts.MAX_ACCOUNT_MACROS
-    for index = base + 1, base + character do
-        if GetMacroInfo(index) == name then return index end
-    end
-end
-
 local function equipped(slot)
     local link = GetInventoryItemLink("player", slot)
     if not link then return end
@@ -278,17 +259,16 @@ local function rememberWeapons()
     else
         sets.mainHand, sets.offHand = main, off
     end
-    local body = weaponsBody(sets)
-    local index = characterMacroIndex(WEAPONS_MACRO)
-    if index then
-        EditMacro(index, nil, nil, body)
-    else
-        local _, character = GetNumMacros()
-        if character >= Constants.MacroConsts.MAX_CHARACTER_MACROS then
-            print(PREFIX .. "|cffff6666no room for|r " .. WEAPONS_MACRO)
-            return
-        end
-        CreateMacro(WEAPONS_MACRO, ICON, body, true)
+    -- characterOnly: the sets differ per character, so an account macro of
+    -- the same name is never the one written.
+    local status, reason = BoCore.ensureMacro({ name = WEAPONS_MACRO, body = weaponsBody(sets),
+        icon = ICON, scope = "characterOnly", keepIcon = true })
+    if reason == "no free slot" then
+        print(PREFIX .. "|cffff6666no room for|r " .. WEAPONS_MACRO)
+        return
+    elseif not status then
+        print(PREFIX .. WEAPONS_MACRO .. " unchanged: " .. reason)
+        return
     end
     local function show(name) return name or "-" end
     print(PREFIX .. WEAPONS_MACRO .. ": two-hand " .. show(sets.twoHand)

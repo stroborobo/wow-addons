@@ -297,19 +297,21 @@ nix flake update wow-ui-source wow-resources
 
 Per-character data in SavedVariables is keyed by `UnitGUID("player")`, not
 by name and realm: Forever's `UnitName` gives only the first name, and early
-in the login `GetRealmName` is still empty. Quartermaster's
-`ns.characterStore` (`src/Bo_Quartermaster/Store.lua`) shows the pattern,
-including moving entries from old name-realm keys.
+in the login `GetRealmName` is still empty. `BoCore.characterStore`
+(`src/Bo_Core/Store.lua`) is the pattern, including moving entries from old
+name-realm keys. Macros are written through `BoCore.ensureMacro`
+(`src/Bo_Core/Macros.lua`).
 
 Own windows are made for the controller and look like Blizzard's:
 
-- Build them with `BoCore.panel` (`src/Bo_Core/Core.lua`). It holds what a
+- Build them with `BoCore.panel` (`src/Bo_Core/Panel.lua`). It holds what a
   tool can: a UI panel the panel manager places on the left beside other
   windows and closes on Escape (layout as frame attributes, never written
   into `UIPanelWindows`, which would taint it), the character window's
   sounds, ConsolePort's cursor (`ConsolePort:AddInterfaceCursorFrame`), and
-  for windows with secure buttons (`secure = true`): never open in combat,
-  close when it starts. Add behaviour with `HookScript`, not `SetScript`.
+  in combat a chat line instead of a toggle the game would drop; windows
+  with secure buttons (`secure = true`) also close when combat starts. Add
+  behaviour with `HookScript`, not `SetScript`.
 - Lists scroll with `BoCore.scrollList`: rows scrolled out above hide, so
   the cursor doesn't stop on a sliver of one.
 - One cursor stop per row, on a grid the d-pad can step through (shared

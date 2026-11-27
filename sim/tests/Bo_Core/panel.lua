@@ -1,0 +1,51 @@
+-- BoCore.panel in wow-ui-sim, on Blizzard's real templates and panel
+-- manager: built once on first show, toggled, a secure window kept shut in
+-- combat, a failed build never shown.
+-- Run: tools/sim.sh --test Bo_Core
+
+test("builds once on the first show and toggles", function()
+    local builds = 0
+    local panel = BoCore.panel({ name = "BoCoreTestPanel", title = "Test", width = 300, height = 200,
+        build = function(f) builds = builds + 1; f.built = true end })
+    assertTrue(panel.frame == nil)
+    panel:toggle()
+    local f = _G.BoCoreTestPanel
+    assertTrue(f and f:IsShown() and f.built)
+    assertEquals(f, panel.frame)
+    assertEquals(true, f:GetAttribute("UIPanelLayout-defined"))
+    panel:toggle()
+    assertTrue(not f:IsShown())
+    panel:toggle()
+    assertTrue(f:IsShown())
+    panel:hide()
+    assertEquals(1, builds)
+end)
+
+test("a secure window doesn't open in combat", function()
+    local printed
+    local realPrint, realLockdown = print, InCombatLockdown
+    print = function(s) printed = s end
+    InCombatLockdown = function() return true end
+    local panel = BoCore.panel({ name = "BoCoreTestSecure", width = 300, height = 200, secure = true,
+        combatText = "not in combat", build = function() end })
+    panel:show()
+    print, InCombatLockdown = realPrint, realLockdown
+    assertTrue(panel.frame == nil)
+    assertEquals("not in combat", printed)
+    panel:show()
+    assertTrue(panel.frame and panel.frame:IsShown())
+    panel:hide()
+end)
+
+test("a failed build stays loud and is never shown", function()
+    local builds = 0
+    local panel = BoCore.panel({ name = "BoCoreTestBroken", width = 300, height = 200,
+        build = function() builds = builds + 1; error("broken build") end })
+    local ok, err = pcall(panel.show, panel)
+    assertTrue(not ok and tostring(err):find("broken build", 1, true) ~= nil)
+    assertTrue(panel.frame == nil)
+    ok, err = pcall(panel.toggle, panel)
+    assertTrue(not ok and tostring(err):find("failed to build earlier", 1, true) ~= nil)
+    assertEquals(1, builds)
+    assertTrue(not _G.BoCoreTestBroken:IsShown())
+end)

@@ -206,8 +206,6 @@ function ns.newDisenchantButton(name, parent)
     return b
 end
 
-local function trim(s) return (s or ""):gsub("%s+$", "") end
-
 local pending = false
 local function update()
     if not IsPlayerSpell(SPELL) then return end
@@ -217,13 +215,7 @@ local function update()
     end
     pending = false
     if ns.refreshDisenchantWindow then ns.refreshDisenchantWindow() end
-    local account = GetNumMacros()
-    if account == 0 then return end
-    local index = GetMacroIndexByName(NAME)
-    if index and index > 0 then
-        if trim(GetMacroBody(index)) ~= BODY then EditMacro(index, nil, ICON, BODY) end
-    elseif account < Constants.MacroConsts.MAX_ACCOUNT_MACROS then
-        CreateMacro(NAME, ICON, BODY, false)
+    if BoCore.ensureMacro({ name = NAME, body = BODY, icon = ICON }) == "created" then
         print(PREFIX .. "created " .. NAME)
     end
 end

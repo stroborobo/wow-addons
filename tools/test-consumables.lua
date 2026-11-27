@@ -52,6 +52,7 @@ print=function() end
 C_Timer={After=function() end}
 CreateFrame=function() return setmetatable({}, {__index=function() return function() end end}) end
 EventUtil={ContinueOnAddOnLoaded=function() end}
+for _, f in ipairs{"Core.lua","Store.lua","Macros.lua"} do assert(loadfile("src/Bo_Core/"..f))("Bo_Core", {}) end
 local ns = {}
 for _, f in ipairs{"Connoisseur/Food-and-Water.lua","Connoisseur/Potions.lua","Connoisseur/Healthstones.lua","Connoisseur/Mana-Gems.lua","Connoisseur/Bandages.lua","Connoisseur/Well-Fed-Buffs.lua","Store.lua","Consumables.lua"} do
   assert(loadfile(dir.."/"..f))("Bo_Quartermaster", ns)

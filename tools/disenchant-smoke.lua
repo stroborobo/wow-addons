@@ -43,6 +43,7 @@ _G.CreateFrame = function()
 end
 _G.SlashCmdList = {}
 local ns = { enabled = function() return true end, db = function() return BoZapDB end }
+for _, f in ipairs({ "Core.lua", "Macros.lua" }) do assert(loadfile("src/Bo_Core/" .. f))("Bo_Core", {}) end
 assert(loadfile("src/Bo_Zap/Zap.lua"))("Bo_Zap", ns)
 local function fire(event, ...) onEvent(nil, event, ...) end
 local function macro() return macros[GetMacroIndexByName("0P Disenchant")].body end

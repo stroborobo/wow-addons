@@ -1,0 +1,105 @@
+-- Windows follow the README's rules for own windows; whatever a tool can
+-- hold to, BoCore.panel does, so an addon gets it by using it:
+--   - a UI panel: the panel manager places it beside Blizzard's open windows
+--     and closes it on Escape, as Blizzard's group finder;
+--   - the character window's sounds on open and close;
+--   - registered with ConsolePort's cursor;
+--   - in combat no window opens or closes by its toggle (the game drops
+--     that from addon code); it answers with a chat line instead;
+--   - a window with secure buttons also closes when combat starts (secure
+--     buttons can't change while it lasts).
+
+local OPEN, CLOSE = SOUNDKIT.IG_CHARACTER_INFO_OPEN, SOUNDKIT.IG_CHARACTER_INFO_CLOSE
+
+-- Secure windows that are open now; combat closes them.
+local secureOpen = {}
+
+-- A window that builds on first use. spec:
+--   name      global frame name (Escape and ConsolePort know it by it)
+--   title     title bar text
+--   template  "ButtonFrameTemplate" (with inset, the default) or
+--             "PortraitFrameTemplate" (no inset)
+--   width, height
+--   pushable  the panel manager's order among windows on the left; higher
+--             is pushed aside first (Blizzard's character window is 0)
+--   whileDead true: opens while dead too
+--   secure    true: has secure buttons, so it closes when combat starts
+--   combatText printed when toggled in combat, where no window opens or
+--             closes by addon code (default: "<title>: not in combat")
+--   build     function(frame), called once before the first show; it adds
+--             the content. Use HookScript for OnShow and OnHide: the sounds
+--             are hooked already.
+-- Returns a handle: handle.frame (nil until built), handle:toggle(),
+-- handle:show(), handle:hide().
+function BoCore.panel(spec)
+    local handle = {}
+    -- Set while building and left set if it throws: the half-built frame
+    -- keeps its global name, so it is neither shown nor built a second time.
+    local failed = false
+
+    local function build()
+        if failed then
+            error(spec.name .. " failed to build earlier (first error above); fix it and /reload", 3)
+        end
+        failed = true
+        local f = CreateFrame("Frame", spec.name, UIParent, spec.template or "ButtonFrameTemplate")
+        f:Hide() -- before the hooks, so building plays no close sound
+        f:SetSize(spec.width, spec.height)
+        f:EnableMouse(true)
+        -- The layout sits on the frame as attributes; Blizzard's
+        -- UIPanelWindows table stays untouched, since writing to it would
+        -- taint it.
+        f:SetAttribute("UIPanelLayout-defined", true)
+        f:SetAttribute("UIPanelLayout-area", "left")
+        f:SetAttribute("UIPanelLayout-pushable", spec.pushable or 5)
+        if spec.whileDead then f:SetAttribute("UIPanelLayout-whileDead", true) end
+        if spec.title then f:SetTitle(spec.title) end
+        f:HookScript("OnShow", function(self)
+            PlaySound(OPEN)
+            if spec.secure then secureOpen[self] = true end
+        end)
+        f:HookScript("OnHide", function(self)
+            PlaySound(CLOSE)
+            secureOpen[self] = nil
+        end)
+        spec.build(f)
+        failed = false
+        handle.frame = f
+        -- after the content, so the cursor finds what build added
+        if ConsolePort and ConsolePort.AddInterfaceCursorFrame then
+            ConsolePort:AddInterfaceCursorFrame(f)
+        end
+    end
+
+    -- In combat the panel manager drops ShowUIPanel and HideUIPanel from
+    -- addon code without a word, for every window; say it instead. Escape
+    -- still closes, since that runs Blizzard's own code.
+    local function blocked()
+        if not InCombatLockdown() then return false end
+        print(spec.combatText or ((spec.title or spec.name) .. ": not in combat"))
+        return true
+    end
+
+    function handle:show()
+        if blocked() then return end
+        if not handle.frame then build() end
+        ShowUIPanel(handle.frame)
+    end
+
+    function handle:hide()
+        if handle.frame and handle.frame:IsShown() and not blocked() then HideUIPanel(handle.frame) end
+    end
+
+    function handle:toggle()
+        if handle.frame and handle.frame:IsShown() then handle:hide() else handle:show() end
+    end
+
+    return handle
+end
+
+-- Combat locks secure buttons: close before the lock sets in.
+local events = CreateFrame("Frame")
+events:RegisterEvent("PLAYER_REGEN_DISABLED")
+events:SetScript("OnEvent", function()
+    for f in pairs(secureOpen) do HideUIPanel(f) end
+end)
