@@ -7,7 +7,8 @@
 --   - shift-click a chat tab: its text in a window to copy from
 --   - no minimize button on windows pulled out of the dock
 --   - after /reload the chat comes back, without markers, each line with
---     its own time; talk older than 15 minutes stays out
+--     its own time; talk older than 15 minutes stays out, and so do the
+--     intro lines that every load prints again (see save)
 -- While BasicChatMods is loaded Tea stays off and says so: both rewriting
 -- the same lines would put two levels in front of a name.
 local ADDON = ...
@@ -17,6 +18,10 @@ local RESTORE_WITHIN = 120   -- seconds from saving to loading: a /reload, not a
 local SAVE_MAX = 500         -- lines per window
 local MAX_LINES = 1000       -- lines a window keeps (Blizzard: 128)
 local COMBAT_LOG = 2
+local INTRO_WINDOW = 5       -- seconds after PLAYER_LOGIN in which addons greet
+-- Lines that count as intro besides addon prints and the guild MOTD (those
+-- two come without an event): Blizzard's system lines, the welcome among them.
+local INTRO_EVENTS = { CHAT_MSG_SYSTEM = true }
 
 -- The message types in Bo's Talk window; old lines of these are noise.
 local TALK = {
@@ -178,6 +183,7 @@ local function onPush(_, entry)
     if type(entry) ~= "table" then return end
     if restoring then
         entry.timestamp = restoring -- fades by its own age
+        entry.teaRestored = true    -- not an intro line of this load
         return
     end
     local text = entry.message
@@ -245,8 +251,57 @@ end
 
 -- Saving and restoring the chat ------------------------------------------------------
 
+local loginClock -- GetTime() at PLAYER_LOGIN
+
+-- Blizzard puts the time in front of event lines (option showTimestamps);
+-- the same intro line would differ by it from one load to the next.
+local function stampPattern()
+    local fmt = C_CVar.GetCVar("showTimestamps")
+    if not fmt or fmt == "none" then return nil end
+    return "^" .. fmt:gsub("(%%?)(.)", function(pct, c)
+        if pct == "%" then return c == "p" and "[AP]M" or "%d+" end
+        return c:match("%w") and c or "%" .. c
+    end)
+end
+
+-- The text a line is compared by if it is of an intro kind (an addon print,
+-- the guild MOTD, a system line), else nil.
+local function introText(e, stamp)
+    local m = e.message
+    if type(m) ~= "string" or issecret(m) then return nil end
+    local event = e.extraData and e.extraData[4]
+    if event ~= nil and not INTRO_EVENTS[event] then return nil end
+    return stamp and m:gsub(stamp, "", 1) or m
+end
+
+-- An intro line of this load: of an intro kind, from its first seconds.
+local function isIntro(e)
+    return not e.teaRestored and loginClock and e.timestamp
+        and e.timestamp <= loginClock + INTRO_WINDOW
+end
+
+-- Intro lines come again with every load. Not saved: an intro line that came
+-- in the last load's intro as well (it comes fresh again), and a restored
+-- line that this load's intro brought fresh (the old copy). An intro line
+-- seen for the first time is saved like any other.
 local function save()
     local now, clock = time(), GetTime()
+    local stamp = stampPattern()
+    local lastIntro, intro = chatDB.intro or {}, {}
+    for _, cf in ipairs(chatFrames()) do
+        local buffer = cf.historyBuffer
+        for k = 1, buffer and buffer:GetNumElements() or 0 do
+            local e = buffer:GetEntryAtIndex(k)
+            local text = e and isIntro(e) and introText(e, stamp)
+            if text then intro[text] = true end
+        end
+    end
+    local function drop(e)
+        local text = introText(e, stamp)
+        if not text then return false end
+        if e.teaRestored then return intro[text] == true end
+        return isIntro(e) and lastIntro[text] == true
+    end
     local frames = {}
     for _, cf in ipairs(chatFrames()) do
         local buffer = cf.historyBuffer
@@ -256,7 +311,7 @@ local function save()
         for k = math.min(n, SAVE_MAX), 1, -1 do
             local e = buffer:GetEntryAtIndex(k)
             local m = e and e.message
-            if type(m) == "string" and not issecret(m) then
+            if type(m) == "string" and not issecret(m) and not drop(e) then
                 lines[#lines + 1] = { m = m, r = e.r, g = e.g, b = e.b,
                     e = e.extraData and e.extraData[4],
                     t = now - math.floor(clock - (e.timestamp or clock)) }
@@ -267,6 +322,7 @@ local function save()
         end
     end
     chatDB.saved = { at = now, frames = frames }
+    chatDB.intro = intro
 end
 
 local function restore()
@@ -364,6 +420,7 @@ frame:SetScript("OnEvent", function(_, event, name)
         return
     end
     -- PLAYER_LOGIN: other addons are loaded now.
+    loginClock = GetTime()
     if C_AddOns.IsAddOnLoaded("BasicChatMods") then
         chatDB.saved = nil
         print("|cff88ccffTea:|r BasicChatMods is on as well, so Tea stays off. "

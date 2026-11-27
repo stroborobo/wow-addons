@@ -1,5 +1,6 @@
 -- Tea against fake chat frames: channel names and levels on new lines, and
--- the restore after /reload (old talk left out, the rest back with its age).
+-- the restore after /reload (old talk left out, the rest back with its age,
+-- intro lines that every load prints again only once).
 -- Usage: direnv exec . lua tools/tea-smoke.lua   (exit 0 ok, 1 failed)
 
 local clock, now = 1000, 1700000000
@@ -62,6 +63,7 @@ _G.CreateSettingsListSectionHeaderInitializer = function() end
 _G.C_AddOns = { IsAddOnLoaded = function() return false end }
 _G.C_FriendList = { ShowFriends = function() end, GetNumOnlineFriends = function() return 0 end }
 _G.C_Timer = { After = function() end }
+_G.C_CVar = { GetCVar = function() return "%H:%M " end }
 _G.IsInGuild = function() return false end
 _G.GetNumGroupMembers = function() return 1 end
 _G.GetRaidRosterInfo = function() return "Bob-Realm", nil, 1, 40 end
@@ -138,6 +140,37 @@ now = now + 600
 general.historyBuffer = buffer()
 load()
 check("no restore after a later login", #general.historyBuffer.list, 0)
+
+-- intro lines: addon prints and system lines of a load's first seconds
+local function reload()
+    fire("PLAYER_LOGOUT")
+    now, clock = now + 10, clock + 10
+    general.historyBuffer, talk.historyBuffer = buffer(), buffer()
+    load()
+end
+local function count(cf, text)
+    local n = 0
+    for _, e in ipairs(cf.historyBuffer.list) do if e.message:find(text, 1, true) then n = n + 1 end end
+    return n
+end
+local function intro(minute, extra)
+    general:AddMessage("Hi from an addon", 1, 1, 1)
+    general:AddMessage("15:0" .. minute .. " Welcome", 1, 1, 1, 1, nil, nil, "CHAT_MSG_SYSTEM")
+    if extra then general:AddMessage(extra, 1, 1, 1) end
+end
+reload()
+intro(0)
+clock = clock + 20
+general:AddMessage("a later print", 1, 1, 1)
+reload()
+intro(1, "only this time")
+check("first reload: old intro back once more", count(general, "Hi from an addon"), 2)
+reload()
+intro(2)
+check("then each intro line once", count(general, "Hi from an addon"), 1)
+check("system intro once, despite its time", count(general, "Welcome"), 1)
+check("later print kept", count(general, "a later print"), 1)
+check("intro line seen once kept", count(general, "only this time"), 1)
 
 if failed then os.exit(1) end
 io.write("ok\n")

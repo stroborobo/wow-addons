@@ -42,7 +42,9 @@ Symlinks `src/*` into each client's `Interface/AddOns`, so edits show up after
   the level before player names, an icon for newcomers, shift-click a chat tab to copy its text,
   no minimize button on windows pulled out of the dock,
   and after `/reload` the chat comes back without markers, talk (say,
-  party, whispers, ...) older than 15 minutes left out. Stays off while
+  party, whispers, ...) older than 15 minutes left out, and the intro lines
+  every load prints again (addon prints, guild MOTD and system lines of the
+  first 5 seconds) only once, fresh. Stays off while
   BasicChatMods is loaded. Test: `lua tools/tea-smoke.lua`.
 - **Glam** (Forever): Blizzard's UI made up where it is hard to read. For
   now the text on the profession skill bars: two points bigger, outlined,
