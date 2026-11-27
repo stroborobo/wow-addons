@@ -269,17 +269,6 @@ local function rolesFromButtons()
     }
 end
 
--- ConsolePort's cursor also picks a list row scrolled up out of sight but
--- for a sliver, instead of the controls above (Bo, 25 Nov). Rows above the
--- top hide once their middle is out of sight. Rows at the bottom stay: the
--- cursor scrolls down by reaching the partly visible one.
-local function clipRows(scroll, rows)
-    local top = scroll:GetVerticalScroll()
-    for _, row in ipairs(rows) do
-        row.widget:SetShown(row.y + row.widget:GetHeight() / 2 >= top)
-    end
-end
-
 -- Blizzard's red panel buttons, as in its own finder.
 local function panelButton(parent, col, centerY, text, onClick)
     local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
@@ -293,20 +282,13 @@ local function panelButton(parent, col, centerY, text, onClick)
     return b
 end
 
--- A scrolled list from topY down to the window's bottom.
-local function listScroll(parent, topY)
-    local scroll = CreateFrame("ScrollFrame", nil, parent, "ScrollFrameTemplate")
+-- A scrolled list from topY down to the window's bottom; rows() gives the
+-- rows placed now, which BoCore hides once scrolled out above.
+local function listScroll(parent, topY, rows)
+    local scroll, content = BoCore.scrollList(parent, { entries = rows })
     scroll:SetPoint("TOPLEFT", MARGIN, topY)
     scroll:SetPoint("BOTTOMRIGHT", -MARGIN - 24, 12)
-    -- The template hangs its bar outside the frame; keep it inside.
-    if scroll.ScrollBar then
-        scroll.ScrollBar:ClearAllPoints()
-        scroll.ScrollBar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 8, 0)
-        scroll.ScrollBar:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", 8, 0)
-    end
-    local content = CreateFrame("Frame", nil, scroll)
-    content:SetSize(LIST_W, 1)
-    scroll:SetScrollChild(content)
+    content:SetWidth(LIST_W)
     return scroll, content
 end
 
@@ -399,7 +381,7 @@ local function buildTickList(list, categoryID, showAll, selected)
         end
     end
     content:SetHeight(math.max(y, 1))
-    clipRows(list.scroll, list.rows)
+    BoCore.clipRows(list.scroll)
 end
 
 local function allTicked(list)
@@ -860,7 +842,7 @@ layoutResults = function()
     end
     b.status:SetText(status or "")
     b.content:SetHeight(math.max(y, 1))
-    clipRows(b.scroll, b.rows)
+    BoCore.clipRows(b.scroll)
 end
 
 local function browserRefresh()
@@ -992,12 +974,10 @@ local function createBrowser(f)
         search()
     end)
     b.editList = { rows = {}, onChange = editRefresh }
-    b.editList.scroll = listScroll(b, B_LIST_Y)
-    b.editList.scroll:HookScript("OnVerticalScroll", function() clipRows(b.editList.scroll, b.editList.rows) end)
+    b.editList.scroll = listScroll(b, B_LIST_Y, function() return b.editList.rows end)
     b.refresh = panelButton(b, 4, B_ROW2_Y - ROW_H / 2, REFRESH or "Refresh", search)
 
-    b.scroll, b.content = listScroll(b, B_LIST_Y)
-    b.scroll:HookScript("OnVerticalScroll", function() clipRows(b.scroll, b.rows) end)
+    b.scroll, b.content = listScroll(b, B_LIST_Y, function() return b.rows end)
     b.status = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     b.status:SetPoint("TOP", b.scroll, "TOP", 0, -40)
     -- Blizzard's "no groups found" text is long: wrap it inside the list.
@@ -1147,9 +1127,7 @@ local function createListing(f)
 
     f.rows = {}
     f.onChange = refresh
-    f.scroll = listScroll(L, LIST_Y - LIST_GAP)
-    f.scroll:HookScript("OnVerticalScroll", function() clipRows(f.scroll, f.rows) end)
-    f.scroll:HookScript("OnSizeChanged", function() clipRows(f.scroll, f.rows) end)
+    f.scroll = listScroll(L, LIST_Y - LIST_GAP, function() return f.rows end)
 
     f.delist = panelButton(L, 3, LIST_Y - 13, "Delist", function() C_LFGList.RemoveListing() end)
     f.post = panelButton(L, 4, LIST_Y - 13, "List", post)
@@ -1175,21 +1153,11 @@ local function setTab(index)
     if index == 1 then rebuild() else browserShown() refresh() end
 end
 
-local function createFrame()
-    -- Blizzard's portrait frame, as the group finder uses it.
-    local f = CreateFrame("Frame", "BoRallyFrame", UIParent, "PortraitFrameTemplate")
+-- The window is a BoCore panel like Blizzard's finder: beside other open
+-- windows, Escape closes it, the character window's sounds as the finder
+-- plays them.
+local function build(f)
     frame = f
-    f:SetSize(WIDTH, 600)
-    f:EnableMouse(true)
-    -- A UI panel like Blizzard's finder: the panel manager places it on the
-    -- left beside other open windows and closes it on Escape. The layout
-    -- sits on Rally's own frame as attributes; Blizzard's UIPanelWindows
-    -- table stays untouched, since writing to it would taint it.
-    f:SetAttribute("UIPanelLayout-defined", true)
-    f:SetAttribute("UIPanelLayout-area", "left")
-    f:SetAttribute("UIPanelLayout-pushable", 7)
-    f:SetAttribute("UIPanelLayout-whileDead", true)
-    f:SetTitle("Rally")
     -- Listing: Blizzard's role band, then the inset (same atlases and
     -- places as its finder). Browser: the inset right below the eye.
     local band = f:CreateTexture(nil, "BACKGROUND", nil, 2)
@@ -1228,24 +1196,29 @@ local function createFrame()
     -- finder and character window don't, so theirs get covered.
     f:SetAttribute("UIPanelLayout-extraWidth", f.tabs[1]:GetWidth())
 
-    -- Blizzard's finder plays the character window's sounds.
-    f:SetScript("OnHide", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_CLOSE) end)
-    f:SetScript("OnShow", function()
-        PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN)
+    f:HookScript("OnShow", function()
         local saved = C_LFGListRoles.GetRoles() or {}
         for key, b in pairs(f.roles) do b.selected = b.available and saved[key] or false end
         C_LFGList.RequestAvailableActivities()
         setTab(db.tab)
     end)
-    if ConsolePort and ConsolePort.AddInterfaceCursorFrame then
-        ConsolePort:AddInterfaceCursorFrame(f)
-    end
 end
+
+local window = BoCore.panel({
+    name = "BoRallyFrame",
+    title = "Rally",
+    -- Blizzard's portrait frame, as the group finder uses it
+    template = "PortraitFrameTemplate",
+    width = WIDTH,
+    height = 600,
+    pushable = 7,
+    whileDead = true,
+    build = build,
+})
 
 function BoRally_Toggle()
     if not db then return end
-    if not frame then createFrame() frame:Hide() end
-    if frame:IsShown() then HideUIPanel(frame) else ShowUIPanel(frame) end
+    window:toggle()
 end
 
 BINDING_NAME_BORALLY_TOGGLE = "Open or close Rally"

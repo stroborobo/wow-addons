@@ -3,5 +3,6 @@
 ## Title: Rally
 ## Notes: Group finder by controller: list yourself with roles, play style and the last activities ticked
 ## Version: 0.1
+## Dependencies: Bo_Core
 ## SavedVariablesPerCharacter: BoRallyDB
 Rally.lua
