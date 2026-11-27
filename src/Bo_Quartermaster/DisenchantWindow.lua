@@ -362,7 +362,10 @@ local function newTile(parent)
 
     t.plus = t:CreateFontString(nil, "OVERLAY", "NumberFontNormalLarge")
     t.plus:SetPoint("BOTTOM", t, "TOP", 0, -10)
-    t.plus:SetTextColor(GREEN_FONT_COLOR:GetRGB())
+    -- white and large with a thick outline: it reads over any icon
+    local font, size = t.plus:GetFont()
+    if font then t.plus:SetFont(font, size + 4, "THICKOUTLINE") end
+    t.plus:SetTextColor(1, 1, 1)
     t.plus:SetAlpha(0)
     t.floatAnim = t.plus:CreateAnimationGroup()
     local rise = t.floatAnim:CreateAnimation("Translation")
@@ -494,7 +497,10 @@ local function createRankBar(f)
     if FrameTemplate_SetAtticHeight then FrameTemplate_SetAtticHeight(f, ATTIC) end
     local bar = CreateFrame("Frame", nil, f, "ProfessionsRankBarTemplate")
     bar.overrideWidth = RANK_W
-    bar.overrideMaskRightOffset = -12 -- the fill ends inside the frame's right cap
+    -- The frame's caps shrink with the width (451 -> 300), so the fill's
+    -- inset of 5 shrinks with them; otherwise it starts after the cap.
+    bar.overrideFillAnchorLeft = 3
+    bar.overrideMaskRightOffset = -7 -- and ends inside the right cap
     bar.ownerManagesEvents = true -- the window updates it
     bar:OnLoad() -- again, now with the settings above
     bar.ExpansionDropdownButton:Hide()
