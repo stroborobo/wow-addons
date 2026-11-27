@@ -27,19 +27,19 @@ Symlinks `src/*` into each client's `Interface/AddOns`, so edits show up after
   macros whose name is in its generated `Data.lua`
   (`data/forever-spells/make-macros.py`); `/qm` reruns it and lists
   class spells it doesn't handle.
-  Disenchant window (draft; `/qmde`, the macro `0P Disenchant` or the
-  minimap menu): learns every item you disenchant. A glowing card
-  disenchants the next bag copy (soulbound first), or with nothing ready
-  starts Disenchant to pick an item by hand; below, the rest in groups
-  (Next: listed ones, the card's included, with counts; Available: other green-or-better
-  weapons and armour in the bags; Kept, per copy: the copy an equipment
-  set holds and one copy for an `/equip` line unless one is worn, in red,
-  the second press disenchants; Not in bags), listed ones with an X to
-  forget. A footer sums the results since login as item tiles: one run
-  per stretch of disenchants, newest left, a divider before older runs;
-  another spell while the window is closed, or combat, ends a run. A UI
-  panel as high as the professions window, beside other windows,
-  closes in combat. `/qmde list`, `/qmde forget N` and `/qmde clear` edit
+  Disenchant window (draft; `/qmde` or the macro `0P Disenchant`):
+  learns every item you disenchant. A glowing card disenchants the next
+  bag copy (soulbound first), or with nothing ready starts Disenchant to
+  pick an item by hand; below, the rest in groups (Next: listed ones, the
+  card's included, with counts; Available: other green-or-better weapons
+  and armour in the bags; Kept, per copy: the copy an equipment set holds
+  and one copy for an `/equip` line unless one is worn, in red, the second
+  press disenchants; Not in bags), listed ones with an X to forget. A tray
+  at the bottom shows every item disenchanting gave since login with what
+  is in the bags now; a new result lights its tile up and "+N" rises from
+  it. Three looks for the tray, for now, to pick in the minimap menu. A UI
+  panel as high as the professions window, beside other windows, closes
+  in combat. `/qmde list`, `/qmde forget N` and `/qmde clear` edit
   the list. Tests: `lua tools/disenchant-smoke.lua`,
   `tools/sim.sh --test Bo_Quartermaster`.
 - **Diva** (Forever): chat by voice and controller. macOS dictation types,

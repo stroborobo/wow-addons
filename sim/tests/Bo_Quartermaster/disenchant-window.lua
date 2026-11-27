@@ -49,39 +49,45 @@ test("opens with the first free item on the card and the rest grouped", function
 end)
 
 local DUST = "You receive loot: |cff1eff00|Hitem:10940::::::::1:::::::|h[Strange Dust]|h|rx"
+local dustInBags = 0
+-- Only the dust is stubbed: other addons' counts stay the simulator's.
+local realCount = C_Item.GetItemCount
+C_Item.GetItemCount = function(id, ...)
+    if id == 10940 then return dustInBags end
+    return realCount(id, ...)
+end
 local function disenchant(n)
+    dustInBags = dustInBags + n
     A_Admin.FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 13262)
     A_Admin.FireEvent("CHAT_MSG_LOOT", DUST .. n)
 end
 
-test("the footer sums disenchants in a row", function()
+test("the tray shows what is in the bags of each result, and the gain", function()
     local f = frame()
-    assertTrue(f.foot.none:IsShown())
+    assertTrue(not (f.foot.tiles[1] and f.foot.tiles[1]:IsShown()))
+    assertTrue(f.foot.slots[1]:IsShown()) -- look 1: empty bag slots
+    dustInBags = 4 -- some dust from before
     disenchant(3)
-    assertTrue(not f.foot.none:IsShown())
-    assertEquals("3", f.foot.tiles[1].count:GetText())
+    assertEquals("7", f.foot.tiles[1].count:GetText())
+    assertEquals("+3", f.foot.tiles[1].plus:GetText())
     disenchant(2)
-    assertEquals("5", f.foot.tiles[1].count:GetText())
+    assertEquals("9", f.foot.tiles[1].count:GetText())
+    assertEquals("+2", f.foot.tiles[1].plus:GetText())
     assertTrue(not (f.foot.tiles[2] and f.foot.tiles[2]:IsShown()))
 end)
 
-test("another spell with the window open keeps the run", function()
+test("the looks switch from Bo's stuff menu", function()
     local f = frame()
-    A_Admin.FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 2061)
-    disenchant(1)
-    assertEquals("6", f.foot.tiles[1].count:GetText())
-    assertTrue(not (f.foot.dividers[1] and f.foot.dividers[1]:IsShown()))
-end)
-
-test("another spell with the window closed starts a new run left of a divider", function()
-    local f = frame()
-    HideUIPanel(f)
-    A_Admin.FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 2061)
-    ShowUIPanel(f)
-    disenchant(1)
-    assertEquals("", f.foot.tiles[1].count:GetText())
-    assertEquals("6", f.foot.tiles[2].count:GetText())
-    assertTrue(f.foot.dividers[1]:IsShown())
+    local plain
+    for _, e in ipairs(BoStuffMenu) do
+        if e.text:find("^Disenchant look 3") then plain = e end
+        assertTrue(e.text ~= "Disenchant")
+    end
+    plain.func()
+    assertTrue(not f.foot.slots[1]:IsShown())
+    assertTrue(not f.foot.band:IsShown())
+    assertTrue(f.foot.tiles[1]:IsShown())
+    BoQuartermasterDB.disenchantLook = nil
 end)
 
 test("forgetting by the X removes the row", function()

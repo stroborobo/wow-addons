@@ -31,21 +31,20 @@ local CARD_H = CARD_ICON + 12
 -- from frames, and an anchor chain that ends at a text fails ("Cannot
 -- anchor protected frames to regions", BugSack 27 Nov).
 local LIST_TOP = PAD + CARD_H + 12
--- The footer with the results since login, docked at the inset's bottom,
--- so the list above never moves when a result comes in.
-local TILE = 40
-local FOOT_H = TILE + 24
-local TILE_GAP, RUN_GAP = 8, 25 -- between runs: RUN_GAP, the divider centred in it
+-- The tray with the results, docked at the inset's bottom, so the list
+-- above never moves when a result comes in.
+local TILE, TILE_GAP, TRAY_PAD = 40, 8, 8
+local FOOT_H = TILE + 2 * TRAY_PAD
+local FLASH_TIME, FLOAT_TIME, FLOAT_RISE = 0.7, 1.4, 22
 local ROW_H, HEADER_H, ICON = 36, 24, 30
 local X_SIZE, X_GAP = 28, 10
 local ARM_TIME = 4 -- seconds a red row stays armed
 
 local frame
--- Results since login in runs, newest first: a run sums the disenchants
--- in a row; another spell while the window is closed, or combat, closes
--- it.
-local runs = {} -- { { {id, link, count}, ... }, ... }
-local runOpen = false
+-- Every item disenchanting gave since login, in the order it first came,
+-- so tiles never swap places; a tile shows how many are in the bags now.
+local results = {} -- { {id, link}, ... }
+local gained = {}  -- itemID -> amount not yet shown as "+N"
 
 local function quality(id)
     local q = C_Item.GetItemQualityByID and C_Item.GetItemQualityByID(id)
@@ -170,7 +169,7 @@ end
 local function createScroll(f)
     local scroll = CreateFrame("ScrollFrame", nil, f, "ScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", f.Inset, "TOPLEFT", PAD, -LIST_TOP)
-    scroll:SetPoint("BOTTOMRIGHT", f.Inset, "BOTTOMRIGHT", -PAD - 24, PAD + FOOT_H + 10)
+    scroll:SetPoint("BOTTOMRIGHT", f.Inset, "BOTTOMRIGHT", -PAD - 24, PAD - TRAY_PAD + FOOT_H + 8)
     if scroll.ScrollBar then
         scroll.ScrollBar:ClearAllPoints()
         scroll.ScrollBar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 8, 0)
@@ -270,6 +269,21 @@ local function header(f, i)
 end
 
 -- A big item tile as in the bags: icon, quality frame, count, tooltip.
+-- The tray's looks, to pick one in the game (Bo's stuff menu); applyLook
+-- dresses the tray by name.
+-- TODO(refactor): drop the other looks and the menu entries once Bo has
+-- picked one.
+local LOOKS = {
+    { name = "tray" }, -- a sunken band with empty bag slots
+    { name = "loot toast", atlas = "LootToast-LessAwesome" },
+    { name = "plain" },
+}
+
+local function lookIndex()
+    local i = BoQuartermasterDB and BoQuartermasterDB.disenchantLook
+    return LOOKS[i] and i or 1
+end
+
 local function newTile(parent)
     local t = CreateFrame("Button", nil, parent)
     t:SetSize(TILE, TILE)
@@ -280,73 +294,116 @@ local function newTile(parent)
     t:SetScript("OnEnter", function(self)
         if not self.item then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        if type(self.item) == "string" then GameTooltip:SetHyperlink(self.item) else GameTooltip:SetItemByID(self.item) end
+        GameTooltip:SetHyperlink(self.item)
         GameTooltip:Show()
     end)
     t:SetScript("OnLeave", GameTooltip_Hide)
+
+    -- A new result: the tile lights up and "+N" rises from it.
+    local flash = t:CreateTexture(nil, "OVERLAY", nil, 7)
+    flash:SetTexture("Interface\\Buttons\\CheckButtonHilight")
+    flash:SetBlendMode("ADD")
+    flash:SetAllPoints()
+    flash:SetAlpha(0)
+    t.flashAnim = flash:CreateAnimationGroup()
+    local up = t.flashAnim:CreateAnimation("Alpha")
+    up:SetFromAlpha(0) up:SetToAlpha(1) up:SetDuration(0.15) up:SetOrder(1)
+    local down = t.flashAnim:CreateAnimation("Alpha")
+    down:SetFromAlpha(1) down:SetToAlpha(0) down:SetDuration(FLASH_TIME) down:SetOrder(2)
+
+    t.plus = t:CreateFontString(nil, "OVERLAY", "NumberFontNormalLarge")
+    t.plus:SetPoint("BOTTOM", t, "TOP", 0, -10)
+    t.plus:SetTextColor(GREEN_FONT_COLOR:GetRGB())
+    t.plus:SetAlpha(0)
+    t.floatAnim = t.plus:CreateAnimationGroup()
+    local rise = t.floatAnim:CreateAnimation("Translation")
+    rise:SetOffset(0, FLOAT_RISE) rise:SetDuration(FLOAT_TIME)
+    local fade = t.floatAnim:CreateAnimation("Alpha")
+    fade:SetFromAlpha(1) fade:SetToAlpha(0) fade:SetDuration(FLOAT_TIME)
     return t
 end
 
+local function slotX(i) return TRAY_PAD + (i - 1) * (TILE + TILE_GAP) end
+
 local function createFooter(f)
     local foot = CreateFrame("Frame", nil, f)
-    foot:SetPoint("BOTTOMLEFT", f.Inset, "BOTTOMLEFT", PAD, PAD)
-    foot:SetPoint("BOTTOMRIGHT", f.Inset, "BOTTOMRIGHT", -PAD, PAD)
+    foot:SetPoint("BOTTOMLEFT", f.Inset, "BOTTOMLEFT", PAD - TRAY_PAD, PAD - TRAY_PAD)
+    foot:SetPoint("BOTTOMRIGHT", f.Inset, "BOTTOMRIGHT", -(PAD - TRAY_PAD), PAD - TRAY_PAD)
     foot:SetHeight(FOOT_H)
-    local line = foot:CreateTexture(nil, "ARTWORK")
-    line:SetHeight(1)
-    line:SetPoint("TOPLEFT", 0, 4)
-    line:SetPoint("TOPRIGHT", 0, 4)
-    line:SetColorTexture(NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b, 0.4)
-    foot.title = foot:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    foot.title:SetPoint("TOPLEFT", 2, -2)
-    foot.title:SetText("Since login")
-    foot.none = foot:CreateFontString(nil, "OVERLAY", "GameFontDisable")
-    foot.none:SetPoint("BOTTOMLEFT", 2, 14)
-    foot.none:SetText("What disenchanting gives shows here.")
-    foot.tiles, foot.dividers = {}, {}
+    -- "+N" rises above the tray, over the list's last row.
+    foot:SetFrameLevel(f:GetFrameLevel() + 20)
+    -- tray: a darker band, a shadow along the top edge, a faint light along
+    -- the bottom one, so it reads as set into the inset
+    foot.band = foot:CreateTexture(nil, "BACKGROUND")
+    foot.band:SetAllPoints()
+    foot.band:SetColorTexture(0, 0, 0, 0.45)
+    foot.shadow = foot:CreateTexture(nil, "BORDER")
+    foot.shadow:SetPoint("TOPLEFT") foot.shadow:SetPoint("TOPRIGHT")
+    foot.shadow:SetHeight(6)
+    foot.shadow:SetColorTexture(1, 1, 1, 1)
+    foot.shadow:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0), CreateColor(0, 0, 0, 0.7))
+    foot.light = foot:CreateTexture(nil, "BORDER")
+    foot.light:SetPoint("BOTTOMLEFT") foot.light:SetPoint("BOTTOMRIGHT")
+    foot.light:SetHeight(1)
+    foot.light:SetColorTexture(1, 1, 1, 0.12)
+    -- loot toast: the art of the toast for loot
+    foot.art = foot:CreateTexture(nil, "BACKGROUND")
+    foot.art:SetAllPoints()
+    foot.slots, foot.tiles = {}, {}
     f.foot = foot
 end
 
-local function divider(foot, i)
-    local d = foot.dividers[i]
-    if not d then
-        d = foot:CreateTexture(nil, "ARTWORK")
-        d:SetSize(1, TILE)
-        d:SetColorTexture(NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b, 0.6)
-        foot.dividers[i] = d
-    end
-    return d
+local function slotCount(foot)
+    return math.max(1, math.floor((foot:GetWidth() - 2 * TRAY_PAD + TILE_GAP) / (TILE + TILE_GAP)))
 end
 
--- Newest run left; older runs follow behind a divider while they fit.
-local function showRuns(f)
-    local foot = f.foot
-    for _, t in ipairs(foot.tiles) do t:Hide() end
-    for _, d in ipairs(foot.dividers) do d:Hide() end
-    foot.none:SetShown(#runs == 0 or #runs[1] == 0)
-    local width = foot:GetWidth()
-    local x, used, dividers = 0, 0, 0
-    for r, run in ipairs(runs) do
-        if r > 1 and #run > 0 then
-            if x + RUN_GAP + TILE > width then break end
-            dividers = dividers + 1
-            local d = divider(foot, dividers)
-            -- x already holds a TILE_GAP; the 1-pixel line goes in the middle
-            d:SetPoint("BOTTOMLEFT", x - TILE_GAP + (RUN_GAP - 1) / 2, 0)
-            d:Show()
-            x = x + RUN_GAP - TILE_GAP
+local function applyLook(foot)
+    local look = LOOKS[lookIndex()]
+    local art = look.atlas and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(look.atlas)
+    if look.atlas and not art then look = LOOKS[1] end -- missing in this client
+    local tray = look.name == "tray"
+    foot.band:SetShown(tray)
+    foot.shadow:SetShown(tray)
+    foot.light:SetShown(tray)
+    foot.art:SetShown(art ~= nil)
+    if art then foot.art:SetAtlas(look.atlas) end
+    for i = 1, slotCount(foot) do
+        local slot = foot.slots[i]
+        if not slot then
+            slot = foot:CreateTexture(nil, "ARTWORK", nil, -1)
+            slot:SetTexture("Interface\\PaperDoll\\UI-Backpack-EmptySlot")
+            slot:SetSize(TILE, TILE)
+            slot:SetPoint("BOTTOMLEFT", slotX(i), TRAY_PAD)
+            foot.slots[i] = slot
         end
-        for _, g in ipairs(run) do
-            if x + TILE > width then break end
-            used = used + 1
-            local t = foot.tiles[used] or newTile(foot)
-            foot.tiles[used] = t
-            t:SetPoint("BOTTOMLEFT", x, 0)
-            t.item = g.link
-            showItem(t.icon, g.link, false)
-            t.count:SetText(g.count > 1 and tostring(g.count) or "")
-            t:Show()
-            x = x + TILE + TILE_GAP
+        slot:SetShown(tray)
+    end
+end
+
+local function itemCount(id)
+    local count = C_Item.GetItemCount and C_Item.GetItemCount(id) or GetItemCount(id)
+    return count or 0
+end
+
+local function showResults(f)
+    local foot = f.foot
+    applyLook(foot)
+    for _, t in ipairs(foot.tiles) do t:Hide() end
+    for i, r in ipairs(results) do
+        if i > slotCount(foot) then break end
+        local t = foot.tiles[i] or newTile(foot)
+        foot.tiles[i] = t
+        t:SetPoint("BOTTOMLEFT", slotX(i), TRAY_PAD)
+        t.item = r.link
+        local n = itemCount(r.id)
+        showItem(t.icon, r.id, n == 0)
+        t.count:SetText(n > 1 and tostring(n) or "")
+        t:Show()
+        if gained[r.id] then
+            t.plus:SetText("+" .. gained[r.id])
+            gained[r.id] = nil
+            t.flashAnim:Stop() t.flashAnim:Play()
+            t.floatAnim:Stop() t.floatAnim:Play()
         end
     end
 end
@@ -357,7 +414,7 @@ function refresh()
     local rows = ns.disenchantRows()
     local first = rows[1] and rows[1].state == "ok" and rows[1] or nil
     showCard(f.card, first)
-    showRuns(f)
+    showResults(f)
     for _, b in ipairs(f.rowPool) do b:Hide() b.x:Hide() end
     for _, h in ipairs(f.headerPool) do h:Hide() end
     wipe(f.placed)
@@ -460,12 +517,13 @@ local LOOT_WINDOW = 5 -- seconds after the cast that count as its loot
 local castAt
 
 local function addLoot(link, count)
-    local run = runs[1]
     local id = tonumber(link:match("item:(%d+)"))
-    for _, g in ipairs(run) do
-        if g.id == id then g.count = g.count + count return end
+    if not id then return end
+    gained[id] = (gained[id] or 0) + count
+    for _, r in ipairs(results) do
+        if r.id == id then return end
     end
-    run[#run + 1] = { id = id, link = link, count = count }
+    results[#results + 1] = { id = id, link = link }
 end
 
 local events = CreateFrame("Frame")
@@ -476,19 +534,11 @@ events:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 events:SetScript("OnEvent", function(_, event, a, _, c)
     if event == "PLAYER_REGEN_DISABLED" then
         -- Combat locks secure buttons: close before the lock sets in.
-        runOpen = false
         if frame and frame:IsShown() then HideUIPanel(frame) end
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
-        if c == SPELL then
-            castAt = GetTime()
-            if not runOpen then table.insert(runs, 1, {}) end
-            runOpen = true
-        elseif not (frame and frame:IsShown()) then
-            -- With the window open, crafting in between keeps the run going.
-            runOpen = false
-        end
+        if c == SPELL then castAt = GetTime() end
     elseif event == "CHAT_MSG_LOOT" then
-        if not castAt or GetTime() - castAt > LOOT_WINDOW or not runs[1] then return end
+        if not castAt or GetTime() - castAt > LOOT_WINDOW then return end
         local link, count = a:match(LOOT_MULTI)
         if not link then link, count = a:match(LOOT_ONE), 1 end
         if not link then return end
@@ -500,4 +550,10 @@ events:SetScript("OnEvent", function(_, event, a, _, c)
 end)
 
 BoStuffMenu = BoStuffMenu or {}
-table.insert(BoStuffMenu, { text = "Disenchant", func = ns.toggleDisenchantWindow })
+for i, look in ipairs(LOOKS) do
+    table.insert(BoStuffMenu, { text = "Disenchant look " .. i .. ": " .. look.name, func = function()
+        BoQuartermasterDB = BoQuartermasterDB or {}
+        BoQuartermasterDB.disenchantLook = i
+        refresh()
+    end })
+end
