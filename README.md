@@ -39,7 +39,7 @@ Symlinks `src/*` into each client's `Interface/AddOns`, so edits show up after
   of a new listing. One rule per window.
 - **Tea** (Forever): the chat as you read it, in place of BasicChatMods.
   Font face and outline (each window keeps its size), short channel names,
-  the level before player names, shift-click a chat tab to copy its text,
+  the level before player names, an icon for newcomers, shift-click a chat tab to copy its text,
   and after `/reload` the chat comes back without markers, talk (say,
   party, whispers, ...) older than 15 minutes left out. Stays off while
   BasicChatMods is loaded. Test: `lua tools/tea-smoke.lua`.

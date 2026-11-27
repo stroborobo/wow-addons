@@ -92,10 +92,15 @@ check("combat log untouched", ChatFrame2.font, nil)
 
 general:AddMessage("[2. Trade - City] |Hplayer:Bob-Realm:7:CHANNEL:2|h[Bob]|h: wts", 1, 1, 1, 1, nil, nil, "CHAT_MSG_CHANNEL")
 check("trade short, level before name", general:newest().message,
-    "[T] |Hplayer:Bob-Realm:7:CHANNEL:2|h[40:Bob]|h: wts")
+    "[Tr] |Hplayer:Bob-Realm:7:CHANNEL:2|h[40:Bob]|h: wts")
 talk:AddMessage("|Hchannel:PARTY|h[Party]|h |Hplayer:Mo-Realm:8:PARTY|h[Mo]|h: hi", 1, 1, 1, 1, nil, nil, "CHAT_MSG_PARTY")
 check("party short, unknown level left", talk:newest().message,
     "|Hchannel:PARTY|h[P]|h |Hplayer:Mo-Realm:8:PARTY|h[Mo]|h: hi")
+
+talk:AddMessage("|Hplayer:Lalo-Realm:9:SAY|h[Lalo]|h says: ty", 1, 1, 1, 1, nil, nil, "CHAT_MSG_SAY",
+    { "ty", "Lalo-Realm", "", "", "Lalo", "NEWCOMER", n = 6 })
+check("newcomer icon before the sender", talk:newest().message,
+    "|Hplayer:Lalo-Realm:9:SAY|h|A:newplayerchat-chaticon-newcomer:0:0|a[Lalo]|h says: ty")
 
 -- lines of different ages, then /reload
 local function line(cf, text, event, ago)
@@ -117,11 +122,12 @@ local function texts(cf)
     return table.concat(l, " | ")
 end
 check("talk back without old say", texts(talk),
-    "|Hchannel:PARTY|h[P]|h |Hplayer:Mo-Realm:8:PARTY|h[Mo]|h: hi | say new")
+    "|Hchannel:PARTY|h[P]|h |Hplayer:Mo-Realm:8:PARTY|h[Mo]|h: hi | "
+    .. "|Hplayer:Lalo-Realm:9:SAY|h|A:newplayerchat-chaticon-newcomer:0:0|a[Lalo]|h says: ty | say new")
 check("general keeps old system line", texts(general):match("system old") ~= nil, true)
 check("restored line keeps its age", clock - talk:newest().timestamp, 5 * 60 + 10)
 check("restored line not rewritten twice", general.historyBuffer.list[2].message,
-    "[T] |Hplayer:Bob-Realm:7:CHANNEL:2|h[40:Bob]|h: wts")
+    "[Tr] |Hplayer:Bob-Realm:7:CHANNEL:2|h[40:Bob]|h: wts")
 
 -- a later login, not a /reload: nothing comes back
 fire("PLAYER_LOGOUT")

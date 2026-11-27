@@ -2,7 +2,8 @@
 -- BasicChatMods:
 --   - font face and outline; each window keeps its own size
 --   - short channel names ([T], [P], [2])
---   - the level in front of player names (Blizzard colors them by class)
+--   - the level in front of player names (Blizzard colors them by class),
+--     and an icon for players the game marks as newcomers
 --   - shift-click a chat tab: its text in a window to copy from
 --   - after /reload the chat comes back, without markers, each line with
 --     its own time; talk older than 15 minutes stays out
@@ -73,24 +74,26 @@ local function bracketPattern(format)
     return label and "%[" .. label:gsub("%p", "%%%0") .. "%]"
 end
 
--- Order matters: the numbered catch-all comes last.
+-- A star marks who leads (party, raid, instance, the guild's officers), an
+-- exclamation mark the raid warning. Order matters: the leader and warning
+-- forms before the plain ones, the numbered catch-all last.
 local CHANNELS = {
-    { "%[%d+%. General[^%]]*%]", "[GEN]" },
-    { "%[%d+%. Trade %([^%]]*%]", "[T(S)]" },
-    { "%[%d+%. Trade[^%]]*%]", "[T]" },
-    { "%[%d+%. WorldDefense[^%]]*%]", "[WD]" },
-    { "%[%d+%. LocalDefense[^%]]*%]", "[LD]" },
+    { "%[%d+%. General[^%]]*%]", "[Gen]" },
+    { "%[%d+%. Trade %([^%]]*%]", "[T/S]" },
+    { "%[%d+%. Trade[^%]]*%]", "[Tr]" },
+    { "%[%d+%. WorldDefense[^%]]*%]", "[WDef]" },
+    { "%[%d+%. LocalDefense[^%]]*%]", "[Def]" },
     { "%[%d+%. LookingForGroup[^%]]*%]", "[LFG]" },
     { "%[%d+%. GuildRecruitment[^%]]*%]", "[GR]" },
-    { bracketPattern(CHAT_INSTANCE_CHAT_LEADER_GET), "[IL]" },
+    { bracketPattern(CHAT_INSTANCE_CHAT_LEADER_GET), "[I*]" },
     { bracketPattern(CHAT_INSTANCE_CHAT_GET), "[I]" },
-    { bracketPattern(CHAT_PARTY_LEADER_GET), "[PL]" },
-    { bracketPattern(CHAT_PARTY_GUIDE_GET), "[PL]" },
+    { bracketPattern(CHAT_PARTY_LEADER_GET), "[P*]" },
+    { bracketPattern(CHAT_PARTY_GUIDE_GET), "[P*]" },
     { bracketPattern(CHAT_PARTY_GET), "[P]" },
-    { bracketPattern(CHAT_RAID_LEADER_GET), "[RL]" },
-    { bracketPattern(CHAT_RAID_WARNING_GET), "[RW]" },
+    { bracketPattern(CHAT_RAID_LEADER_GET), "[R*]" },
+    { bracketPattern(CHAT_RAID_WARNING_GET), "[R!]" },
     { bracketPattern(CHAT_RAID_GET), "[R]" },
-    { bracketPattern(CHAT_OFFICER_GET), "[O]" },
+    { bracketPattern(CHAT_OFFICER_GET), "[G*]" },
     { bracketPattern(CHAT_GUILD_GET), "[G]" },
     { "%[(%d+)%. [^%]]+%]", "[%1]" },
 }
@@ -141,13 +144,29 @@ local function learnFriends()
     end
 end
 
--- |Hplayer:Name-Realm:...|h[Name]|h -> |Hplayer:...|h[60:Name]|h
-local function playerLevels(text)
-    return text:gsub("(|Hplayer:([^:|]+)[^|]*|h%[)([^%]]+)(%]|h)", function(head, full, shown, tail)
+-- Forever flags new players; Blizzard shows it only in the newcomer channel.
+-- Tea shows its newcomer icon (the one of the group finder's "newcomers
+-- welcome") before the sender's name everywhere.
+local NEWCOMER = "|A:newplayerchat-chaticon-newcomer:0:0|a"
+
+-- The sender's chat flag ("NEWCOMER", "GM", ...): argument 6 of the chat
+-- event, which the chat frame keeps in the line's extra data.
+local function senderFlag(extra)
+    local args = extra and extra[5]
+    if type(args) == "table" then return args[6] end
+end
+
+-- |Hplayer:Name-Realm:...|h[Name]|h -> |Hplayer:...|h[60:Name]|h; the
+-- newcomer icon goes before the first link, the sender's.
+local function playerLevels(text, newcomer)
+    local first = true
+    return (text:gsub("(|Hplayer:([^:|]+)[^|]*|h)%[([^%]]+)(%]|h)", function(head, full, shown, tail)
         local level = levels[Ambiguate(full, "none")]
-        if not level then return nil end
-        return head .. level .. ":" .. shown .. tail
-    end)
+        local mark = first and newcomer and NEWCOMER or ""
+        first = false
+        if level then shown = level .. ":" .. shown end
+        return head .. mark .. "[" .. shown .. tail
+    end))
 end
 
 -- Rewriting each new line -------------------------------------------------------
@@ -162,7 +181,8 @@ local function onPush(_, entry)
     end
     local text = entry.message
     if type(text) ~= "string" or issecret(text) then return end
-    entry.message = playerLevels(shortChannels(text))
+    local flag = senderFlag(entry.extraData)
+    entry.message = playerLevels(shortChannels(text), not issecret(flag) and flag == "NEWCOMER")
 end
 
 -- Copy window ---------------------------------------------------------------------
