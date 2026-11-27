@@ -11,7 +11,11 @@ _G.C_Container = {
     GetContainerItemInfo = function(bag, slot) return bags[bag] and bags[bag][slot] end,
 }
 local names = { [100] = "Brown Linen Robe", [200] = "Rusty Sword", [300] = "Set Helm", [500] = "Worn Shield" }
-_G.C_Item = { GetItemNameByID = function(id) return names[id] end }
+local classes = { [600] = 4, [700] = 7 } -- armour, trade goods
+_G.C_Item = {
+    GetItemNameByID = function(id) return names[id] end,
+    GetItemInfoInstant = function(id) return id, nil, nil, nil, nil, classes[id] end,
+}
 _G.C_EquipmentSet = {
     GetEquipmentSetIDs = function() return { 1 } end,
     GetItemIDs = function() return { [1] = 300 } end,
@@ -92,6 +96,13 @@ fire("UNIT_SPELLCAST_FAILED", "player", "g", 13262)
 bags[0][6] = nil
 fire("BAG_UPDATE_DELAYED")
 check("failed cast not learned", BoQuartermasterDB.disenchant[400], nil)
+
+-- not listed: a green armour piece shows as "other", green cloth not at all
+bags[0][8] = { itemID = 600, quality = 2 }
+bags[0][3] = { itemID = 700, quality = 2 }
+check("unlisted green armour offered", shape():match("600:other@8") ~= nil, true)
+check("trade goods not offered", shape():match("700") == nil, true)
+bags[0][8], bags[0][3] = nil, nil
 
 SlashCmdList.BOQUDISENCHANT("forget 1")
 check("forget the first entry", BoQuartermasterDB.disenchant[100], nil)

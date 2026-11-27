@@ -81,11 +81,24 @@ local function worn()
     return ids
 end
 
--- One row per listed item, in the order the macro takes them:
---   "ok"     in the bags, free to go; bag and slot of the copy to take
---            (soulbound first)
+-- Weapons and armour of Uncommon to Epic quality: what Disenchant takes
+-- (remembered; the game still refuses some, and items above the
+-- enchanting skill, with an error).
+local DISENCHANTABLE_CLASS = { [2] = true, [4] = true } -- Weapon, Armor
+local function disenchantable(info)
+    local quality = info.quality
+    if not quality or quality < 2 or quality > 4 then return false end
+    local classID = select(6, C_Item.GetItemInfoInstant(info.itemID))
+    return DISENCHANTABLE_CLASS[classID] == true
+end
+
+-- One row per item, in the order the window shows them:
+--   "ok"     listed and in the bags, free to go; bag and slot of the copy
+--            to take (soulbound first)
+--   "other"  not listed, but disenchantable and in the bags
 --   "kept"   in the bags, but in an equipment set, an /equip line or worn
---   "absent" not in the bags
+--   "absent" listed, not in the bags
+-- row.learned says whether the item is on the list.
 local function rows()
     local wanted = list()
     local ids, names = kept()
@@ -95,7 +108,7 @@ local function rows()
         for slot = 1, C_Container.GetContainerNumSlots(bag) do
             local info = C_Container.GetContainerItemInfo(bag, slot)
             local id = info and info.itemID
-            if id and wanted[id] then
+            if id and (wanted[id] or byId[id] or disenchantable(info)) then
                 local row = byId[id]
                 if not row then
                     row = { id = id, count = 0 }
@@ -108,21 +121,21 @@ local function rows()
             end
         end
     end
+    for id in pairs(wanted) do byId[id] = byId[id] or { id = id, count = 0 } end
     local result = {}
-    for id in pairs(wanted) do
-        local row = byId[id] or { id = id, count = 0 }
+    for id, row in pairs(byId) do
         local name = C_Item.GetItemNameByID(id)
-        row.name = name
+        row.name, row.learned = name, wanted[id] == true
         if row.count == 0 then
             row.state = "absent"
         elseif ids[id] or wearing[id] or (name and names[name:lower()]) then
             row.state = "kept"
         else
-            row.state = "ok"
+            row.state = row.learned and "ok" or "other"
         end
         result[#result + 1] = row
     end
-    local rank = { ok = 1, kept = 2, absent = 3 }
+    local rank = { ok = 1, other = 2, kept = 3, absent = 4 }
     table.sort(result, function(a, b)
         if rank[a.state] ~= rank[b.state] then return rank[a.state] < rank[b.state] end
         if (a.bound or false) ~= (b.bound or false) then return a.bound == true end

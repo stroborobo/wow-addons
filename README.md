@@ -31,8 +31,9 @@ Symlinks `src/*` into each client's `Interface/AddOns`, so edits show up after
   minimap menu): learns every item you disenchant. A glowing "Next" card
   disenchants the next bag copy (soulbound first), or with nothing ready
   starts Disenchant to pick an item by hand; below, the rest in groups
-  (Ready; Kept: set, `/equip` or worn, in red, the second press
-  disenchants; Not in bags), each with an X to forget it; "Last:" shows
+  (Ready; More to disenchant: other green-or-better weapons and armour
+  in the bags; Kept: set, `/equip` or worn, in red, the second press
+  disenchants; Not in bags), listed ones with an X to forget; "Last:" shows
   what the latest disenchant gave. A UI panel beside other windows,
   closes in combat. `/qmde list`, `/qmde forget N` and `/qmde clear` edit
   the list. Tests: `lua tools/disenchant-smoke.lua`,

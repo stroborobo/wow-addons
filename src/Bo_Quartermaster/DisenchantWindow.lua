@@ -6,9 +6,11 @@
 --   - The "Next" card on top glows like a proc: the one button pressed
 --     over and over. With nothing ready it casts Disenchant without a
 --     target, to pick a new item by hand.
---   - Below, the rest in groups: Ready, Kept (equipment set, /equip line,
---     worn: the first press only arms the row, the second disenchants) and
---     Not in bags. Every row has its own X button on the right to forget
+--   - Below, the rest in groups: Ready (listed), More to disenchant (other
+--     weapons and armour from Uncommon up in the bags, so the bags need
+--     not be opened at all), Kept (equipment set, /equip line, worn: the
+--     first press only arms the row, the second disenchants) and Not in
+--     bags. Every listed row has its own X button on the right to forget
 --     it; one column for rows, one for the X buttons, so the d-pad steps
 --     straight between them.
 --   - "Last:" shows what the latest disenchant gave.
@@ -31,7 +33,6 @@ local CARD_H = CARD_ICON + 12
 local LIST_TOP = PAD + CARD_H + 10 + 14 + 10
 local ROW_H, HEADER_H, ICON = 36, 24, 30
 local X_SIZE, X_GAP = 28, 10
-local LIST_W = WIDTH - PAD * 2 - 24 -- room for the scroll bar
 local ARM_TIME = 4 -- seconds a red row stays armed
 
 local frame
@@ -167,7 +168,7 @@ local function createScroll(f)
         scroll.ScrollBar:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", 8, 0)
     end
     local content = CreateFrame("Frame", nil, scroll)
-    content:SetSize(LIST_W, 1)
+    content:SetSize(1, 1) -- the scroll frame's width, set on refresh
     scroll:SetScrollChild(content)
     f.scroll, f.content = scroll, content
     f.rowPool, f.headerPool, f.placed = {}, {}, {}
@@ -178,14 +179,14 @@ local function createScroll(f)
         local top = self:GetVerticalScroll()
         for _, p in ipairs(f.placed) do
             p.widget:SetShown(p.y + p.h / 2 >= top)
-            if p.x then p.x:SetShown(p.widget:IsShown()) end
+            if p.x then p.x:SetShown(p.widget:IsShown() and p.widget.row.learned) end
         end
     end)
 end
 
 local function newRow(content)
     local b = ns.newDisenchantButton(nil, content)
-    b:SetSize(LIST_W - X_SIZE - X_GAP, ROW_H)
+    b:SetHeight(ROW_H)
     b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
     b.tint = b:CreateTexture(nil, "BACKGROUND")
     b.tint:SetAllPoints()
@@ -231,12 +232,14 @@ local function fillRow(b, row)
     else
         b.tint:SetColorTexture(0, 0, 0, 0)
     end
-    ns.armDisenchant(b, row.state == "ok" and row or nil)
+    local free = row.state == "ok" or row.state == "other"
+    ns.armDisenchant(b, free and row or nil)
     b:SetEnabled(row.state ~= "absent")
 end
 
 local GROUPS = {
     { state = "ok", title = "Ready", color = NORMAL_FONT_COLOR },
+    { state = "other", title = "More to disenchant", color = NORMAL_FONT_COLOR },
     { state = "kept", title = "Kept: in a set, a macro or worn", color = RED_FONT_COLOR },
     { state = "absent", title = "Not in bags", color = GRAY_FONT_COLOR },
 }
@@ -245,7 +248,7 @@ local function header(f, i)
     local h = f.headerPool[i]
     if not h then
         h = CreateFrame("Frame", nil, f.content)
-        h:SetSize(LIST_W, HEADER_H)
+        h:SetHeight(HEADER_H)
         h.text = h:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         h.text:SetPoint("BOTTOMLEFT", 2, 4)
         h.line = h:CreateTexture(nil, "ARTWORK")
@@ -281,6 +284,11 @@ function refresh()
     for _, b in ipairs(f.rowPool) do b:Hide() b.x:Hide() end
     for _, h in ipairs(f.headerPool) do h:Hide() end
     wipe(f.placed)
+    -- Widths from the scroll frame itself: the inset is narrower than the
+    -- window, and rows sized from the window ran into the scroll bar.
+    local w = f.scroll:GetWidth()
+    f.content:SetWidth(w)
+    f.empty:SetWidth(w - 8)
     local y, used, headers = 0, 0, 0
     for _, g in ipairs(GROUPS) do
         local members = {}
@@ -293,6 +301,7 @@ function refresh()
             h.text:SetText(g.color:WrapTextInColorCode(g.title))
             h.line:SetColorTexture(g.color.r, g.color.g, g.color.b, 0.4)
             h:SetPoint("TOPLEFT", 0, -y)
+            h:SetWidth(w)
             h:Show()
             y = y + HEADER_H + 2
             for _, row in ipairs(members) do
@@ -301,9 +310,11 @@ function refresh()
                 f.rowPool[used] = b
                 fillRow(b, row)
                 b:SetPoint("TOPLEFT", 0, -y)
+                b:SetWidth(w - X_SIZE - X_GAP)
                 b.x:SetPoint("LEFT", b, "RIGHT", X_GAP, 0)
                 b:Show()
-                b.x:Show()
+                -- only listed items have something to forget
+                b.x:SetShown(row.learned)
                 f.placed[#f.placed + 1] = { widget = b, x = b.x, y = y, h = ROW_H }
                 y = y + ROW_H + 2
             end
@@ -336,7 +347,6 @@ local function create()
     createScroll(f)
     f.empty = f.content:CreateFontString(nil, "OVERLAY", "GameFontDisable")
     f.empty:SetPoint("TOPLEFT", 4, -8)
-    f.empty:SetWidth(LIST_W - 8)
     f.empty:SetJustifyH("LEFT")
     f.empty:SetText("Nothing learned yet. Disenchant an item by hand with the card above: it joins the list.")
     f:SetScript("OnShow", function()
