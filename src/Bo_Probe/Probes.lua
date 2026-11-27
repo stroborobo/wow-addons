@@ -1177,8 +1177,9 @@ ns.add("watch", function()
         local function pushed(frameName)
             return function(_, entry)
                 local extra = entry and entry.extraData
-                local args = type(extra) == "table" and extra[5]
-                local flag = type(args) == "table" and args[6]
+                -- print() lines and the like come without extraData
+                local args = type(extra) == "table" and extra[5] or nil
+                local flag = type(args) == "table" and args[6] or nil
                 if flag == nil or (not secret(flag) and flag == "") then return end
                 local text = entry.message
                 local icon = type(text) == "string" and not secret(text) and text:find("newplayerchat", 1, true) ~= nil
