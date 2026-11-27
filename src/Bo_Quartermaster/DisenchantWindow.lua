@@ -35,7 +35,7 @@ local LIST_TOP = PAD + CARD_H + 12
 -- so the list above never moves when a result comes in.
 local TILE = 40
 local FOOT_H = TILE + 24
-local TILE_GAP, RUN_GAP = 8, 17 -- a run's divider sits in RUN_GAP
+local TILE_GAP, RUN_GAP = 8, 25 -- between runs: RUN_GAP, the divider centred in it
 local ROW_H, HEADER_H, ICON = 36, 24, 30
 local X_SIZE, X_GAP = 28, 10
 local ARM_TIME = 4 -- seconds a red row stays armed
@@ -331,7 +331,8 @@ local function showRuns(f)
             if x + RUN_GAP + TILE > width then break end
             dividers = dividers + 1
             local d = divider(foot, dividers)
-            d:SetPoint("BOTTOMLEFT", x + (RUN_GAP - TILE_GAP) / 2 - 1, 0)
+            -- x already holds a TILE_GAP; the 1-pixel line goes in the middle
+            d:SetPoint("BOTTOMLEFT", x - TILE_GAP + (RUN_GAP - 1) / 2, 0)
             d:Show()
             x = x + RUN_GAP - TILE_GAP
         end
