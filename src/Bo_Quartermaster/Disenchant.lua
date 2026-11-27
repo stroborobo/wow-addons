@@ -3,9 +3,10 @@
 --     window offers the bag copies of listed items.
 --   - Soulbound copies first, Bind on Equip after (most disenchants are
 --     BoE, so they count).
---   - Kept: items of an equipment set, items an /equip line of any macro
---     names (Bo's weapon swaps: no bind popup in combat later), and items
---     worn right now. The window shows them in red.
+--   - Kept, per copy: the copy an equipment set holds, and one copy of an
+--     item an /equip line of any macro names (Bo's weapon swaps: no bind
+--     popup in combat later) unless one is worn. The window shows them in
+--     red; every other copy is free.
 --   - Only bag items: the target is bag and slot, never an equipped item.
 -- The macro "0P Disenchant" only opens the window (/qmde); it once carried
 -- "/use <bag> <slot>", which equips the item on a second press mid-cast,
@@ -41,17 +42,26 @@ local function counts()
     return c
 end
 
--- Item ids and lowercased names that must stay: equipment sets and /equip
--- lines of all macros.
-local function kept()
-    local ids, names = {}, {}
-    if C_EquipmentSet then
-        for _, set in ipairs(C_EquipmentSet.GetEquipmentSetIDs() or {}) do
-            for _, id in pairs(C_EquipmentSet.GetItemIDs(set) or {}) do
-                if type(id) == "number" and id > 0 then ids[id] = true end
+-- Bag slots an equipment set holds: exactly those copies stay.
+local function setSlots()
+    local slots = {}
+    if not (C_EquipmentSet and C_EquipmentSet.GetItemLocations and EquipmentManager_GetLocationData) then
+        return slots
+    end
+    for _, set in ipairs(C_EquipmentSet.GetEquipmentSetIDs() or {}) do
+        for _, location in pairs(C_EquipmentSet.GetItemLocations(set) or {}) do
+            local at = type(location) == "number" and EquipmentManager_GetLocationData(location)
+            if at and at.isBags and not at.isBank and at.bag then
+                slots[at.bag .. ":" .. at.slot] = true
             end
         end
     end
+    return slots
+end
+
+-- Item ids and lowercased names an /equip line of any macro names.
+local function equipLines()
+    local ids, names = {}, {}
     local account, character = GetNumMacros()
     local indexes = {}
     for i = 1, account do indexes[#indexes + 1] = i end
@@ -71,7 +81,8 @@ local function kept()
     return ids, names
 end
 
--- Items worn right now: a copy in the bags may be the spare.
+-- Items worn right now: a worn copy is never in the bags, so it needs no
+-- keeping there, and it serves an /equip line itself.
 local function worn()
     local ids = {}
     for slot = 1, 19 do
@@ -92,53 +103,83 @@ local function disenchantable(info)
     return DISENCHANTABLE_CLASS[classID] == true
 end
 
--- One row per item, in the order the window shows them:
---   "ok"     listed and in the bags, free to go; bag and slot of the copy
---            to take (soulbound first)
---   "other"  not listed, but disenchantable and in the bags
---   "kept"   in the bags, but in an equipment set, an /equip line or worn
+-- Soulbound before Bind on Equip, then bag order.
+local function soulboundFirst(a, b)
+    if a.bound ~= b.bound then return a.bound end
+    if a.bag ~= b.bag then return a.bag < b.bag end
+    return a.slot < b.slot
+end
+
+local function newRow(id, state, copies, learned, name)
+    local first = copies[1]
+    local count = 0
+    for _, c in ipairs(copies) do count = count + c.count end
+    return {
+        id = id, state = state, count = count, learned = learned, name = name,
+        bag = first and first.bag, slot = first and first.slot, bound = first and first.bound or false,
+    }
+end
+
+-- Rows in the order the window shows them. Keeping is per copy, not per
+-- item (Bo, 27 Nov): only the copy an equipment set holds, and for an
+-- item an /equip line names one copy (soulbound if any: no bind popup in
+-- combat), unless one is worn. Every other copy is free.
+--   "ok"     listed, free copies in the bags (target: the first of them)
+--   "other"  not listed, disenchantable, free copies in the bags
+--   "kept"   the copies that stay, as their own row
 --   "absent" listed, not in the bags
 -- row.learned says whether the item is on the list.
 local function rows()
     local wanted = list()
-    local ids, names = kept()
+    local inSet = setSlots()
+    local equipIds, equipNames = equipLines()
     local wearing = worn()
-    local byId = {}
+    local copiesOf = {}
     for bag = 0, NUM_BAG_SLOTS do
         for slot = 1, C_Container.GetContainerNumSlots(bag) do
             local info = C_Container.GetContainerItemInfo(bag, slot)
             local id = info and info.itemID
-            if id and (wanted[id] or byId[id] or disenchantable(info)) then
-                local row = byId[id]
-                if not row then
-                    row = { id = id, count = 0 }
-                    byId[id] = row
-                end
-                row.count = row.count + (info.stackCount or 1)
-                if not row.bag or (info.isBound and not row.bound) then
-                    row.bag, row.slot, row.bound = bag, slot, info.isBound
-                end
+            if id and (wanted[id] or copiesOf[id] or disenchantable(info)) then
+                copiesOf[id] = copiesOf[id] or {}
+                table.insert(copiesOf[id], {
+                    bag = bag, slot = slot, bound = info.isBound == true,
+                    count = info.stackCount or 1, inSet = inSet[bag .. ":" .. slot],
+                })
             end
         end
     end
-    for id in pairs(wanted) do byId[id] = byId[id] or { id = id, count = 0 } end
+    for id in pairs(wanted) do copiesOf[id] = copiesOf[id] or {} end
     local result = {}
-    for id, row in pairs(byId) do
+    for id, copies in pairs(copiesOf) do
         local name = C_Item.GetItemNameByID(id)
-        row.name, row.learned = name, wanted[id] == true
-        if row.count == 0 then
-            row.state = "absent"
-        elseif ids[id] or wearing[id] or (name and names[name:lower()]) then
-            row.state = "kept"
-        else
-            row.state = row.learned and "ok" or "other"
+        local learned = wanted[id] == true
+        table.sort(copies, soulboundFirst)
+        local free, keep = {}, {}
+        local forMacro = not wearing[id] and (equipIds[id] or (name and equipNames[name:lower()]))
+        for _, c in ipairs(copies) do
+            if c.inSet then
+                keep[#keep + 1] = c
+            elseif forMacro then
+                keep[#keep + 1] = c
+                forMacro = false
+            else
+                free[#free + 1] = c
+            end
         end
-        result[#result + 1] = row
+        if #copies == 0 then
+            result[#result + 1] = newRow(id, "absent", copies, learned, name)
+        end
+        if #free > 0 then
+            result[#result + 1] = newRow(id, learned and "ok" or "other", free, learned, name)
+        end
+        if #keep > 0 then
+            result[#result + 1] = newRow(id, "kept", keep, learned, name)
+        end
     end
     local rank = { ok = 1, other = 2, kept = 3, absent = 4 }
     table.sort(result, function(a, b)
         if rank[a.state] ~= rank[b.state] then return rank[a.state] < rank[b.state] end
-        if (a.bound or false) ~= (b.bound or false) then return a.bound == true end
+        if a.bound ~= b.bound then return a.bound end
         return (a.name or "") < (b.name or "")
     end)
     return result

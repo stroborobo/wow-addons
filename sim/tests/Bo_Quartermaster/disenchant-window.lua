@@ -6,7 +6,7 @@
 local bags = { [0] = {
     [1] = { itemID = 2589, isBound = false }, -- free
     [2] = { itemID = 2589, isBound = true },
-    [3] = { itemID = 25, isBound = true },    -- worn copy: kept
+    [3] = { itemID = 25, isBound = false },   -- spare of a worn item: free
 } }
 C_Container.GetContainerNumSlots = function(bag) return bag == 0 and 4 or 0 end
 C_Container.GetContainerItemInfo = function(bag, slot) return bags[bag] and bags[bag][slot] end
@@ -28,7 +28,7 @@ local function shownRows(f)
     return n
 end
 
-test("opens with the next item on the card and the rest grouped", function()
+test("opens with the first free item on the card and the rest grouped", function()
     BoQuartermasterDB = BoQuartermasterDB or {}
     BoQuartermasterDB.disenchant = { [2589] = true, [25] = true, [159] = true }
     SlashCmdList.BOQUDISENCHANT("")
@@ -37,11 +37,24 @@ test("opens with the next item on the card and the rest grouped", function()
     assertEquals(2589, f.card.row and f.card.row.id)
     -- the soulbound copy goes first
     assertEquals(2, f.card:GetAttribute("target-slot"))
-    -- kept (25) and absent (159) below; 2589 is on the card only
+    -- the worn item's spare (25) and absent (159) below; 2589 is on the
+    -- card only
     assertEquals(2, shownRows(f))
-    assertEquals("kept", f.rowPool[1].row.state)
+    assertEquals("ok", f.rowPool[1].row.state)
     assertEquals("absent", f.rowPool[2].row.state)
-    assertEquals(nil, f.rowPool[1]:GetAttribute("type1"))
+    assertEquals("spell", f.rowPool[1]:GetAttribute("type1"))
+    assertEquals(nil, f.rowPool[2]:GetAttribute("type1"))
+end)
+
+test("the footer shows what a disenchant gave", function()
+    local f = frame()
+    assertTrue(f.foot.none:IsShown())
+    A_Admin.FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 13262)
+    A_Admin.FireEvent("CHAT_MSG_LOOT", "You receive loot: |cff1eff00|Hitem:10940::::::::1:::::::|h[Strange Dust]|h|rx3")
+    assertTrue(not f.foot.none:IsShown())
+    assertTrue(f.foot.tiles[1]:IsShown())
+    assertEquals("3", f.foot.tiles[1].count:GetText())
+    assertTrue(not f.foot.tiles[2]:IsShown())
 end)
 
 test("forgetting by the X removes the row", function()

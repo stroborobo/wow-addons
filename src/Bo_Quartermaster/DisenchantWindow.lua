@@ -13,7 +13,7 @@
 --     bags. Every listed row has its own X button on the right to forget
 --     it; one column for rows, one for the X buttons, so the d-pad steps
 --     straight between them.
---   - "Last:" shows what the latest disenchant gave.
+--   - A footer shows what the latest disenchant gave, as item tiles.
 -- Each disenchant button is a secure button that casts onto its bag slot
 -- (Disenchant.lua), so ConsolePort's click counts as a key press. Secure
 -- buttons can't change in combat: the window closes when combat starts and
@@ -26,11 +26,15 @@ local WIDTH, HEIGHT = 400, 560
 local PAD = 14 -- inside the inset
 local CARD_ICON = 52
 local CARD_H = CARD_ICON + 12
--- The list's top below the inset's: card, "Last:" line, gaps. A number,
--- not an anchor on the "Last:" text: secure buttons may only hang from
--- frames, and an anchor chain that ends at a text fails ("Cannot anchor
--- protected frames to regions", BugSack 27 Nov).
-local LIST_TOP = PAD + CARD_H + 10 + 14 + 10
+-- The list hangs from the inset by numbers: secure buttons may only hang
+-- from frames, and an anchor chain that ends at a text fails ("Cannot
+-- anchor protected frames to regions", BugSack 27 Nov).
+local LIST_TOP = PAD + CARD_H + 12
+-- The footer with the last result, docked at the inset's bottom, so the
+-- list above never moves when a result comes in.
+local TILE = 40
+local FOOT_H = TILE + 24
+local MAX_TILES = 5
 local ROW_H, HEADER_H, ICON = 36, 24, 30
 local X_SIZE, X_GAP = 28, 10
 local ARM_TIME = 4 -- seconds a red row stays armed
@@ -161,7 +165,7 @@ end
 local function createScroll(f)
     local scroll = CreateFrame("ScrollFrame", nil, f, "ScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", f.Inset, "TOPLEFT", PAD, -LIST_TOP)
-    scroll:SetPoint("BOTTOMRIGHT", f.Inset, "BOTTOMRIGHT", -PAD - 24, PAD)
+    scroll:SetPoint("BOTTOMRIGHT", f.Inset, "BOTTOMRIGHT", -PAD - 24, PAD + FOOT_H + 10)
     if scroll.ScrollBar then
         scroll.ScrollBar:ClearAllPoints()
         scroll.ScrollBar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 8, 0)
@@ -260,18 +264,76 @@ local function header(f, i)
     return h
 end
 
+-- A big item tile as in the bags: icon, quality frame, count, tooltip.
+local function newTile(parent)
+    local t = CreateFrame("Button", nil, parent)
+    t:SetSize(TILE, TILE)
+    t.icon = itemIcon(t, TILE)
+    t.icon:SetAllPoints()
+    t.count = t:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+    t.count:SetPoint("BOTTOMRIGHT", -2, 2)
+    t:SetScript("OnEnter", function(self)
+        if not self.item then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        if type(self.item) == "string" then GameTooltip:SetHyperlink(self.item) else GameTooltip:SetItemByID(self.item) end
+        GameTooltip:Show()
+    end)
+    t:SetScript("OnLeave", GameTooltip_Hide)
+    return t
+end
+
+local function createFooter(f)
+    local foot = CreateFrame("Frame", nil, f)
+    foot:SetPoint("BOTTOMLEFT", f.Inset, "BOTTOMLEFT", PAD, PAD)
+    foot:SetPoint("BOTTOMRIGHT", f.Inset, "BOTTOMRIGHT", -PAD, PAD)
+    foot:SetHeight(FOOT_H)
+    local line = foot:CreateTexture(nil, "ARTWORK")
+    line:SetHeight(1)
+    line:SetPoint("TOPLEFT", 0, 4)
+    line:SetPoint("TOPRIGHT", 0, 4)
+    line:SetColorTexture(NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b, 0.4)
+    foot.title = foot:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    foot.title:SetPoint("TOPLEFT", 2, -2)
+    foot.title:SetText("Last disenchant")
+    foot.none = foot:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+    foot.none:SetPoint("BOTTOMLEFT", 2, 14)
+    foot.none:SetText("What a disenchant gives shows here.")
+    foot.from = newTile(foot)
+    foot.from:SetPoint("BOTTOMLEFT", 0, 0)
+    -- an arrow texture: the game font has no arrow character
+    foot.arrow = foot:CreateTexture(nil, "ARTWORK")
+    foot.arrow:SetTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up")
+    foot.arrow:SetSize(28, 28)
+    foot.arrow:SetPoint("LEFT", foot.from, "RIGHT", 4, 0)
+    foot.tiles = {}
+    for i = 1, MAX_TILES do
+        local t = newTile(foot)
+        t:SetPoint("LEFT", i == 1 and foot.arrow or foot.tiles[i - 1], "RIGHT", i == 1 and 4 or 8, 0)
+        foot.tiles[i] = t
+    end
+    f.foot = foot
+end
+
 local function showLast(f)
-    if not last or #last.got == 0 then
-        f.last:SetText(GRAY_FONT_COLOR:WrapTextInColorCode("Last: nothing yet"))
-        return
+    local foot = f.foot
+    local got = last and last.got or {}
+    foot.none:SetShown(#got == 0)
+    foot.from:SetShown(#got > 0 and last.from ~= nil)
+    foot.arrow:SetShown(#got > 0 and last.from ~= nil)
+    if last and last.from then
+        foot.from.item = last.from
+        showItem(foot.from.icon, last.from, false)
+        foot.from.count:SetText("")
     end
-    local parts = {}
-    for _, g in ipairs(last.got) do
-        local icon = C_Item.GetItemIconByID(g.link)
-        parts[#parts + 1] = (icon and ("|T" .. icon .. ":16|t ") or "") .. g.count .. "× " .. g.link
+    for i, t in ipairs(foot.tiles) do
+        local g = got[i]
+        t:SetShown(g ~= nil)
+        if g then
+            t.item = g.link
+            showItem(t.icon, g.link, false)
+            t.count:SetText(g.count > 1 and tostring(g.count) or "")
+        end
     end
-    local from = last.from and C_Item.GetItemNameByID(last.from)
-    f.last:SetText("Last: " .. (from and (from .. "  →  ") or "") .. table.concat(parts, ", "))
 end
 
 function refresh()
@@ -340,10 +402,7 @@ local function create()
     f:SetTitle("Disenchant")
     f:SetPortraitToAsset(C_Spell.GetSpellTexture(SPELL) or 132871)
     createCard(f)
-    f.last = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.last:SetPoint("TOPLEFT", f.card, "BOTTOMLEFT", 2, -10)
-    f.last:SetPoint("RIGHT", f.Inset, "RIGHT", -PAD, 0)
-    f.last:SetJustifyH("LEFT")
+    createFooter(f)
     createScroll(f)
     f.empty = f.content:CreateFontString(nil, "OVERLAY", "GameFontDisable")
     f.empty:SetPoint("TOPLEFT", 4, -8)
@@ -372,8 +431,11 @@ end
 -- lines right after it.
 local function lootPattern(fmt)
     local p = fmt:gsub("[%(%)%.%+%-%*%?%[%]%^%$]", "%%%0")
-    p = p:gsub("%%s", "(.+)"):gsub("%%d", "(%%d+)")
-    return "^" .. p .. "$"
+    p = p:gsub("%%s", "(.-)"):gsub("%%d", "(%%d+)")
+    -- The game's strings end with or without a full stop (Forever's
+    -- LOOT_ITEM_SELF_MULTIPLE has none); accept either.
+    p = p:gsub("%%%.$", "")
+    return "^" .. p .. "%.?$"
 end
 local LOOT_MULTI = lootPattern(LOOT_ITEM_SELF_MULTIPLE or "You receive loot: %sx%d.")
 local LOOT_ONE = lootPattern(LOOT_ITEM_SELF or "You receive loot: %s.")

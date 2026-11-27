@@ -19,7 +19,9 @@ _G.C_Item = {
 _G.C_EquipmentSet = {
     GetEquipmentSetIDs = function() return { 1 } end,
     GetItemIDs = function() return { [1] = 300 } end,
+    GetItemLocations = function() return { [1] = 5 } end, -- bag 0, slot 5
 }
+_G.EquipmentManager_GetLocationData = function(l) return { isBags = true, bag = 0, slot = l } end
 local macros = { { name = "Weapons", body = "/equip [combat] Rusty Sword" },
     { name = "0P Disenchant", body = "#showtooltip item:100\n/cast Disenchant\n/use 0 2" } }
 _G.Constants = { MacroConsts = { MAX_ACCOUNT_MACROS = 120 } }
@@ -87,7 +89,14 @@ bags[0][3] = nil
 fire("BAG_UPDATE_DELAYED")
 BoQuartermasterDB.disenchant[500] = true -- worn, a spare in the bags
 put(7, 500, false)
-check("kept after free, absent last", shape(), "200:kept@4 300:kept@5 500:kept@7 100:absent")
+-- worn (500): the worn copy isn't in the bags, the bag copy is free
+check("kept per copy: macro and set copies stay, worn item's spare goes",
+    shape(), "500:ok@7 200:kept@4 300:kept@5 100:absent")
+-- a second sword: the /equip line needs only one, the soulbound one
+put(6, 200, true)
+check("one copy for the /equip line, soulbound kept, the other free",
+    shape(), "200:ok@4 500:ok@7 200:kept@6 300:kept@5 100:absent")
+bags[0][6] = nil
 
 -- a failed cast teaches nothing
 put(6, 400, false)
