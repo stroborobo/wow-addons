@@ -660,6 +660,7 @@ local WATCH = {
     cursor = false,    -- ConsolePort's cursor and the disenchant window (answered 27 Nov)
     rankbar = false,   -- the disenchant window's skill bar didn't show (answered 27 Nov)
     deskill = true,    -- which disenchants still raise Enchanting, by item level
+    craft = true,      -- why Quartermaster's 0C Weapon offers no stone to craft (Bo, 27 Nov)
 }
 local WATCH_MAX = 200
 local WELL_FED_ICONS = { [136000] = true, [133943] = true }
@@ -937,6 +938,48 @@ ns.add("watch", function()
             C_Timer.After(0.5, function() state(f, "0.5 s") end)
         end)
     end
+    if WATCH.craft then
+        -- Quartermaster's 0C Weapon crafts a stone only for a recipe that
+        -- C_SpellBook.IsSpellKnown counts (unverified for recipes) with its
+        -- reagents in the bags. One line per change of the macro text: the
+        -- weapons, then each stone recipe: known by IsSpellKnown and by
+        -- IsPlayerSpell, reagents held.
+        local log = topic("craft")
+        local RECIPES = { { 2660, 2835, 1 }, { 2665, 2836, 1 }, { 2674, 2838, 1 }, { 9918, 7912, 1 },
+            { 16641, 12365, 1 }, { 3115, 2835, 1 }, { 3116, 2836, 1 }, { 3117, 2838, 1 },
+            { 9921, 7912, 1 }, { 16640, 12365, 1 }, { 22757, 7067, 2 } }
+        local last
+        local function check(event)
+            local body = macroBody("0C Weapon") or "(no macro)"
+            if body == last then return end
+            last = body
+            local weapons = {}
+            for _, slot in ipairs({ 16, 17 }) do
+                local link = GetInventoryItemLink("player", slot)
+                local sub = link and select(7, C_Item.GetItemInfoInstant(link))
+                local enchant = C_PaperDollInfo.GetTemporaryEnchantmentInfo
+                    and C_PaperDollInfo.GetTemporaryEnchantmentInfo(slot)
+                weapons[#weapons + 1] = slot .. ":" .. tostring(link and link:match("%[(.-)%]"))
+                    .. " sub " .. tostring(sub) .. (enchant and " enchanted" or "")
+            end
+            local recipes = {}
+            for _, r in ipairs(RECIPES) do
+                local known = C_SpellBook.IsSpellKnown and C_SpellBook.IsSpellKnown(r[1])
+                local player = IsPlayerSpell and IsPlayerSpell(r[1])
+                local have = C_Item.GetItemCount(r[2]) or 0
+                if known or player or have >= r[3] then
+                    recipes[#recipes + 1] = r[1] .. " known " .. tostring(known) .. " player "
+                        .. tostring(player) .. " reagent " .. have .. "/" .. r[3]
+                end
+            end
+            log(event, body:gsub("\n", " | "), table.concat(weapons, "; "),
+                #recipes > 0 and table.concat(recipes, "; ") or "no recipe known, no reagents")
+        end
+        on("PLAYER_ENTERING_WORLD", function(event) C_Timer.After(5, function() check(event) end) end)
+        on("BAG_UPDATE_DELAYED", check)
+        on("UNIT_INVENTORY_CHANGED", check, "player")
+    end
+
     if WATCH.deskill then
         -- One line per finished Disenchant: the item (found locked in the
         -- bags while the cast runs), Enchanting before, and after a short
