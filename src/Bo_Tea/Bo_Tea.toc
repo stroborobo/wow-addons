@@ -3,6 +3,9 @@
 ## Title: Tea
 ## Notes: The chat as you read it: font and outline, short channel names, levels before names, shift-click a tab to copy, the chat back after /reload without old talk
 ## Version: 0.1
+## Author: Bo
+## X-License: ISC
+## X-Website: https://github.com/stroborobo/wow-addons
 ## SavedVariables: TeaDB
 ## SavedVariablesPerCharacter: TeaChatDB
 Tea.lua

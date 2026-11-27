@@ -3,6 +3,9 @@
 ## Title: Deja-vu
 ## Notes: Friend and ignore lists shared by all characters on the account, notes included
 ## Version: 0.1
+## Author: Bo
+## X-License: ISC
+## X-Website: https://github.com/stroborobo/wow-addons
 ## SavedVariables: BoDejaVuDB
 
 DejaVu.lua

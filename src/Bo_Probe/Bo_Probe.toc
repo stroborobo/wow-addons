@@ -3,6 +3,9 @@
 ## Title: Probe
 ## Notes: Runs test snippets for an agent and saves what they log; /probe reruns them
 ## Version: 0.1
+## Author: Bo
+## X-License: ISC
+## X-Website: https://github.com/stroborobo/wow-addons
 ## SavedVariables: BoProbeDB
 
 Probe.lua

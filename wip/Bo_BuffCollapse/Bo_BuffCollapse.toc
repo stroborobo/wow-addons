@@ -3,4 +3,7 @@
 ## Title: BuffCollapse
 ## Notes: Collapse the buff frame by default
 ## Version: 0.1
+## Author: Bo
+## X-License: ISC
+## X-Website: https://github.com/stroborobo/wow-addons
 BuffCollapse.lua

@@ -3,5 +3,8 @@
 ## Title: Fluffy
 ## Notes: Brings back each character's companion pet; a dismissed pet stays away
 ## Version: 0.1
+## Author: Bo
+## X-License: ISC
+## X-Website: https://github.com/stroborobo/wow-addons
 ## SavedVariables: BoFluffyDB
 Fluffy.lua

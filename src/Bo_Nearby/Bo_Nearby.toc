@@ -3,5 +3,8 @@
 ## Title: Nearby
 ## Notes: Shows which crafting stations of your professions are in range, as icons
 ## Version: 0.1
+## Author: Bo
+## X-License: ISC
+## X-Website: https://github.com/stroborobo/wow-addons
 ## SavedVariables: BoNearbyDB
 Nearby.lua

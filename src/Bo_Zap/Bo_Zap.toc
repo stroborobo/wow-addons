@@ -3,6 +3,9 @@
 ## Title: Zap
 ## Notes: Disenchanting by controller: learns what you disenchant, one glowing button for the next bag copy; /zap
 ## Version: 0.1
+## Author: Bo
+## X-License: ISC
+## X-Website: https://github.com/stroborobo/wow-addons
 ## IconTexture: 132871
 ## Dependencies: Bo_Core
 ## OptionalDeps: Bo_Quartermaster, Bo_Glam

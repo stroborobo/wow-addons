@@ -3,7 +3,11 @@
 ## Title: Quartermaster
 ## Notes: One macro per class spell (highest rank, /startattack by rule), created once the character knows the spell, plus consumable macros (0C ...) with the best items in the bags; /qm
 ## Version: 0.1
+## Author: Bo
+## X-License: ISC
+## X-Website: https://github.com/stroborobo/wow-addons
 ## IconTexture: 986485
+## Dependencies: Bo_Core
 ## SavedVariables: BoQuartermasterDB
 
 Connoisseur/Food-and-Water.lua

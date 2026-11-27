@@ -3,6 +3,9 @@
 ## Title: Reflex
 ## Notes: If this, then that: in a situation (fishing, combat, after death) a setting changes, and comes back afterwards
 ## Version: 0.1
+## Author: Bo
+## X-License: ISC
+## X-Website: https://github.com/stroborobo/wow-addons
 ## SavedVariables: BoReflexDB
 
 Situations.lua

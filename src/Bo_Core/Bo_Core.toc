@@ -1,6 +1,14 @@
 ## Interface: 16001
 ## Category-enUS: Bo's stuff
 ## Title: Core
-## Notes: Shared code of Bo's addons: windows as UI panels, scroll lists for the controller
+## Notes: Shared code of Bo's addons: windows as UI panels, scroll lists for the controller, the shared options page, per-character saved data, macros kept up to date
 ## Version: 0.1
+## Author: Bo
+## X-License: ISC
+## X-Website: https://github.com/stroborobo/wow-addons
 Core.lua
+Panel.lua
+List.lua
+Settings.lua
+Store.lua
+Macros.lua

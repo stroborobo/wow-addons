@@ -3,4 +3,7 @@
 ## Title: Glam
 ## Notes: Blizzard's UI made up: the profession skill bars readable (bigger text, outline, shadow)
 ## Version: 0.1
+## Author: Bo
+## X-License: ISC
+## X-Website: https://github.com/stroborobo/wow-addons
 Glam.lua

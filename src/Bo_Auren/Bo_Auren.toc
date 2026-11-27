@@ -3,5 +3,8 @@
 ## Title: Auren
 ## Notes: Buff displays that work in combat, through Blizzard's aura containers (prototype: variants side by side)
 ## Version: 0.1
+## Author: Bo
+## X-License: ISC
+## X-Website: https://github.com/stroborobo/wow-addons
 
 Auren.lua

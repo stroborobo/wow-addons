@@ -1,7 +1,10 @@
 ## Interface: 16001
 ## Category-enUS: Bo's stuff
 ## Title: Stay
-## Notes: Windows stay as you left them across /reload: profession recipe, LFG play style
+## Notes: Windows stay as you left them across /reload: profession recipe (the LFG play style is only remembered for now)
 ## Version: 0.1
+## Author: Bo
+## X-License: ISC
+## X-Website: https://github.com/stroborobo/wow-addons
 ## SavedVariablesPerCharacter: BoStayDB
 Stay.lua
