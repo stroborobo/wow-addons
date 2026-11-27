@@ -5,7 +5,7 @@
 -- values, which no Blizzard code reads, so the taint stays here (inferred;
 -- check taint.log after a test). ConsolePort's click on an ordinary button
 -- is a hardware event, which CreateListing, UpdateListing and RemoveListing
--- need (Probe lfgwindow, 24 Nov). Nothing here writes to Blizzard's frames.
+-- need (a Probe test, 24 Nov). Nothing here writes to Blizzard's frames.
 --
 -- The comment can't be set: Blizzard's comment box refuses text from addons
 -- (SetSecurityDisableSetText), so categories that require one (Custom) are
