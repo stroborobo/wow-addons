@@ -998,6 +998,7 @@ local WATCH = {
     recipe = false,  -- Stay's recipe memory after an asked-for recipe (answered 27 Nov)
     chat = true,     -- sender flags (newcomer, guide, GM) and whether Tea marks them
     disenchant = true, -- Quartermaster's disenchant macro: which item a cast took, errors
+    cursor = true,     -- why ConsolePort's cursor skips the disenchant window but not Rally
 }
 local WATCH_MAX = 200
 local WELL_FED_ICONS = { [136000] = true, [133943] = true }
@@ -1241,6 +1242,38 @@ ns.add("watch", function()
         on("UPDATE_MACROS", function(event)
             local m = macro()
             if m ~= lastBody then lastBody = m; log(event, m, listSize()) end
+        end)
+    end
+    if WATCH.cursor then
+        -- ConsolePort counts a frame as open when it has a point, is
+        -- visible and its anchoring isn't restricted (Stack.lua checkVisible);
+        -- logged right at ShowUIPanel and after, for both windows.
+        local log = topic("cursor")
+        local WATCHED = { BoQuDisenchantFrame = true, BoRallyFrame = true }
+        local function state(f, when)
+            local db = ConsolePort and ConsolePort.GetData and ConsolePort:GetData()
+            local names = {}
+            if db and db.Stack and db.Stack.GetVisibleCursorFrames then
+                for _, v in ipairs({ db.Stack:GetVisibleCursorFrames() }) do
+                    names[#names + 1] = (v.GetName and v:GetName()) or tostring(v)
+                end
+            end
+            local cursor = db and db.Cursor
+            log(when, f:GetName(),
+                "visible " .. tostring(f:IsVisible()),
+                "points " .. tostring(f:GetNumPoints()),
+                "anchorRestricted " .. tostring(f.IsAnchoringRestricted and f:IsAnchoringRestricted()),
+                "protected " .. tostring(f:IsProtected()),
+                "cursorShown " .. tostring(cursor and cursor:IsShown()),
+                "onDemand " .. tostring(cursor and cursor.IsOnDemand and cursor:IsOnDemand()),
+                "spellTargeting " .. tostring(SpellIsTargeting and SpellIsTargeting()),
+                "stack: " .. table.concat(names, ", "))
+        end
+        hooksecurefunc("ShowUIPanel", function(f)
+            if not (f and f.GetName and WATCHED[f:GetName() or ""]) then return end
+            state(f, "show")
+            C_Timer.After(0, function() state(f, "next frame") end)
+            C_Timer.After(0.5, function() state(f, "0.5 s") end)
         end)
     end
 end)
