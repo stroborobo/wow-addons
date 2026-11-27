@@ -1,0 +1,309 @@
+-- Zap: the disenchant list for the window (Window.lua):
+--   - Every item this account disenchants goes on a list (by item id); the
+--     window offers the bag copies of listed items.
+--   - Soulbound copies first, Bind on Equip after (most disenchants are
+--     BoE, so they count).
+--   - Kept, per copy: the copy an equipment set holds, and one copy of an
+--     item an /equip line of any macro names (Bo's weapon swaps: no bind
+--     popup in combat later) unless one is worn. The window shows them in
+--     red; every other copy is free.
+--   - Only bag items: the target is bag and slot, never an equipped item.
+-- The macro "0P Disenchant" only opens the window (/zap); it once carried
+-- "/use <bag> <slot>" and later "/qmde" (from Quartermaster, where Zap
+-- began), so the addon rewrites any older text.
+-- /zap opens the window, /zap list prints the list, /zap forget <number>
+-- takes one off, /zap clear empties it.
+--
+-- Tested in the game (Probe, 27 Nov): a Disenchant onto bag and slot takes
+-- that item, and the item a cast took is the one whose count went down
+-- between its start and the next bag update.
+local _, ns = ...
+
+local PREFIX = "|cff88ccffZap:|r "
+local NAME = "0P Disenchant"
+local SPELL = 13262 -- Disenchant (wago.tools SpellName, Forever 71139)
+local ICON = 134400 -- question mark: #showtooltip shows Disenchant
+local BODY = "#showtooltip Disenchant\n/zap"
+
+local function list() return ns.db().list end
+
+local function counts()
+    local c = {}
+    for bag = 0, NUM_BAG_SLOTS do
+        for slot = 1, C_Container.GetContainerNumSlots(bag) do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            if info and info.itemID then c[info.itemID] = (c[info.itemID] or 0) + (info.stackCount or 1) end
+        end
+    end
+    return c
+end
+
+-- Bag slots an equipment set holds: exactly those copies stay.
+local function setSlots()
+    local slots = {}
+    if not (C_EquipmentSet and C_EquipmentSet.GetItemLocations and EquipmentManager_GetLocationData) then
+        return slots
+    end
+    for _, set in ipairs(C_EquipmentSet.GetEquipmentSetIDs() or {}) do
+        for _, location in pairs(C_EquipmentSet.GetItemLocations(set) or {}) do
+            local at = type(location) == "number" and EquipmentManager_GetLocationData(location)
+            if at and at.isBags and not at.isBank and at.bag then
+                slots[at.bag .. ":" .. at.slot] = true
+            end
+        end
+    end
+    return slots
+end
+
+-- Item ids and lowercased names an /equip line of any macro names.
+local function equipLines()
+    local ids, names = {}, {}
+    local account, character = GetNumMacros()
+    local indexes = {}
+    for i = 1, account do indexes[#indexes + 1] = i end
+    for i = 1, character do indexes[#indexes + 1] = Constants.MacroConsts.MAX_ACCOUNT_MACROS + i end
+    for _, index in ipairs(indexes) do
+        local text = GetMacroBody(index) or ""
+        for line in text:gmatch("[^\n]+") do
+            local rest = line:match("^%s*/equip%S*%s+(.+)$")
+            if rest then
+                for id in rest:gmatch("item:(%d+)") do ids[tonumber(id)] = true end
+                for part in rest:gsub("%[.-%]", ""):gmatch("[^;,]+") do
+                    names[part:match("^%s*(.-)%s*$"):lower()] = true
+                end
+            end
+        end
+    end
+    return ids, names
+end
+
+-- Items worn right now: a worn copy is never in the bags, so it needs no
+-- keeping there, and it serves an /equip line itself.
+local function worn()
+    local ids = {}
+    for slot = 1, 19 do
+        local id = GetInventoryItemID("player", slot)
+        if id then ids[id] = true end
+    end
+    return ids
+end
+
+-- Weapons and armour of Uncommon to Epic quality: what Disenchant takes
+-- (remembered; the game still refuses some, and items above the
+-- enchanting skill, with an error).
+local DISENCHANTABLE_CLASS = { [2] = true, [4] = true } -- Weapon, Armor
+local function disenchantable(info)
+    local quality = info.quality
+    if not quality or quality < 2 or quality > 4 then return false end
+    local classID = select(6, C_Item.GetItemInfoInstant(info.itemID))
+    return DISENCHANTABLE_CLASS[classID] == true
+end
+
+-- Soulbound before Bind on Equip, then bag order.
+local function soulboundFirst(a, b)
+    if a.bound ~= b.bound then return a.bound end
+    if a.bag ~= b.bag then return a.bag < b.bag end
+    return a.slot < b.slot
+end
+
+local function newRow(id, state, copies, learned, name)
+    local first = copies[1]
+    local count = 0
+    for _, c in ipairs(copies) do count = count + c.count end
+    return {
+        id = id, state = state, count = count, learned = learned, name = name,
+        bag = first and first.bag, slot = first and first.slot, bound = first and first.bound or false,
+    }
+end
+
+-- Rows in the order the window shows them. Keeping is per copy, not per
+-- item (Bo, 27 Nov): only the copy an equipment set holds, and for an
+-- item an /equip line names one copy (soulbound if any: no bind popup in
+-- combat), unless one is worn. Every other copy is free.
+--   "ok"     listed, free copies in the bags (target: the first of them)
+--   "other"  not listed, disenchantable, free copies in the bags
+--   "kept"   the copies that stay, as their own row
+--   "absent" listed, not in the bags
+-- row.learned says whether the item is on the list.
+local function rows()
+    local wanted = list()
+    local inSet = setSlots()
+    local equipIds, equipNames = equipLines()
+    local wearing = worn()
+    local copiesOf = {}
+    for bag = 0, NUM_BAG_SLOTS do
+        for slot = 1, C_Container.GetContainerNumSlots(bag) do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            local id = info and info.itemID
+            if id and (wanted[id] or copiesOf[id] or disenchantable(info)) then
+                copiesOf[id] = copiesOf[id] or {}
+                table.insert(copiesOf[id], {
+                    bag = bag, slot = slot, bound = info.isBound == true,
+                    count = info.stackCount or 1, inSet = inSet[bag .. ":" .. slot],
+                })
+            end
+        end
+    end
+    for id in pairs(wanted) do copiesOf[id] = copiesOf[id] or {} end
+    local result = {}
+    for id, copies in pairs(copiesOf) do
+        local name = C_Item.GetItemNameByID(id)
+        local learned = wanted[id] == true
+        table.sort(copies, soulboundFirst)
+        local free, keep = {}, {}
+        local forMacro = not wearing[id] and (equipIds[id] or (name and equipNames[name:lower()]))
+        for _, c in ipairs(copies) do
+            if c.inSet then
+                keep[#keep + 1] = c
+            elseif forMacro then
+                keep[#keep + 1] = c
+                forMacro = false
+            else
+                free[#free + 1] = c
+            end
+        end
+        if #copies == 0 then
+            result[#result + 1] = newRow(id, "absent", copies, learned, name)
+        end
+        if #free > 0 then
+            result[#result + 1] = newRow(id, learned and "ok" or "other", free, learned, name)
+        end
+        if #keep > 0 then
+            result[#result + 1] = newRow(id, "kept", keep, learned, name)
+        end
+    end
+    local rank = { ok = 1, other = 2, kept = 3, absent = 4 }
+    table.sort(result, function(a, b)
+        if rank[a.state] ~= rank[b.state] then return rank[a.state] < rank[b.state] end
+        if a.bound ~= b.bound then return a.bound end
+        return (a.name or "") < (b.name or "")
+    end)
+    return result
+end
+
+-- Disenchant onto one bag item: a secure button with the spell and the
+-- item as target-bag/target-slot. Blizzard uses the item only while the
+-- spell waits for a target, so a second press mid-cast does nothing; a
+-- macro's "/use <bag> <slot>" would equip the item then.
+function ns.armDisenchant(button, row)
+    if row then
+        button:SetAttribute("type1", "spell")
+        button:SetAttribute("spell1", SPELL)
+        button:SetAttribute("target-bag", row.bag)
+        button:SetAttribute("target-slot", row.slot)
+    else
+        button:SetAttribute("type1", nil)
+        button:SetAttribute("target-bag", nil)
+        button:SetAttribute("target-slot", nil)
+    end
+end
+
+function ns.newDisenchantButton(name, parent)
+    local b = CreateFrame("Button", name, parent, "SecureActionButtonTemplate")
+    b:RegisterForClicks("AnyUp")
+    -- act on release for mouse and ConsolePort alike
+    b:SetAttribute("useOnKeyDown", false)
+    return b
+end
+
+local function trim(s) return (s or ""):gsub("%s+$", "") end
+
+local pending = false
+local function update()
+    if not IsPlayerSpell(SPELL) then return end
+    if InCombatLockdown() or (MacroFrame and MacroFrame:IsShown()) then
+        pending = true
+        return
+    end
+    pending = false
+    if ns.refreshDisenchantWindow then ns.refreshDisenchantWindow() end
+    local account = GetNumMacros()
+    if account == 0 then return end
+    local index = GetMacroIndexByName(NAME)
+    if index and index > 0 then
+        if trim(GetMacroBody(index)) ~= BODY then EditMacro(index, nil, ICON, BODY) end
+    elseif account < Constants.MacroConsts.MAX_ACCOUNT_MACROS then
+        CreateMacro(NAME, ICON, BODY, false)
+        print(PREFIX .. "created " .. NAME)
+    end
+end
+
+-- Learning: counts at the cast's start, compared at the first bag update
+-- after it succeeded.
+local before, succeeded
+local frame = CreateFrame("Frame")
+frame:RegisterUnitEvent("UNIT_SPELLCAST_START", "player")
+frame:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+frame:RegisterUnitEvent("UNIT_SPELLCAST_FAILED", "player")
+frame:RegisterUnitEvent("UNIT_SPELLCAST_INTERRUPTED", "player")
+frame:RegisterEvent("BAG_UPDATE_DELAYED")
+frame:RegisterEvent("PLAYER_ENTERING_WORLD")
+frame:RegisterEvent("PLAYER_REGEN_ENABLED")
+frame:RegisterEvent("EQUIPMENT_SETS_CHANGED")
+frame:SetScript("OnEvent", function(_, event, _, _, spellID)
+    if event == "UNIT_SPELLCAST_START" then
+        if spellID == SPELL then before, succeeded = counts(), false end
+    elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
+        if spellID == SPELL and before then succeeded = true end
+    elseif event == "UNIT_SPELLCAST_FAILED" or event == "UNIT_SPELLCAST_INTERRUPTED" then
+        if spellID == SPELL then before, succeeded = nil, false end
+    elseif event == "BAG_UPDATE_DELAYED" then
+        if succeeded then
+            local now = counts()
+            for id, n in pairs(before) do
+                if (now[id] or 0) < n then
+                    if not list()[id] then
+                        list()[id] = true
+                        print(PREFIX .. "disenchant list: + " .. (C_Item.GetItemNameByID(id) or id))
+                    end
+                end
+            end
+            before, succeeded = nil, false
+        end
+        if not ns.enabled() then return end
+        update()
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        if pending then update() end
+    elseif ns.enabled() then
+        update()
+    end
+end)
+
+local function sorted()
+    local ids = {}
+    for id in pairs(list()) do ids[#ids + 1] = id end
+    table.sort(ids)
+    return ids
+end
+
+SLASH_BOZAP1 = "/zap"
+SlashCmdList.BOZAP = function(msg)
+    local cmd, arg = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
+    local ids = sorted()
+    if cmd == "forget" then
+        local id = ids[tonumber(arg) or 0]
+        if not id then print(PREFIX .. "/zap forget <number from /zap>") return end
+        list()[id] = nil
+        print(PREFIX .. "disenchant list: - " .. (C_Item.GetItemNameByID(id) or id))
+    elseif cmd == "clear" then
+        ns.db().list = {}
+        print(PREFIX .. "disenchant list emptied")
+    elseif cmd == "" and ns.toggleDisenchantWindow then
+        ns.toggleDisenchantWindow()
+        return
+    else
+        if #ids == 0 then print(PREFIX .. "disenchant list is empty") end
+        for i, id in ipairs(ids) do print(PREFIX .. i .. ". " .. (C_Item.GetItemNameByID(id) or id)) end
+        return
+    end
+    update()
+end
+
+
+ns.disenchantRows = rows
+ns.updateDisenchant = update
+function ns.forgetDisenchant(id)
+    list()[id] = nil
+    print(PREFIX .. "disenchant list: - " .. (C_Item.GetItemNameByID(id) or id))
+    update()
+end

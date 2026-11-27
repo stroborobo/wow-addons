@@ -37,10 +37,18 @@ fi
 OUT=$(mktemp -d "${TMPDIR:-/tmp}/bo-wow-sim.XXXXXX")
 mkdir -p "$OUT/addons" "$OUT/wtf"
 cp -R "$repo/sim/!BoSimShim" "$repo/sim/!BoSimShimSecure" "$OUT/addons/"
-for a in "$@"; do
-    src="$wow/_forever_/Interface/AddOns/$a"
-    [ -d "$src" ] || { echo "no addon $a in $wow/_forever_" >&2; exit 2; }
+# Each named addon comes with the addons its TOC requires (Bo_Core and
+# the like), one level deep.
+copy() {
+    [ -d "$OUT/addons/$1" ] && return 0
+    src="$wow/_forever_/Interface/AddOns/$1"
+    [ -d "$src" ] || { echo "no addon $1 in $wow/_forever_" >&2; exit 2; }
     cp -RL "$src" "$OUT/addons/"
+}
+for a in "$@"; do
+    copy "$a"
+    deps=$(sed -En 's/^## *(Dependencies|RequiredDeps): *//p' "$OUT/addons/$a/$a.toc" | tr -d '\r' | tr ',' ' ')
+    for d in $deps; do copy "$d"; done
 done
 
 # The simulator pins an older Forever build than the installed one; the newer

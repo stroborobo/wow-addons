@@ -1,0 +1,6 @@
+## Interface: 16001
+## Category-enUS: Bo's stuff
+## Title: Core
+## Notes: Shared code of Bo's addons: windows as UI panels, scroll lists for the controller
+## Version: 0.1
+Core.lua
