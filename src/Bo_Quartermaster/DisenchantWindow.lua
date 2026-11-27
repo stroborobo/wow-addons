@@ -483,9 +483,8 @@ ns.refreshDisenchantWindow = refresh
 -- art, only narrower, fed the way the professions book feeds its bars.
 local ENCHANTING = 333 -- skill line
 local ATTIC = 72 -- inset top: 12 more than the template's, room for the bar
-local RANK_LEFT, RANK_RIGHT = 60, 10 -- the strip right of the portrait
 local RANK_W = 300
-local RANK_FONT = 14 -- the template's 12 reads smaller than the crafting window's
+local RANK_H = 18 -- the bar as it shows; the frame art's shadow hangs below
 
 local function createRankBar(f)
     if C_AddOns and not C_AddOns.IsAddOnLoaded("Blizzard_ProfessionsTemplates") then
@@ -499,16 +498,12 @@ local function createRankBar(f)
     bar.ownerManagesEvents = true -- the window updates it
     bar:OnLoad() -- again, now with the settings above
     bar.ExpansionDropdownButton:Hide()
-    local font, _, flags = bar.Rank.Text:GetFont()
-    if font then
-        bar.Rank.Text:SetFont(font, RANK_FONT, flags)
-        bar.Rank.Text:SetHeight(RANK_FONT + 2) -- the template fixes it at 9
-    end
-    -- centred in the strip between the title bar (22 high) and the inset;
-    -- the frame art is 29 high
-    local x = RANK_LEFT + (WIDTH - RANK_LEFT - RANK_RIGHT - RANK_W) / 2
-    local y = -(22 + (ATTIC - 22 - 29) / 2)
-    bar:SetPoint("TOPLEFT", f, "TOPLEFT", x, y)
+    -- the same readable text as the crafting window's bar, if Glam is on
+    if BoGlam then BoGlam.styleText(bar.Rank.Text) end
+    -- under the title's middle, halfway between the title bar and the inset
+    local title = f.TitleContainer
+    local below = ATTIC + select(5, title:GetPoint(1)) - title:GetHeight()
+    bar:SetPoint("TOP", title, "BOTTOM", 0, -math.floor((below - RANK_H) / 2))
     -- The template sits in the BACKGROUND strata, behind the window's art;
     -- the book lifts its bars the same way.
     bar:SetFrameStrata(f:GetFrameStrata())

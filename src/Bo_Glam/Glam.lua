@@ -20,6 +20,10 @@ local function style(text)
     text:SetHeight(0) -- the crafting bar's text is fixed at 9 high; let it grow
 end
 
+-- For our own windows that show Blizzard's bars (Quartermaster's
+-- disenchant window); our own table, so no taint.
+BoGlam = { styleText = style }
+
 -- The profession overview: one status bar per profession. In Forever
 -- (Blizzard's Camelot templates) it is a page of the profession window
 -- (ProfessionsFrame.BookPage) with the same rank bar as the recipe page;
