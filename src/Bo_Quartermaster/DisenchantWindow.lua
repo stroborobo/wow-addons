@@ -98,6 +98,16 @@ end
 
 local refresh
 
+-- While Disenchant casts, the card shows what is being disenchanted, so a
+-- press on a row far down shows its effect at the top. The row comes from
+-- the button pressed (PreClick runs before the cast).
+local casting -- { row = row or nil, start = ms, finish = ms }
+local pressed, pressedAt
+
+local function notePress(b)
+    pressed, pressedAt = b.row, GetTime()
+end
+
 -- After the secure click: a red row arms on its first press.
 local function postClick(b)
     local row = b.row
@@ -136,13 +146,64 @@ local function createCard(f)
     c.name:SetPoint("RIGHT", -8, 0)
     c.name:SetJustifyH("LEFT")
     c.name:SetWordWrap(false)
+    -- the cast bar of the game's casting bar art, under the name
+    c.cast = CreateFrame("StatusBar", nil, c)
+    c.cast:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -6)
+    c.cast:SetPoint("RIGHT", -12, 0)
+    c.cast:SetHeight(10)
+    c.cast:SetMinMaxValues(0, 1)
+    c.cast:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+    local fill = c.cast:GetStatusBarTexture()
+    if C_Texture.GetAtlasInfo("ui-castingbar-filling-applyingcrafting") then
+        fill:SetAtlas("ui-castingbar-filling-applyingcrafting")
+    else
+        fill:SetVertexColor(1, 0.7, 0)
+    end
+    local castBg = c.cast:CreateTexture(nil, "BACKGROUND")
+    castBg:SetAllPoints()
+    castBg:SetColorTexture(0, 0, 0, 0.5)
+    c.cast:Hide()
+    c.cast:SetScript("OnUpdate", function(self)
+        if not casting then self:Hide() return end
+        local span = casting.finish - casting.start
+        self:SetValue(span > 0 and (GetTime() * 1000 - casting.start) / span or 1)
+    end)
+    -- the item drops into the card: it lands a little large and settles
+    c.pop = c.icon:CreateAnimationGroup()
+    local settle = c.pop:CreateAnimation("Scale")
+    if settle.SetScaleFrom then
+        settle:SetScaleFrom(1.35, 1.35)
+        settle:SetScaleTo(1, 1)
+    end
+    settle:SetDuration(0.25)
+    settle:SetSmoothing("OUT")
     c:SetScript("OnEnter", tooltip)
     c:SetScript("OnLeave", GameTooltip_Hide)
+    c:HookScript("PreClick", notePress)
     f.card = c
 end
 
 local function showCard(c, row)
     c.row = row
+    c.cast:SetShown(casting ~= nil)
+    if casting then
+        -- the press stays armed for the next item; only the face shows
+        -- what is happening
+        if row then ns.armDisenchant(c, row) else armByHand(c) end
+        local now = casting.row
+        if now then
+            showItem(c.icon, now.id, false)
+            c.name:SetText(nameText(now))
+        else
+            c.icon:SetTexture(C_Spell.GetSpellTexture(SPELL))
+            c.icon:SetDesaturated(false)
+            c.icon.border:Hide()
+            c.name:SetText("")
+        end
+        c.count:SetText("")
+        c.label:SetText("DISENCHANTING")
+        return
+    end
     if row then
         ns.armDisenchant(c, row)
         showItem(c.icon, row.id, false)
@@ -212,6 +273,7 @@ local function newRow(content)
     b:SetScript("OnEnter", tooltip)
     b:SetScript("OnLeave", GameTooltip_Hide)
     b:HookScript("PostClick", postClick)
+    b:HookScript("PreClick", notePress)
     -- The X: an ordinary button, one column right of every row.
     local x = CreateFrame("Button", nil, content)
     x:SetSize(X_SIZE, X_SIZE)
@@ -437,6 +499,10 @@ local function createRankBar(f)
     bar:OnLoad() -- again, now with the settings above
     bar.ExpansionDropdownButton:Hide()
     bar:SetPoint("TOPLEFT", f, "TOPLEFT", RANK_X, RANK_Y)
+    -- The template sits in the BACKGROUND strata, behind the window's art;
+    -- the book lifts its bars the same way.
+    bar:SetFrameStrata(f:GetFrameStrata())
+    bar:SetFrameLevel(f:GetFrameLevel() + 10)
     f.rank = bar
 end
 
@@ -447,13 +513,17 @@ local function updateRankBar(f)
     for i = 1, 5 do
         local index = select(i, GetProfessions())
         if index then
-            local _, _, rank, maxRank, _, _, skillLine, modifier = GetProfessionInfo(index)
-            if skillLine == ENCHANTING then found = { rank, maxRank, modifier } end
+            local name, _, rank, maxRank, _, _, skillLine, modifier = GetProfessionInfo(index)
+            if skillLine == ENCHANTING then found = { rank, maxRank, modifier, name } end
         end
     end
-    local info = found and C_TradeSkillUI.GetProfessionInfoBySkillLineID(ENCHANTING)
-    bar:SetShown(info ~= nil)
-    if not info then return end
+    bar:SetShown(found ~= nil)
+    if not found then return end
+    -- Without the API's table the bar still works from the spell book's
+    -- numbers; it only lacks Enchanting's own fill art.
+    local info = C_TradeSkillUI.GetProfessionInfoBySkillLineID
+        and C_TradeSkillUI.GetProfessionInfoBySkillLineID(ENCHANTING)
+        or { professionName = found[4], skillLevel = 0, maxSkillLevel = 0 }
     -- as the book does: the API may not know the levels outside the
     -- crafting window
     if info.skillLevel == 0 and info.maxSkillLevel == 0 then
@@ -536,12 +606,33 @@ events:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 events:RegisterEvent("CHAT_MSG_LOOT")
 events:RegisterEvent("SKILL_LINES_CHANGED")
 events:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+events:RegisterUnitEvent("UNIT_SPELLCAST_START", "player")
+events:RegisterUnitEvent("UNIT_SPELLCAST_STOP", "player")
+events:RegisterUnitEvent("UNIT_SPELLCAST_FAILED", "player")
+events:RegisterUnitEvent("UNIT_SPELLCAST_INTERRUPTED", "player")
 events:SetScript("OnEvent", function(_, event, a, _, c)
     if event == "PLAYER_REGEN_DISABLED" then
         -- Combat locks secure buttons: close before the lock sets in.
         if frame and frame:IsShown() then HideUIPanel(frame) end
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
-        if c == SPELL then castAt = GetTime() end
+        if c == SPELL then
+            castAt = GetTime()
+            casting = nil
+            refresh()
+        end
+    elseif event == "UNIT_SPELLCAST_START" then
+        if c ~= SPELL then return end
+        local _, _, _, start, finish = UnitCastingInfo("player")
+        local row = pressedAt and GetTime() - pressedAt < 1 and pressed or nil
+        casting = { row = row, start = start or GetTime() * 1000, finish = finish or GetTime() * 1000 }
+        refresh()
+        if frame and frame:IsShown() then frame.card.pop:Restart() end
+    elseif event == "UNIT_SPELLCAST_STOP" or event == "UNIT_SPELLCAST_FAILED"
+        or event == "UNIT_SPELLCAST_INTERRUPTED" then
+        if c == SPELL and casting then
+            casting = nil
+            refresh()
+        end
     elseif event == "CHAT_MSG_LOOT" then
         if not castAt or GetTime() - castAt > LOOT_WINDOW then return end
         local link, count = a:match(LOOT_MULTI)

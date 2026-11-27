@@ -83,6 +83,27 @@ test("the tray has its section art; the menu has no disenchant entries", functio
     end
 end)
 
+test("a press on a row shows that item on the card while it casts", function()
+    local f = frame()
+    local b = f.rowPool[2]
+    assertEquals(25, b.row.id)
+    -- the whole tuple: Blizzard's player frame reads the spell id too
+    local realCasting = UnitCastingInfo
+    local now = GetTime() * 1000
+    UnitCastingInfo = function() return "Disenchant", "", 132871, now, now + 3000, true, "cast", false, 13262 end
+    b:GetScript("PreClick")(b)
+    A_Admin.FireEvent("UNIT_SPELLCAST_START", "player", "cast", 13262)
+    assertEquals("DISENCHANTING", f.card.label:GetText())
+    assertTrue(f.card.cast:IsShown())
+    assertTrue(f.card.name:GetText():find(b.row.name or "item 25", 1, true) ~= nil)
+    -- the card still disenchants the next item when pressed
+    assertEquals(2589, f.card.row.id)
+    A_Admin.FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 13262)
+    assertEquals("PRESS TO DISENCHANT", f.card.label:GetText())
+    assertTrue(not f.card.cast:IsShown())
+    UnitCastingInfo = realCasting
+end)
+
 test("forgetting by the X removes the row", function()
     local f = frame()
     f.rowPool[3].x:Click()

@@ -657,7 +657,8 @@ local WATCH = {
     recipe = false,  -- Stay's recipe memory after an asked-for recipe (answered 27 Nov)
     chat = true,     -- sender flags (newcomer, guide, GM) and whether Tea marks them
     disenchant = true, -- Quartermaster's disenchant macro: which item a cast took, errors
-    cursor = true,     -- why ConsolePort's cursor skips the disenchant window but not Rally
+    cursor = false,    -- ConsolePort's cursor and the disenchant window (answered 27 Nov)
+    rankbar = true,    -- why the disenchant window's Enchanting skill bar doesn't show
 }
 local WATCH_MAX = 200
 local WELL_FED_ICONS = { [136000] = true, [133943] = true }
@@ -933,6 +934,35 @@ ns.add("watch", function()
             state(f, "show")
             C_Timer.After(0, function() state(f, "next frame") end)
             C_Timer.After(0.5, function() state(f, "0.5 s") end)
+        end)
+    end
+    if WATCH.rankbar then
+        local log = topic("rankbar")
+        hooksecurefunc("ShowUIPanel", function(f)
+            if not (f and f.GetName and f:GetName() == "BoQuDisenchantFrame") then return end
+            C_Timer.After(0.5, function()
+                local bar = f.rank
+                local lines = {}
+                for i = 1, 5 do
+                    local index = select(i, GetProfessions())
+                    if index then
+                        local name, _, rank, maxRank, _, _, skillLine = GetProfessionInfo(index)
+                        lines[#lines + 1] = tostring(name) .. " " .. tostring(skillLine) .. " " .. tostring(rank) .. "/" .. tostring(maxRank)
+                    end
+                end
+                local info = C_TradeSkillUI.GetProfessionInfoBySkillLineID
+                    and C_TradeSkillUI.GetProfessionInfoBySkillLineID(333)
+                log("show",
+                    "templatesLoaded " .. tostring(C_AddOns.IsAddOnLoaded("Blizzard_ProfessionsTemplates")),
+                    "template " .. tostring(C_XMLUtil and C_XMLUtil.GetTemplateInfo("ProfessionsRankBarTemplate") ~= nil),
+                    "bar " .. tostring(bar ~= nil),
+                    bar and ("shown " .. tostring(bar:IsShown()) .. " visible " .. tostring(bar:IsVisible())
+                        .. " strata " .. bar:GetFrameStrata() .. " level " .. bar:GetFrameLevel()
+                        .. " size " .. math.floor(bar:GetWidth()) .. "x" .. math.floor(bar:GetHeight())
+                        .. " text " .. tostring(bar.Rank and bar.Rank.Text:GetText())) or "",
+                    "info " .. tostring(info and (tostring(info.professionName) .. " " .. tostring(info.skillLevel) .. "/" .. tostring(info.maxSkillLevel))),
+                    "professions: " .. table.concat(lines, ", "))
+            end)
         end)
     end
 end)
