@@ -20,8 +20,11 @@ unreadable file stops the run with exit code 1 and writes nothing. Without
 --write it only prints what it would do. Line endings (CRLF) are kept.
 """
 import json
+import os
 import re
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 HEAD = re.compile(r'^VER 3 ([0-9A-F]+) "([^"]*)" (.*)$')
@@ -51,7 +54,7 @@ def parse(text):
 def check(flavor, blocks, mapping):
     """Return (actions, errors) for one file; actions pair a block with its new name."""
     names = {b[1] for b in blocks}
-    actions, errors = [], []
+    actions, errors, targets = [], [], {}
     for old, new in mapping.items():
         hits = [b for b in blocks if (b[0] == old[1:] if old.startswith("#") else b[1] == old)]
         if len(hits) != 1:
@@ -61,6 +64,8 @@ def check(flavor, blocks, mapping):
             errors.append(f"{flavor}: {new!r} is longer than {MAX_NAME} characters")
         if new is not None and new in names:
             errors.append(f"{flavor}: {new!r} already exists")
+        if new is not None and targets.setdefault(new, old) != old:
+            errors.append(f"{flavor}: {targets[new]!r} and {old!r} both become {new!r}")
         actions.append((hits[0], new))
     return actions, errors
 
@@ -83,7 +88,7 @@ def render(blocks, actions):
 def main(argv):
     args = argv[1:]
     write = "--write" in args
-    wow = Path("/Applications/World of Warcraft")
+    wow = Path(os.environ.get("WOW_DIR", "/Applications/World of Warcraft"))
     account = None
     if "--wow" in args:
         wow = Path(args[args.index("--wow") + 1])
@@ -121,8 +126,11 @@ def main(argv):
         for b, new in actions:
             print(f"{flavor}: {b[0]} {b[1]!r} -> {'deleted' if new is None else repr(new)}")
         if write:
-            with path.open("w", encoding="utf-8", newline="") as f:
+            # replace atomically: a crash must not leave a half-written macro file
+            with tempfile.NamedTemporaryFile("w", encoding="utf-8", newline="", dir=path.parent, delete=False) as f:
                 f.write(render(blocks, actions))
+            shutil.copymode(path, f.name)
+            os.replace(f.name, path)
     print("written" if write else "dry run, nothing written")
     return 0
 

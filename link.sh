@@ -8,7 +8,9 @@ repo=$(cd "$(dirname "$0")" && pwd)
 wow=${WOW_DIR:-"/Applications/World of Warcraft"}
 
 if [ $# -eq 0 ]; then
-    set -- $(cd "$wow" && ls -d _*_)
+    [ -d "$wow" ] || { echo "no WoW folder at $wow (set WOW_DIR)" >&2; exit 1; }
+    set -- $(cd "$wow" && ls -d _*_ 2>/dev/null) || true
+    [ $# -gt 0 ] || { echo "no _*_ client folder in $wow (set WOW_DIR)" >&2; exit 1; }
 fi
 
 for flavor in "$@"; do
@@ -29,6 +31,13 @@ for flavor in "$@"; do
         if [ -e "$dest" ] && [ ! -L "$dest" ]; then
             echo "$flavor: $name exists and is not a symlink, leaving it alone"
             continue
+        fi
+        # a link into another checkout is not ours to replace
+        if [ -L "$dest" ]; then
+            case $(readlink "$dest") in
+                "$repo"/*) ;;
+                *) echo "$flavor: $name links outside this repo ($(readlink "$dest")), leaving it alone" >&2; continue ;;
+            esac
         fi
         ln -sfn "${src%/}" "$dest"
         echo "$flavor: linked $name"

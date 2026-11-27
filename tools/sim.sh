@@ -13,13 +13,13 @@
 # The simulator's disk image comes from the dev shell (flake input
 # wow-ui-sim, hash pinned in flake.lock), so enter it first (direnv). The
 # image stays mounted under SIM_CACHE after a run.
-# Env: WOW (install root), SIM_CACHE, SIM_TIMEOUT (seconds, default 180).
+# Env: WOW_DIR (install root), SIM_CACHE, SIM_TIMEOUT (seconds, default 180).
 set -eu
 [ $# -ge 1 ] || { sed -n 2,13p "$0"; exit 2; }
 test_mode=false
 if [ "$1" = "--test" ]; then test_mode=true; shift; [ $# -eq 1 ] || { sed -n 2,13p "$0"; exit 2; }; fi
 repo=$(cd "$(dirname "$0")/.." && pwd)
-wow=${WOW:-"/Applications/World of Warcraft"}
+wow=${WOW_DIR:-"/Applications/World of Warcraft"}
 cache=${SIM_CACHE:-"$HOME/.cache/bo-wow-sim"}
 dmg=$(readlink "$repo/.wow-ui-sim.dmg") ||
     { echo "no $repo/.wow-ui-sim.dmg: the dev shell links it (direnv allow, or nix develop)" >&2; exit 2; }

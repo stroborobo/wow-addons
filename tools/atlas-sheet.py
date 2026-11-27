@@ -7,7 +7,7 @@ and lays them out as a numbered grid, stretched to the shape they will
 take in the addon (--shape), so a candidate is judged as it will look.
 
     direnv exec . python3 tools/atlas-sheet.py --match 'footer|background' \\
-        --min-width 250 --height 36-200 --out /tmp/footers.png
+        --width 250- --height 36-200 --out /tmp/footers.png
     direnv exec . python3 tools/atlas-sheet.py --large \\
         --shape 346x60 --tile 40 --out /tmp/pick.png NAME NAME ...
 

@@ -20,7 +20,7 @@ pidfile="$dir/pad.pid"
 wow_app=${WOW_APP:-"Wow"} # the name lsappinfo reports for the client
 # the client's first account folder; an unmatched glob stays literal, so a
 # missing file fails loudly with this path
-account_sv() { set -- "/Applications/World of Warcraft/_forever_/WTF/Account"/*/SavedVariables/"$1"; echo "$1"; }
+account_sv() { set -- "${WOW_DIR:-/Applications/World of Warcraft}/_forever_/WTF/Account"/*/SavedVariables/"$1"; echo "$1"; }
 probe_sv=${PROBE_SV:-$(account_sv Bo_Probe.lua)}
 
 running() { [ -f "$pidfile" ] && kill -0 "$(cat "$pidfile")" 2>/dev/null; }
@@ -65,16 +65,17 @@ send)
     ;;
 reload)
     need_running; need_focus
-    before=$(stat -f %m "$probe_sv")
+    # BSD stat and date; GNU coreutils may come first on the PATH
+    before=$(/usr/bin/stat -f %m "$probe_sv")
     printf '{"buttons":["%s"],"holdMilliseconds":120}\n{"holdMilliseconds":100}\n' "${2:-North}" >"$fifo"
     i=0
-    while [ "$(stat -f %m "$probe_sv")" = "$before" ]; do
+    while [ "$(/usr/bin/stat -f %m "$probe_sv")" = "$before" ]; do
         i=$((i + 1))
         [ $i -le 60 ] || { echo "no save within 60 s: did the reload macro run?" >&2; exit 1; }
         sleep 1
     done
     sleep 8 # the UI keeps loading after the save; input before that is lost
-    echo "saved $(date -r "$(stat -f %m "$probe_sv")" +%T)"
+    echo "saved $(/bin/date -r "$(/usr/bin/stat -f %m "$probe_sv")" +%T)"
     ;;
 *)
     sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'

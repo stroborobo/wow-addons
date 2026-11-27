@@ -22,12 +22,16 @@
 # picked, seconds into the session).
 # testdata/ is not in git: it is my voice.
 set -euo pipefail
+if [ "${BASH_VERSINFO[0]}" -lt 4 ]; then
+    echo "needs bash 4+ (macOS ships 3.2): run it through the dev shell, direnv exec . tools/diva-live.sh" >&2
+    exit 2
+fi
 cd "$(dirname "$0")/.." # paths below are from the repo root, wherever it is started
 
 OUT="testdata/diva-live"
 # the client's first account folder; an unmatched glob stays literal, so a
 # missing file fails loudly with this path
-account_sv() { set -- "/Applications/World of Warcraft/_forever_/WTF/Account"/*/SavedVariables/"$1"; echo "$1"; }
+account_sv() { set -- "${WOW_DIR:-/Applications/World of Warcraft}/_forever_/WTF/Account"/*/SavedVariables/"$1"; echo "$1"; }
 LOG="${DIVA_LOG:-$(account_sv Bo_Diva.lua)}"
 MIC="${DIVA_MIC:-default}"
 CLIP_PAD=0.3   # seconds kept around a stretch of speech in the clip

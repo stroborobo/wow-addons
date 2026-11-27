@@ -1,8 +1,8 @@
 -- Prints the newest Bo_Probe runs of one client from its SavedVariables, then
 -- what the long-running probes keep in their stores (BoProbeDB.results).
--- Usage: lua tools/probe-results.lua [flavor] [count]   (default _retail_ 1)
+-- Usage: lua tools/probe-results.lua [flavor] [count]   (default _forever_ 1)
 -- The client writes the file only on /reload or logout.
-local flavor, count = arg[1] or "_retail_", tonumber(arg[2]) or 1
+local flavor, count = arg[1] or "_forever_", tonumber(arg[2]) or 1
 local wow = os.getenv("WOW_DIR") or "/Applications/World of Warcraft"
 local accounts = io.popen('ls "' .. wow .. '/' .. flavor .. '/WTF/Account"'):read("*a")
 
