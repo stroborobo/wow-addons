@@ -6,7 +6,8 @@
 --
 -- Choice, first difference wins:
 --   Food, Water: buff food first while not Well Fed (with the buff it is
---     left out), then conjured, then the biggest restore.
+--     left out), then conjured, then the biggest restore. Never fishing
+--     food: that is "0P Fishy Buff"'s.
 --   Health: the best healthstone, then up to three potions, best first;
 --     one press may use stone and potion together (separate cooldowns).
 --   Mana: the best mana gem, then up to three potions, the same way.
@@ -215,11 +216,13 @@ local RAW_FISH = {
     [13756] = true, [13760] = true, [13889] = true, [13755] = true,
 }
 
--- Buff food whose Well Fed gives a gathering skill, not a combat stat: the
--- macro eats it as plain food, so it never wins for being buff food and
--- isn't held back while Well Fed. From the game data (wago, build 70888:
--- the food's periodic trigger spell has aura 30, skill modifier): Fishing
--- (356) for the fish dishes, Herbalism (2944) for Goldthorn Tea.
+-- Buff food whose Well Fed gives a gathering skill, not a combat stat. From
+-- the game data (wago, build 70888: the food's periodic trigger spell has
+-- aura 30, skill modifier): Fishing (356) for the fish dishes, Herbalism
+-- (2944) for Goldthorn Tea. Fishing food is only for "0P Fishy Buff", never
+-- eaten by "0C Food" (Bo, 27 Nov); the other gathering food is eaten as
+-- plain food, so it never wins for being buff food and isn't held back
+-- while Well Fed.
 local FISHING_FOOD = {
     [4593] = true, [4594] = true, [5476] = true, [6316] = true,
     [8957] = true, [13930] = true,
@@ -366,7 +369,7 @@ local function pick(kind, counts, fed, openable, eating)
     if kind == "food" or kind == "water" then
         local list = {}
         for _, c in ipairs(foodOrWater(counts, kind == "water")) do
-            if not (fed and c.buff) then list[#list + 1] = c end
+            if not (fed and c.buff) and not FISHING_FOOD[c.id] then list[#list + 1] = c end
         end
         return best(list, 1)
     elseif kind == "health" or kind == "mana" then
