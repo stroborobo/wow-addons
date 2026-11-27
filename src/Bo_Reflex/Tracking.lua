@@ -5,7 +5,8 @@
 --
 -- While the situation holds, nothing is remembered: the tracking may switch
 -- off before the death shows anywhere else. The restore switches on one type
--- per step and says in chat what it switched on, so a silent failure shows.
+-- per step and says in one chat line what came back, or what stayed off, so
+-- a silent failure shows.
 --
 -- Untested assumption: C_Minimap.SetTracking needs no key press (it has none
 -- in Retail, remembered). If it does, the chat line says what it tried and
@@ -74,15 +75,6 @@ local function rememberLater()
     end)
 end
 
--- TODO(chore): diagnosis for a restore that stayed silent; drop it
--- once a death restored the tracking.
-local function remembered()
-    local list = {}
-    for name in pairs(saved() or {}) do list[#list + 1] = name end
-    table.sort(list)
-    return #list > 0 and table.concat(list, ", ") or "none"
-end
-
 -- Remembered types that are off right now, sorted.
 local function missing()
     local names = saved() or {}
@@ -103,8 +95,7 @@ local running = false
 local function restore()
     if running then return end
     running = true
-    local off = missing()
-    print(PREFIX .. "alive, tracking to restore: " .. (#off > 0 and table.concat(off, ", ") or "none"))
+    local wanted = missing()
     local steps = 0
     local ticker
     ticker = C_Timer.NewTicker(STEP, function()
@@ -113,12 +104,16 @@ local function restore()
         if #off == 0 then
             ticker:Cancel()
             running = false
+            if #wanted > 0 then
+                print(PREFIX .. "tracking back: " .. table.concat(wanted, ", "))
+            end
             -- the last type reports back later; remember from then on
             C_Timer.After(STEP, function() paused = false end)
             return
         end
+        -- The type shows as on only a moment later, so the same one may be
+        -- set on again in the next step; that does no harm.
         C_Minimap.SetTracking(current()[off[1]].index, true)
-        print(PREFIX .. "tracking on: " .. off[1])
         if steps >= STEPS then
             ticker:Cancel()
             running = false
@@ -131,7 +126,6 @@ end
 function ns.actions.restoreTracking(on)
     if on then
         paused = true
-        print(PREFIX .. "dead, tracking remembered: " .. remembered())
     else
         restore()
     end
