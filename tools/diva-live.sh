@@ -25,7 +25,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.." # paths below are from the repo root, wherever it is started
 
 OUT="testdata/diva-live"
-LOG="${DIVA_LOG:-/Applications/World of Warcraft/_forever_/WTF/Account/ACCOUNT/SavedVariables/Bo_Diva.lua}"
+# the client's first account folder; an unmatched glob stays literal, so a
+# missing file fails loudly with this path
+account_sv() { set -- "/Applications/World of Warcraft/_forever_/WTF/Account"/*/SavedVariables/"$1"; echo "$1"; }
+LOG="${DIVA_LOG:-$(account_sv Bo_Diva.lua)}"
 MIC="${DIVA_MIC:-default}"
 CLIP_PAD=0.3   # seconds kept around a stretch of speech in the clip
 LOOK_BACK=8    # the first guess may start this many seconds before the box

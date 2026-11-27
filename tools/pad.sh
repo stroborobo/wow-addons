@@ -18,7 +18,10 @@ dir=${PAD_DIR:-"${TMPDIR:-/tmp}/wow-pad"}
 fifo="$dir/pad.fifo"
 pidfile="$dir/pad.pid"
 wow_app=${WOW_APP:-"Wow"} # the name lsappinfo reports for the client
-probe_sv=${PROBE_SV:-"/Applications/World of Warcraft/_forever_/WTF/Account/ACCOUNT/SavedVariables/Bo_Probe.lua"}
+# the client's first account folder; an unmatched glob stays literal, so a
+# missing file fails loudly with this path
+account_sv() { set -- "/Applications/World of Warcraft/_forever_/WTF/Account"/*/SavedVariables/"$1"; echo "$1"; }
+probe_sv=${PROBE_SV:-$(account_sv Bo_Probe.lua)}
 
 running() { [ -f "$pidfile" ] && kill -0 "$(cat "$pidfile")" 2>/dev/null; }
 
