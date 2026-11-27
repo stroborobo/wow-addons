@@ -658,7 +658,8 @@ local WATCH = {
     chat = true,     -- sender flags (newcomer, guide, GM) and whether Tea marks them
     disenchant = true, -- Quartermaster's disenchant macro: which item a cast took, errors
     cursor = false,    -- ConsolePort's cursor and the disenchant window (answered 27 Nov)
-    rankbar = true,    -- why the disenchant window's Enchanting skill bar doesn't show
+    rankbar = false,   -- the disenchant window's skill bar didn't show (answered 27 Nov)
+    deskill = true,    -- which disenchants still raise Enchanting, by item level
 }
 local WATCH_MAX = 200
 local WELL_FED_ICONS = { [136000] = true, [133943] = true }
@@ -936,6 +937,53 @@ ns.add("watch", function()
             C_Timer.After(0.5, function() state(f, "0.5 s") end)
         end)
     end
+    if WATCH.deskill then
+        -- One line per finished Disenchant: the item (found locked in the
+        -- bags while the cast runs), Enchanting before, and after a short
+        -- wait for the skill-up; the chat line too, if one came.
+        local log = topic("deskill")
+        local SPELL, ENCHANTING, WAIT = 13262, 333, 2
+        local function enchanting()
+            for i = 1, 5 do
+                local index = select(i, GetProfessions())
+                if index then
+                    local _, _, rank, maxRank, _, _, skillLine = GetProfessionInfo(index)
+                    if skillLine == ENCHANTING then return rank, maxRank end
+                end
+            end
+        end
+        local function lockedItem()
+            for bag = 0, NUM_BAG_SLOTS do
+                for slot = 1, C_Container.GetContainerNumSlots(bag) do
+                    local info = C_Container.GetContainerItemInfo(bag, slot)
+                    if info and info.isLocked then return info.itemID, info.hyperlink end
+                end
+            end
+        end
+        local item, link, before, skillLine
+        on("UNIT_SPELLCAST_START", function(_, _, _, spellID)
+            if spellID ~= SPELL then return end
+            item, link = lockedItem()
+            before = enchanting()
+            skillLine = nil
+        end, "player")
+        on("CHAT_MSG_SKILL", function(_, message) skillLine = message end)
+        on("UNIT_SPELLCAST_SUCCEEDED", function(_, _, _, spellID)
+            if spellID ~= SPELL then return end
+            local id, l, from = item, link, before
+            C_Timer.After(WAIT, function()
+                local after, max = enchanting()
+                local _, _, quality, ilvl, reqLevel = C_Item.GetItemInfo(id or 0)
+                log("disenchant",
+                    "item " .. tostring(id) .. " " .. tostring(l),
+                    "quality " .. tostring(quality) .. " ilvl " .. tostring(ilvl) .. " req " .. tostring(reqLevel),
+                    "skill " .. tostring(from) .. " -> " .. tostring(after) .. "/" .. tostring(max),
+                    (after and from and after > from) and "GAINED" or "no gain",
+                    "chat " .. tostring(skillLine))
+            end)
+        end, "player")
+    end
+
     if WATCH.rankbar then
         local log = topic("rankbar")
         hooksecurefunc("ShowUIPanel", function(f)
