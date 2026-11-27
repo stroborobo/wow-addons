@@ -153,3 +153,13 @@ test("the skill bar stays Enchanting while Tailoring's window is open", function
     assertTrue(text:find("Enchanting") ~= nil, "bar text: " .. text)
     assertTrue(text:find("43") ~= nil, "bar text: " .. text)
 end)
+
+test("without Enchanting the window stays shut", function()
+    local f = frame()
+    if f:IsShown() then SlashCmdList.BOZAP("") end
+    local known = IsPlayerSpell
+    IsPlayerSpell = function() return false end
+    SlashCmdList.BOZAP("")
+    IsPlayerSpell = known
+    assertTrue(not f:IsShown())
+end)

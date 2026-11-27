@@ -568,7 +568,15 @@ local window = BoCore.panel({
     build = build,
 })
 
-function ns.toggleDisenchantWindow() window:toggle() end
+-- Without Enchanting there is nothing to disenchant with; the macro isn't
+-- written then either (Zap.lua).
+function ns.toggleDisenchantWindow()
+    if not IsPlayerSpell(SPELL) then
+        print(PREFIX .. "needs Enchanting")
+        return
+    end
+    window:toggle()
+end
 
 -- Results: the loot lines right after a disenchant.
 local function lootPattern(fmt)
