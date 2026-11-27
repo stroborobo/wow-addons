@@ -42,7 +42,8 @@ local ARM_TIME = 4 -- seconds a red row stays armed
 
 local frame
 -- Results since login in runs, newest first: a run sums the disenchants
--- in a row; any other spell or combat closes it.
+-- in a row; another spell while the window is closed, or combat, closes
+-- it.
 local runs = {} -- { { {id, link, count}, ... }, ... }
 local runOpen = false
 
@@ -481,7 +482,8 @@ events:SetScript("OnEvent", function(_, event, a, _, c)
             castAt = GetTime()
             if not runOpen then table.insert(runs, 1, {}) end
             runOpen = true
-        else
+        elseif not (frame and frame:IsShown()) then
+            -- With the window open, crafting in between keeps the run going.
             runOpen = false
         end
     elseif event == "CHAT_MSG_LOOT" then

@@ -37,8 +37,8 @@ Symlinks `src/*` into each client's `Interface/AddOns`, so edits show up after
   the second press disenchants; Not in bags), listed ones with an X to
   forget. A footer sums the results since login as item tiles: one run
   per stretch of disenchants, newest left, a divider before older runs;
-  another spell or combat ends a run. A UI panel as high as the
-  professions window, beside other windows,
+  another spell while the window is closed, or combat, ends a run. A UI
+  panel as high as the professions window, beside other windows,
   closes in combat. `/qmde list`, `/qmde forget N` and `/qmde clear` edit
   the list. Tests: `lua tools/disenchant-smoke.lua`,
   `tools/sim.sh --test Bo_Quartermaster`.
