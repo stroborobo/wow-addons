@@ -5,6 +5,7 @@
 --   - the level in front of player names (Blizzard colors them by class),
 --     and an icon for players the game marks as newcomers
 --   - shift-click a chat tab: its text in a window to copy from
+--   - no minimize button on windows pulled out of the dock
 --   - after /reload the chat comes back, without markers, each line with
 --     its own time; talk older than 15 minutes stays out
 -- While BasicChatMods is loaded Tea stays off and says so: both rewriting
@@ -293,12 +294,20 @@ end
 
 local hooked = {}
 
+-- Blizzard shows the minimize button whenever a window is pulled out of the
+-- dock; under a hidden parent it never appears. Reparenting is a method call,
+-- not a write into Blizzard's tables, so nothing gets tainted.
+local hidden = CreateFrame("Frame")
+hidden:Hide()
+
 local function setup(cf)
     if hooked[cf] then return end
     hooked[cf] = true
     applyFont(cf)
     if cf:GetMaxLines() < MAX_LINES then cf:SetMaxLines(MAX_LINES) end
     if cf.historyBuffer then hooksecurefunc(cf.historyBuffer, "PushFront", onPush) end
+    local minimize = cf.buttonFrame and cf.buttonFrame.minimizeButton
+    if minimize then minimize:SetParent(hidden) end
     local tab = _G[cf:GetName() .. "Tab"]
     if tab then
         tab:HookScript("OnClick", function() if IsShiftKeyDown() then showCopy(cf) end end)

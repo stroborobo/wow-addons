@@ -29,6 +29,7 @@ local function chatFrame(id, name)
         self.historyBuffer:PushFront({ message = m, r = r, g = g, b = b, extraData = extra, timestamp = GetTime() })
     end
     function cf:newest() return self.historyBuffer.list[1] end
+    cf.buttonFrame = { minimizeButton = { SetParent = function(b, p) b.parent = p end } }
     _G[cf.name] = cf
     frames[id] = { cf = cf, name = name }
     return cf
@@ -45,9 +46,9 @@ _G.hooksecurefunc = function(t, name, fn)
 end
 _G.CreateFrame = function()
     local f = {}
-    function f:RegisterEvent(e) handlers[e] = true end
+    function f:RegisterEvent(e) handlers[e] = true; _G.teaFrame = _G.teaFrame or self end
     function f:SetScript(_, fn) self.fn = fn end
-    _G.teaFrame = _G.teaFrame or f
+    function f:Hide() self.hidden = true end
     return f
 end
 local function fire(e, ...) teaFrame.fn(teaFrame, e, ...) end
@@ -89,6 +90,8 @@ end
 load()
 check("font: Arial Narrow, outline, own size", table.concat(general.font, ","), "Fonts\\ARIALN.TTF,16,OUTLINE")
 check("combat log untouched", ChatFrame2.font, nil)
+check("minimize button under a hidden parent", talk.buttonFrame.minimizeButton.parent
+    and talk.buttonFrame.minimizeButton.parent.hidden, true)
 
 general:AddMessage("[2. Trade - City] |Hplayer:Bob-Realm:7:CHANNEL:2|h[Bob]|h: wts", 1, 1, 1, 1, nil, nil, "CHAT_MSG_CHANNEL")
 check("trade short, level before name", general:newest().message,
