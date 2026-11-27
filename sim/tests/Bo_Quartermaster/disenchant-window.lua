@@ -131,3 +131,25 @@ test("Enchanting's skill bar sits under the title", function()
     local f = frame()
     assertTrue(f.rank ~= nil)
 end)
+
+-- With Tailoring's crafting window open the API answered for Tailoring
+-- although Enchanting's line was asked (27 Nov): the bar must stay
+-- Enchanting's.
+test("the skill bar stays Enchanting while Tailoring's window is open", function()
+    local f = frame()
+    local saved = { GetProfessions, GetProfessionInfo, C_TradeSkillUI.GetProfessionInfoBySkillLineID }
+    GetProfessions = function() return 1, 2 end
+    GetProfessionInfo = function(i)
+        if i == 1 then return "Tailoring", 0, 78, 150, 0, 0, 197, 0 end
+        return "Enchanting", 0, 43, 75, 0, 0, 333, 0
+    end
+    C_TradeSkillUI.GetProfessionInfoBySkillLineID = function()
+        return { professionName = "Tailoring", skillLevel = 78, maxSkillLevel = 150 }
+    end
+    if not f:IsShown() then ShowUIPanel(f) end -- an earlier test closed it
+    A_Admin.FireEvent("SKILL_LINES_CHANGED")
+    local text = f.rank.Rank.Text:GetText() or ""
+    GetProfessions, GetProfessionInfo, C_TradeSkillUI.GetProfessionInfoBySkillLineID = saved[1], saved[2], saved[3]
+    assertTrue(text:find("Enchanting") ~= nil, "bar text: " .. text)
+    assertTrue(text:find("43") ~= nil, "bar text: " .. text)
+end)
