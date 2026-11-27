@@ -6,7 +6,7 @@
 --   - The "Next" card on top glows like a proc: the one button pressed
 --     over and over. With nothing ready it casts Disenchant without a
 --     target, to pick a new item by hand.
---   - Below, the rest in groups: Ready (listed), More to disenchant (other
+--   - Below, the rest in groups: Ready (listed), Available (other
 --     weapons and armour from Uncommon up in the bags, so the bags need
 --     not be opened at all), Kept (equipment set, /equip line, worn: the
 --     first press only arms the row, the second disenchants) and Not in
@@ -239,7 +239,7 @@ end
 
 local GROUPS = {
     { state = "ok", title = "Ready", color = NORMAL_FONT_COLOR },
-    { state = "other", title = "More to disenchant", color = NORMAL_FONT_COLOR },
+    { state = "other", title = "Available", color = NORMAL_FONT_COLOR },
     { state = "kept", title = "Kept: in a set, a macro or worn", color = RED_FONT_COLOR },
     { state = "absent", title = "Not in bags", color = GRAY_FONT_COLOR },
 }
