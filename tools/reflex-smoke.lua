@@ -1,6 +1,7 @@
 -- Smoke test for Bo_Reflex with stubbed WoW API: fishing boost and its
 -- linger, combat highlight with the rule switched off, tracking restore
--- after death (not while a ghost) and the move from Quartermaster.
+-- after death (not while a ghost), the move from Quartermaster, and
+-- townsfolk tracking shared by all characters.
 -- Usage: direnv exec . lua tools/reflex-smoke.lua   (prints ok, else fails)
 local frames, timers, cvars, now = {}, {}, {Sound_SFXVolume="0.5", findYourselfAnywhere="0"}, 0
 local dead = false
@@ -13,10 +14,11 @@ local function advance(s) local stop=now+s; while true do table.sort(timers,func
   local t=timers[1]; if not t or t.at>stop then break end; table.remove(timers,1); now=t.at
   if not t.dead then t.fn(); t.n=t.n-1; if t.n>0 and not t.dead then t.at=now+t.d; table.insert(timers,t) end end end; now=stop end
 C_CVar={GetCVar=function(c) return cvars[c] end, SetCVar=function(c,v) cvars[c]=v end}
-local tracking={{name="Find Minerals",active=true},{name="Find Treasure",active=true}}
+local tracking={{name="Find Minerals",active=true},{name="Find Treasure",active=true},{name="Mailbox",active=true,subType=2}}
 C_Minimap={GetNumTrackingTypes=function() return #tracking end, GetTrackingInfo=function(i) return tracking[i] end,
   SetTracking=function(i,v) tracking[i].active=v end}
-function UnitGUID() return "Player-1" end; function UnitIsDeadOrGhost() return dead end
+local guid="Player-1"
+function UnitGUID() return guid end; function UnitIsDeadOrGhost() return dead end
 BoQuartermasterDB={tracking={["Player-1"]={["Find Minerals"]=true,name="Paula"}}}
 local settings={}
 Settings={RegisterVerticalLayoutCategory=function() return {}, {AddInitializer=function() end} end, RegisterAddOnCategory=function() end,
@@ -38,4 +40,8 @@ fire("PLAYER_REGEN_ENABLED")
 dead=true fire("PLAYER_DEAD") tracking[1].active=false tracking[2].active=false fire("MINIMAP_UPDATE_TRACKING")
 fire("PLAYER_ALIVE") advance(10) assert(not tracking[1].active,"ghost: no restore")
 dead=false fire("PLAYER_UNGHOST") advance(10) assert(tracking[1].active and tracking[2].active,"restored both")
+assert(BoReflexDB.townsfolk.Mailbox==true and BoReflexDB.tracking["Player-1"].Mailbox==nil,"townsfolk kept for the account")
+guid="Player-2" tracking[3].active=false fire("PLAYER_ENTERING_WORLD",true,false) assert(tracking[3].active,"townsfolk on at login of another character")
+tracking[3].active=false fire("MINIMAP_UPDATE_TRACKING") advance(3) assert(BoReflexDB.townsfolk.Mailbox==false,"off follows too")
+local sh=settings.BoReflex_sharedTownsfolk; sh.set(false) tracking[3].active=true fire("PLAYER_ENTERING_WORLD",false,true) assert(tracking[3].active,"sharing off: left alone")
 print("ok")

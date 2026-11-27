@@ -58,7 +58,9 @@ Symlinks `src/*` into each client's `Interface/AddOns`, so edits show up after
   put them back afterwards, switch the minimap tracking on again) by rules,
   each a checkbox in its options. Today: louder effects while fishing, self
   highlight in combat, tracking back after death. A new rule is one line in
-  `src/Bo_Reflex/Rules.lua`.
+  `src/Bo_Reflex/Rules.lua`. Also: townsfolk tracking (Mailbox, trainers,
+  ...) is the same on all characters, set at each login (checkbox, on by
+  default).
 - **Probe**: a remote eye for an agent. It runs the snippets in
   `src/Bo_Probe/Probes.lua` at login and on `/probe` and saves what they log
   in its SavedVariables, which the client writes on `/reload` or logout.

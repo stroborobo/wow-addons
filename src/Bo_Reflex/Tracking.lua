@@ -8,6 +8,12 @@
 -- per step and says in one chat line what came back, or what stayed off, so
 -- a silent failure shows.
 --
+-- Townsfolk types (Mailbox, trainers, Repair, ...) belong to no character:
+-- they are the same on all characters of the account, kept in
+-- BoReflexDB.townsfolk (name -> on or off) and set at every login. Switched
+-- on or off on one character, they follow on the others. Option "Townsfolk
+-- tracking on all characters", on by default.
+--
 -- Untested assumption: C_Minimap.SetTracking needs no key press (it has none
 -- in Retail, remembered). If it does, the chat line says what it tried and
 -- the tracking stays off; the fallback is a button that does it on a press.
@@ -16,6 +22,18 @@ local _, ns = ...
 local PREFIX = "|cff88ccffReflex:|r "
 local STEP = 1.7 -- seconds between steps, above the 1.5 s global cooldown
 local STEPS = 15
+local TOWNSFOLK = 2 -- subType of townsfolk tracking (Blizzard's TOWNSFOLK_TRACKING)
+
+local function sharing()
+    return BoReflexDB and BoReflexDB.rules.sharedTownsfolk ~= false
+end
+
+-- Account-wide townsfolk state, or nil while sharing is off.
+local function shared()
+    if not sharing() then return nil end
+    BoReflexDB.townsfolk = BoReflexDB.townsfolk or {}
+    return BoReflexDB.townsfolk
+end
 
 -- The character's remembered types, keyed by GUID (see the README: Forever's
 -- UnitName gives only the first name, and the realm is empty early in the
@@ -44,7 +62,7 @@ local function current()
     for i = 1, C_Minimap.GetNumTrackingTypes() do
         local info = C_Minimap.GetTrackingInfo(i)
         if info and info.name then
-            types[info.name] = { index = i, active = info.active }
+            types[info.name] = { index = i, active = info.active, townsfolk = info.subType == TOWNSFOLK }
         end
     end
     return types
@@ -56,8 +74,14 @@ local function remember()
     if paused or not BoReflexDB or UnitIsDeadOrGhost("player") then return end
     local names = saved()
     if not names then return end
+    local account = shared()
     for name, t in pairs(current()) do
-        names[name] = t.active or nil
+        if account and t.townsfolk then
+            account[name] = t.active
+            names[name] = nil
+        else
+            names[name] = t.active or nil
+        end
     end
 end
 
@@ -78,9 +102,11 @@ end
 -- Remembered types that are off right now, sorted.
 local function missing()
     local names = saved() or {}
+    local account = shared()
     local off = {}
     for name, t in pairs(current()) do
-        if names[name] == true and not t.active then off[#off + 1] = name end
+        local wanted = (account and t.townsfolk) and account[name] or names[name]
+        if wanted == true and not t.active then off[#off + 1] = name end
     end
     table.sort(off)
     return off
@@ -131,6 +157,26 @@ function ns.actions.restoreTracking(on)
     end
 end
 
+-- At login and /reload: townsfolk types as the account has them. They are no
+-- spells, so no global cooldown: all in one go. Types the account has never
+-- seen stay as they are, and get remembered from this character.
+local function syncTownsfolk()
+    local account = shared()
+    if not account then return end
+    for name, t in pairs(current()) do
+        if t.townsfolk and account[name] ~= nil and account[name] ~= t.active then
+            C_Minimap.SetTracking(t.index, account[name])
+        end
+    end
+end
+
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("MINIMAP_UPDATE_TRACKING")
-frame:SetScript("OnEvent", rememberLater)
+frame:RegisterEvent("PLAYER_ENTERING_WORLD")
+frame:SetScript("OnEvent", function(_, event, isLogin, isReload)
+    if event == "PLAYER_ENTERING_WORLD" then
+        if isLogin or isReload then syncTownsfolk() end
+        return
+    end
+    rememberLater()
+end)

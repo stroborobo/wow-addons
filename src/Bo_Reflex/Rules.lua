@@ -86,6 +86,11 @@ local function setup()
             if ns.isActive(rule.situation) then rule.action(value) end
         end)
     end
+    -- not a situation rule: Tracking.lua reads it at login and on changes
+    local shared = booleanSetting(category, "BoReflex_sharedTownsfolk", "sharedTownsfolk",
+        db.rules, "Townsfolk tracking on all characters", true)
+    Settings.CreateCheckbox(category, shared,
+        "Mailbox, trainers, Repair and the other townsfolk types: switched on or off on one character, they follow on all others at their next login.")
 end
 
 local frame = CreateFrame("Frame")
