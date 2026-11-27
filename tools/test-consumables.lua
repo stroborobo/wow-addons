@@ -106,12 +106,14 @@ bags[0] = { {itemID=13935,stackCount=5} }; fed = false; macros = {}; ns.updateCo
 check("0C Food", "#showtooltip\n/use item:13935")
 fed = { spellId = 18191 }; macros = {}; ns.updateConsumables()
 check("0C Food", '#showtooltip item:4540\n/use item:4540')
--- Fishing buff food is only for 0P Fishy Buff: 0C Food never eats it
+-- Fishing buff food comes last (0P Fishy Buff wants it): any other food
+-- first, but alone it is eaten, Well Fed or not
+bags[0] = { {itemID=6316,stackCount=5}, {itemID=4540,stackCount=2} }; fed = false; macros = {}; ns.updateConsumables()
+check("0C Food", "#showtooltip\n/use item:4540")
 bags[0] = { {itemID=6316,stackCount=5} }; macros = {}; ns.updateConsumables()
-assert(not macros["0C Food"]:find("6316"), "fishing food must not be eaten by 0C Food")
-fed = false; macros = {}; ns.updateConsumables()
-assert(not macros["0C Food"]:find("6316"), "not as buff food either")
-fed = { spellId = 18191 }
+check("0C Food", "#showtooltip\n/use item:6316")
+fed = { spellId = 18191 }; macros = {}; ns.updateConsumables()
+check("0C Food", "#showtooltip\n/use item:6316")
 -- Warlock without a healthstone: create it out of combat, potions in combat,
 -- under its own icon; with a stone, the usual macro
 local known = {}

@@ -6,8 +6,8 @@
 --
 -- Choice, first difference wins:
 --   Food, Water: buff food first while not Well Fed (with the buff it is
---     left out), then conjured, then the biggest restore. Never fishing
---     food: that is "0P Fishy Buff"'s.
+--     left out), then conjured, then the biggest restore. Fishing food
+--     last: "0P Fishy Buff" wants it.
 --   Health: the best healthstone, then up to three potions, best first;
 --     one press may use stone and potion together (separate cooldowns).
 --   Mana: the best mana gem, then up to three potions, the same way.
@@ -219,10 +219,10 @@ local RAW_FISH = {
 -- Buff food whose Well Fed gives a gathering skill, not a combat stat. From
 -- the game data (wago, build 70888: the food's periodic trigger spell has
 -- aura 30, skill modifier): Fishing (356) for the fish dishes, Herbalism
--- (2944) for Goldthorn Tea. Fishing food is only for "0P Fishy Buff", never
--- eaten by "0C Food" (Bo, 27 Nov); the other gathering food is eaten as
--- plain food, so it never wins for being buff food and isn't held back
--- while Well Fed.
+-- (2944) for Goldthorn Tea. Gathering food is eaten as plain food, so it
+-- never wins for being buff food and isn't held back while Well Fed;
+-- fishing food comes after every other food, since "0P Fishy Buff" wants
+-- it and other food heals as much (Bo, 27 Nov).
 local FISHING_FOOD = {
     [4593] = true, [4594] = true, [5476] = true, [6316] = true,
     [8957] = true, [13930] = true,
@@ -248,6 +248,7 @@ local function foodOrWater(counts, water)
 end
 
 local function better(a, b)
+    if (a.last or false) ~= (b.last or false) then return not a.last end
     if a.buff ~= b.buff then return a.buff end
     if a.conjured ~= b.conjured then return a.conjured end
     if a.amount ~= b.amount then return a.amount > b.amount end
@@ -369,7 +370,10 @@ local function pick(kind, counts, fed, openable, eating)
     if kind == "food" or kind == "water" then
         local list = {}
         for _, c in ipairs(foodOrWater(counts, kind == "water")) do
-            if not (fed and c.buff) and not FISHING_FOOD[c.id] then list[#list + 1] = c end
+            if not (fed and c.buff) then
+                c.last = FISHING_FOOD[c.id] or false
+                list[#list + 1] = c
+            end
         end
         return best(list, 1)
     elseif kind == "health" or kind == "mana" then
