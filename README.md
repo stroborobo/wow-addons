@@ -21,20 +21,8 @@ under "Bo's stuff" in the addon list.
 one player (WoW Forever, controller, my macro names) and apply my defaults
 as soon as they load. Nothing asks first, and most of it is not undone by
 switching the addon off again. Take them as code to read and borrow from;
-install one only after reading what it changes:
-
-- **Quartermaster** creates macros and rewrites existing ones whose names
-  match its scheme, in the account and character macro slots, at login and
-  whenever spells or bags change.
-- **Zap** keeps a macro named `0P Disenchant`.
-- **Reflex** sets console variables (sound, self highlight) and the minimap
-  tracking, the same townsfolk tracking on every character at each login.
-- **Tea** changes the chat's font and channel names and replays old chat
-  after `/reload`.
-- **Stay** puts Blizzard windows back into the state it saved.
-- **Fluffy** summons the character's last companion pet again whenever it
-  is gone (after login, zoning, death, a taxi).
-- **Hush** mutes sounds; **Glam** restyles text in Blizzard's UI.
+install one only after reading what it changes: the "Changes on its own"
+line of each addon under Addons.
 
 Where an addon has an "Enabled" checkbox, it is under Options → AddOns →
 Bo's stuff, and on by default.
@@ -55,95 +43,141 @@ TOC.
 Test commands run from the repo root in the dev shell (see Setup);
 `tools/test.sh` runs them all.
 
-| Addon | What it does | How to open | Test |
-| --- | --- | --- | --- |
-| Auren | Buff displays that work in combat (prototype) | shows at login | |
-| Core | Shared code for the other addons | library | |
-| Diva | Chat by voice and controller | key binding, category "Diva" | `lua tools/test-diva.lua` |
-| Fluffy | Brings back the character's companion pet | `/fluffy` shows the remembered pet | |
-| Glam | Readable text on the profession skill bars | nothing to open | `lua tools/glam-smoke.lua` |
-| Hush | Mutes target change/loss sounds and the big cat yawn | nothing to open | |
-| Nearby | Icons for crafting stations of your professions in range | `/nearby unlock`, `/nearby lock` | |
-| Probe | Runs test snippets for an agent and saves what they log | `/probe`; minimap button menu | `lua tools/probe-smoke.lua` |
-| Quartermaster | Class spell macros, consumable macros (`0C …`), minimap button | `/qm` | `lua tools/test-consumables.lua` |
-| Rally | The group finder by controller | `/rally` or key binding, category "Rally" | `tools/sim.sh --test Bo_Rally` |
-| Reflex | If this, then that: a setting changes in a situation | Options → AddOns → Bo's stuff | `lua tools/reflex-smoke.lua`, `tools/sim.sh --test Bo_Reflex` |
-| Stay | Windows keep their state across `/reload` | nothing to open | `lua tools/stay-smoke.lua` |
-| Tea | The chat: font, short channel names, chat back after `/reload` | shift-click a chat tab to copy | `lua tools/tea-smoke.lua` |
-| Zap | Disenchanting by controller (needs Enchanting) | `/zap` or the macro `0P Disenchant` | `lua tools/disenchant-smoke.lua`, `tools/sim.sh --test Bo_Zap` |
-| Deja-vu (`wip/`) | Experiment: friend and ignore lists shared by all characters | | `lua tools/dejavu-smoke.lua` |
-| BuffCollapse (`wip/`) | Experiment, broken: collapse the Retail buff frame | | |
-
-- **Auren**: my TBC WeakAuras for the Paladin, rebuilt for Forever. In
-  combat Forever hides aura data from addons, so Auren hands its widgets to
-  Blizzard's aura containers, which fill them. Most other classes get
-  missing-buff reminders, Warlocks soul shards under the portrait, every
-  class a creature type badge on the target. Nothing keyed to the time left.
-- **Core**: windows as UI panels (`BoCore.panel`), scroll lists for the
-  controller (`BoCore.scrollList`), the Bo's stuff options page. Addons
-  that use it list `## Dependencies: Bo_Core`. Kept small: a bug here
-  breaks every addon on it.
-- **Diva**: macOS dictation types into the chat box; Diva picks the channel
-  from a keyword at the start ("party, ...", "whisper Kaal ...",
-  "reply ...") when the message is sent, and follows your group. One key
-  binding of your own opens or sends the chat.
-- **Fluffy**: remembers the companion pet per character and summons it
-  again when the game took it (zoning, death, taxi, stealth, mount). A pet
-  you dismiss stays away until you summon one.
-- **Glam**: Blizzard's standard font, two points bigger, thick outline and
-  shadow on the profession skill bars. Restyles text only, no taint.
-- **Hush**: re-applies the mutes on every target change, since other addons
-  may unmute them.
+- **Auren**: buff displays that work in combat (prototype): my TBC WeakAuras
+  for the Paladin, rebuilt for Forever. In combat Forever hides aura data
+  from addons, so Auren hands its widgets to Blizzard's aura containers,
+  which fill them.
+  - Changes on its own: nothing; it only adds its own displays on the
+    player frame.
+  - Open: shows at login.
+  - Other classes get missing-buff reminders, Warlocks soul shards under the
+    portrait, every class a creature type badge on the target. Nothing keyed
+    to the time left.
+- **Core**: shared code for the other addons: windows as UI panels
+  (`BoCore.panel`), scroll lists for the controller (`BoCore.scrollList`),
+  the Bo's stuff options page. Kept small: a bug here breaks every addon on
+  it.
+  - Changes on its own: nothing.
+  - Open: nothing to open, a library.
+- **Diva**: chat by voice and controller. macOS dictation types into the
+  chat box; Diva picks the channel from a keyword at the start when the
+  message is sent.
+  - Changes on its own: the chat box's channel, which follows your group and
+    comes back after login and `/reload`; it logs your last 500 sent
+    messages in its SavedVariables.
+  - Open: one key binding of your own opens or sends the chat (category
+    "Diva", no default key).
+  - Test: `lua tools/test-diva.lua`
+  - Keywords, English and German: say, yell, party, raid, instance, guild,
+    general, "whisper Kaal ...", "reply ...".
+- **Fluffy**: brings back the character's companion pet. A pet you dismiss
+  stays away until you summon one.
+  - Changes on its own: summons the last companion pet again whenever the
+    game took it (after login, zoning, death, taxi, stealth, mount).
+  - Open: `/fluffy` shows the remembered pet.
+- **Glam**: readable text on the profession skill bars: Blizzard's standard
+  font, two points bigger, thick outline and shadow.
+  - Changes on its own: restyles that text in Blizzard's window and in Zap's;
+    text only, no taint.
+  - Open: nothing to open.
+  - Test: `lua tools/glam-smoke.lua`
+- **Hush**: mutes the target change and target loss sounds and the big cat
+  yawn.
+  - Changes on its own: mutes those sound files, client-wide until logout,
+    again on every target change, since other addons may unmute them.
+  - Open: options only.
 - **Nearby**: a small icon bar, like the buff bar, for the Cooking Fire,
-  Anvil, Forge and other stations in range. Only stations of your own
-  professions show. No sound, no message. Unlocked, the bar can be dragged.
-- **Probe**: runs the snippets in `src/Bo_Probe/Probes.lua` at login and on
-  `/probe` and saves what they log in its SavedVariables, which the client
-  writes on `/reload` or logout. Probes listed with `ns.menu` also run from
-  the right-click menu of the Bo's stuff minimap button, so a controller
-  player needs no keyboard.
-- **Quartermaster**: one macro per class spell (`<CL> <Spell>`, highest
-  rank, `/startattack` by rule), created once the character knows the spell
-  (up to level 10 as account macros, above as character macros). Only names
-  in its generated `Data.lua` are managed (see `data/forever-spells/`).
-  Consumable macros: `0C Food`, `0C Water`, `0C Health`, `0C Mana`,
-  `0C Bandage`, `0C Weapon`, `0B Open`, `0P Fishy`, `0P Fishy Buff`, each
-  rewritten with the best item in the bags. A button on the character
-  window writes the equipped weapons into `0B Weapons`. The Bo's stuff
-  minimap button (click: options, right click: actions of other addons)
-  lives here. `/qm` reruns everything by hand.
-- **Rally**: list yourself with roles, play style and newcomers; the
-  activities you listed last are ticked again. Category, play style and the
-  activity pick are Blizzard dropdowns that write only Rally's own saved
-  values. Categories
-  that need a comment (Custom) are left out: Blizzard's comment box refuses
-  addon text.
-- **Reflex**: rules join situations (fishing, in combat, dead) to actions
-  (console variables changed and put back, minimap tracking switched on
-  again), each a checkbox. Today: louder effects while fishing, self
-  highlight in combat, tracking back after death. A new rule is one entry in
-  `src/Bo_Reflex/Rules.lua`. Townsfolk tracking (Mailbox, trainers, ...) is
-  the same on all characters, set at each login (checkbox, on by default).
-- **Stay**: per character. Professions: the recipe last selected in each
-  profession (a recipe a toast or link opens wins). The group finder's play
-  style is recorded but not put back: restoring it tainted Blizzard's
-  search, so it is switched off in the code. No objective tracker, for the
-  same reason.
-- **Tea**: replaces BasicChatMods and stays off while it is loaded. Font
-  face and outline, short channel names, the level before player names, an
-  icon for newcomers. After `/reload` the chat comes back; talk older than
-  15 minutes and the intro lines every load prints are left out.
-- **Zap**: needs the Enchanting profession; without it there is no window
-  and no macro. Learns every item you disenchant. A glowing button
-  disenchants the next bag copy (soulbound first); below, the other copies
-  in groups, with the ones an equipment set or an `/equip` line keeps in
-  red. A tray shows what disenchanting gave since login. `/zap list`,
-  `/zap forget N` and `/zap clear` edit the list.
-- **Deja-vu** (`wip/`): works and has a test, but isn't needed in Forever:
-  friends are Battle.net title friends there, so account-wide already.
-  Kept as the home for Recent Allies details later.
-- **BuffCollapse** (`wip/`): broken since the 12.x secret value and taint
-  changes; Classic has no collapse button. Kept as an experiment.
+  Anvil, Forge and other crafting stations in range. Only stations of your
+  own professions show; no sound, no message.
+  - Changes on its own: nothing.
+  - Open: `/nearby unlock` to drag the bar, `/nearby lock`.
+- **Probe**: runs the snippets in `src/Bo_Probe/Probes.lua` for an agent and
+  saves what they log in its SavedVariables, which the client writes on
+  `/reload` or logout.
+  - Changes on its own: sets the console variable `taintLog` to 2 at every
+    login; at a class trainer, shows all of its filters for a second;
+    records what the probes log (action bars, spellbook, watched events).
+  - Open: `/probe`, `/probe NAME`; probes listed with `ns.menu` also run
+    from the right-click menu of the Bo's stuff minimap button
+    (Quartermaster), so a controller player needs no keyboard.
+  - Test: `lua tools/probe-smoke.lua`
+- **Quartermaster**: class spell macros and consumable macros, kept current;
+  home of the Bo's stuff minimap button (click: options, right click:
+  actions of other addons).
+  - Changes on its own: creates macros and rewrites existing ones whose
+    names match its scheme, in the account and character macro slots, at
+    login and whenever spells, bags or equipment change; adds the minimap
+    button and a button on the character window.
+  - Open: `/qm` reruns everything by hand.
+  - Test: `lua tools/test-consumables.lua`
+  - Macros: one per class spell (`<CL> <Spell>`, highest rank,
+    `/startattack` by rule), created once the character knows the spell, up
+    to level 10 as account macros, above as character macros; only names in
+    its generated `Data.lua` are managed (see `data/forever-spells/`).
+    `0C Food`, `0C Water`, `0C Health`, `0C Mana`, `0C Bandage`,
+    `0C Weapon`, `0B Open`, `0P Fishy`, `0P Fishy Buff`, each rewritten with
+    the best item in the bags. The character window's button writes the
+    equipped weapons into `0B Weapons`.
+- **Rally**: the group finder by controller: list yourself with roles, play
+  style and newcomers; the activities you listed last are ticked again.
+  Categories that need a comment (Custom) are left out: Blizzard's comment
+  box refuses addon text.
+  - Changes on its own: nothing; its dropdowns write only Rally's own saved
+    values.
+  - Open: `/rally` or a key binding, category "Rally".
+  - Needs: Core.
+  - Test: `tools/sim.sh --test Bo_Rally`
+- **Reflex**: if this, then that: rules join situations to actions, each a
+  checkbox. A new rule is one entry in `src/Bo_Reflex/Rules.lua`.
+  - Changes on its own: console variables while a situation lasts, put back
+    afterwards; the minimap tracking after death; the townsfolk tracking
+    (Mailbox, trainers, ...), set the same on every character at each login.
+  - Open: options only.
+  - Test: `lua tools/reflex-smoke.lua`, `tools/sim.sh --test Bo_Reflex`
+  - Rules today: louder sound effects (also in the background) while
+    fishing, self highlight in combat, tracking back after death, shared
+    townsfolk tracking; all on by default.
+- **Stay**: Blizzard windows keep their state across `/reload`, per
+  character.
+  - Changes on its own: puts back the recipe last selected in each
+    profession (a recipe a toast or link opens wins). The group finder's
+    play style is recorded but not put back: restoring it tainted
+    Blizzard's search. No objective tracker, for the same reason.
+  - Open: nothing to open.
+  - Test: `lua tools/stay-smoke.lua`
+- **Tea**: the chat: font, short channel names, the chat back after
+  `/reload`. Replaces BasicChatMods.
+  - Changes on its own: the chat's font face and outline, short channel
+    names, the level before player names, an icon for newcomers, no minimize
+    button on undocked windows; it saves the chat per character and replays
+    it after `/reload`, leaving out talk older than 15 minutes and the intro
+    lines every load prints.
+  - Open: shift-click a chat tab to copy its text.
+  - Needs: no BasicChatMods; Tea stays off while it is loaded.
+  - Test: `lua tools/tea-smoke.lua`
+- **Zap**: disenchanting by controller. Learns every item you disenchant; a
+  glowing button disenchants the next bag copy (soulbound first). A tray
+  shows what disenchanting gave since login.
+  - Changes on its own: keeps a macro named `0P Disenchant`.
+  - Open: `/zap` or the macro `0P Disenchant`; `/zap list`, `/zap forget N`
+    and `/zap clear` edit the list.
+  - Needs: the Enchanting profession (without it there is no window and no
+    macro); Core.
+  - Test: `lua tools/disenchant-smoke.lua`, `tools/sim.sh --test Bo_Zap`
+  - Below the button, groups: Next (the other listed items), Available
+    (other weapons and armour from Uncommon up), Kept (in red: held by an
+    equipment set, an `/equip` line or worn) and Not in bags.
+- **Deja-vu** (`wip/`, experiment): friend and ignore lists shared by all
+  characters. Works, but isn't needed in Forever: friends are Battle.net
+  title friends there, so account-wide already. Kept as the home for Recent
+  Allies details later.
+  - Changes on its own: adds and removes friends and ignored players, and
+    rewrites friend notes, on every character to match the account's lists.
+  - Test: `lua tools/dejavu-smoke.lua`
+- **BuffCollapse** (`wip/`, experiment): collapse the Retail buff frame.
+  Broken since the 12.x secret value and taint changes; Classic has no
+  collapse button.
+  - Changes on its own: collapses the buff frame on every loading screen.
 
 ## Setup
 
