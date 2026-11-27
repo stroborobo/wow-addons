@@ -272,18 +272,23 @@ end
 
 -- A big item tile as in the bags: icon, quality frame, count, tooltip.
 -- Section backgrounds to pick one in the game (Bo's stuff menu), all in
--- Forever's atlas table (wago.tools UiTextureAtlasMember, 1.60.1.71139).
+-- Forever's atlas table (wago.tools UiTextureAtlasMember, 1.60.1.71139),
+-- each looked at as a tray preview first.
 -- TODO(refactor): keep only the one Bo picks, and drop the menu entries.
 local LOOKS = {
     { name = "none" },
-    { name = "Rally's role band", atlas = "groupfinder-roles-background" },
-    { name = "professions footer", atlas = "professions-specializations-background-footer" },
-    { name = "talents bottom bar", atlas = "talents-background-bottombar" },
-    { name = "recipe toast", atlas = "recipetoast-bg" },
-    { name = "group finder card", atlas = "groupfinder-background-custom-pve" },
-    { name = "mount equipment", atlas = "mountequipment-background" },
     { name = "weekly rewards", atlas = "weeklyrewards-background-currency-unlocked" },
-    { name = "loot tab set", atlas = "loottab-set-background" },
+    { name = "weekly rewards, gold edge", atlas = "weeklyrewards-background-currency-unlocked", edge = true },
+    { name = "talents bottom bar", atlas = "talents-background-bottombar" },
+    { name = "professions footer", atlas = "professions-specializations-background-footer" },
+    { name = "gamepad footer", atlas = "gamepad-glues-footer-bga" },
+    { name = "quest details footer", atlas = "ui-dialog-new-questdetails-footer" },
+    { name = "inset shadow", atlas = "mountequipment-insetshadow" },
+    { name = "quality pane", atlas = "professions-minimizedview-qualitypane-bg" },
+    { name = "loot roll entry", atlas = "lootroll-itementry-background" },
+    { name = "bronze frame", atlas = "legacy-tree-frame-points-bar-c60-2x" },
+    { name = "stone", atlas = "ui-character-info-stat-stonebg-c60-2x" },
+    { name = "stables footer", atlas = "ui-stables-footer-bg-c60" },
 }
 
 local function lookIndex()
@@ -341,6 +346,11 @@ local function createFooter(f)
     foot:SetFrameLevel(f:GetFrameLevel() + 20)
     foot.art = foot:CreateTexture(nil, "BACKGROUND")
     foot.art:SetAllPoints()
+    -- the gold line under the list's group headers, along the top edge
+    foot.edge = foot:CreateTexture(nil, "ARTWORK")
+    foot.edge:SetPoint("TOPLEFT") foot.edge:SetPoint("TOPRIGHT")
+    foot.edge:SetHeight(1)
+    foot.edge:SetColorTexture(NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b, 0.6)
     foot.tiles = {}
     f.foot = foot
 end
@@ -359,6 +369,7 @@ local function applyLook(foot)
     end
     foot.art:SetShown(found ~= nil and found ~= false)
     if found then foot.art:SetAtlas(look.atlas) end
+    foot.edge:SetShown(look.edge == true)
 end
 
 local function itemCount(id)
