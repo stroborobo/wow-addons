@@ -23,6 +23,12 @@ local SPELL = 13262
 local WIDTH, HEIGHT = 400, 560
 local PAD = 14 -- inside the inset
 local CARD_ICON = 52
+local CARD_H = CARD_ICON + 12
+-- The list's top below the inset's: card, "Last:" line, gaps. A number,
+-- not an anchor on the "Last:" text: secure buttons may only hang from
+-- frames, and an anchor chain that ends at a text fails ("Cannot anchor
+-- protected frames to regions", BugSack 27 Nov).
+local LIST_TOP = PAD + CARD_H + 10 + 14 + 10
 local ROW_H, HEADER_H, ICON = 36, 24, 30
 local X_SIZE, X_GAP = 28, 10
 local LIST_W = WIDTH - PAD * 2 - 24 -- room for the scroll bar
@@ -98,7 +104,7 @@ local function createCard(f)
     local c = ns.newDisenchantButton(nil, f)
     c:SetPoint("TOPLEFT", f.Inset, "TOPLEFT", PAD, -PAD)
     c:SetPoint("RIGHT", f.Inset, "RIGHT", -PAD, 0)
-    c:SetHeight(CARD_ICON + 12)
+    c:SetHeight(CARD_H)
     local bg = c:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()
     bg:SetColorTexture(1, 1, 1, 0.06)
@@ -153,7 +159,7 @@ end
 
 local function createScroll(f)
     local scroll = CreateFrame("ScrollFrame", nil, f, "ScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", f.last, "BOTTOMLEFT", 0, -10)
+    scroll:SetPoint("TOPLEFT", f.Inset, "TOPLEFT", PAD, -LIST_TOP)
     scroll:SetPoint("BOTTOMRIGHT", f.Inset, "BOTTOMRIGHT", -PAD - 24, PAD)
     if scroll.ScrollBar then
         scroll.ScrollBar:ClearAllPoints()
