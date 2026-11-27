@@ -18,14 +18,6 @@ local function professionKey(info)
     return info and info.professionID
 end
 
--- TODO(chore): diagnosis for the recipe memory (27 Nov: a pick after the
--- stone macro seemed lost); drop once it behaves in the game.
-local function debug(msg) print("|cff88ccffStay:|r " .. msg) end
-local function recipeName(id)
-    local info = id and C_TradeSkillUI.GetRecipeInfo(id)
-    return (info and info.name or "?") .. " (" .. tostring(id) .. ")"
-end
-
 local function hookProfessions()
     local page = ProfessionsFrame and ProfessionsFrame.CraftingPage
     if not page then return end
@@ -49,17 +41,10 @@ local function hookProfessions()
             local info = page.professionInfo
             local key = professionKey(info)
             local id = recipeInfo.recipeID
-            if not key or key ~= restoredKey then
-                debug("not remembered, before restore: " .. recipeName(id))
-                return
-            end
-            if id == askedID or id == info.openRecipeID then
-                debug("not remembered, asked for: " .. recipeName(id))
-                return
-            end
+            if not key or key ~= restoredKey then return end
+            if id == askedID or id == info.openRecipeID then return end
             askedID = nil
             db.recipe[key] = id
-            debug("remembered: " .. recipeName(id))
         end, "Bo_Stay")
 
     hooksecurefunc(page, "Init", function(self, professionInfo)
@@ -68,12 +53,8 @@ local function hookProfessions()
         restoredKey = key
         -- A recipe was asked for: that wins.
         askedID = professionInfo.openRecipeID
-        if askedID then
-            debug("opened " .. key .. ", asked for " .. recipeName(askedID) .. ", no restore")
-            return
-        end
+        if askedID then return end
         local wanted = db.recipe[key]
-        debug("opened " .. key .. ", restore " .. recipeName(wanted))
         if not wanted or self.RecipeList:GetPreviousRecipeID() == wanted then return end
         local info = C_TradeSkillUI.GetRecipeInfo(wanted)
         if info then
