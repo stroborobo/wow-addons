@@ -37,6 +37,12 @@ Symlinks `src/*` into each client's `Interface/AddOns`, so edits show up after
   opens wins). No objective tracker: restoring it tainted Blizzard's
   tracker updates. Group finder: the play style
   of a new listing. One rule per window.
+- **Tea** (Forever): the chat as you read it, in place of BasicChatMods.
+  Font face and outline (each window keeps its size), short channel names,
+  the level before player names, shift-click a chat tab to copy its text,
+  and after `/reload` the chat comes back without markers, talk (say,
+  party, whispers, ...) older than 15 minutes left out. Stays off while
+  BasicChatMods is loaded. Test: `lua tools/tea-smoke.lua`.
 - **Rally** (Forever, working title): the group finder by controller. List
   yourself with roles, play style and newcomers; the activities
   you listed last are ticked again. Own buttons only, no dropdowns. Opens

@@ -1,0 +1,367 @@
+-- Tea: the chat the way Bo reads it. Takes over what Bo used of
+-- BasicChatMods:
+--   - font face and outline; each window keeps its own size
+--   - short channel names ([T], [P], [2])
+--   - the level in front of player names (Blizzard colors them by class)
+--   - shift-click a chat tab: its text in a window to copy from
+--   - after /reload the chat comes back, without markers, each line with
+--     its own time; talk older than 15 minutes stays out
+-- While BasicChatMods is loaded Tea stays off and says so: both rewriting
+-- the same lines would put two levels in front of a name.
+local ADDON = ...
+
+local TALK_MAX_AGE = 15 * 60 -- seconds
+local RESTORE_WITHIN = 120   -- seconds from saving to loading: a /reload, not a later login
+local SAVE_MAX = 500         -- lines per window
+local MAX_LINES = 1000       -- lines a window keeps (Blizzard: 128)
+local COMBAT_LOG = 2
+
+-- The message types in Bo's Talk window; old lines of these are noise.
+local TALK = {
+    CHAT_MSG_SAY = true, CHAT_MSG_EMOTE = true, CHAT_MSG_TEXT_EMOTE = true,
+    CHAT_MSG_YELL = true, CHAT_MSG_WHISPER = true, CHAT_MSG_WHISPER_INFORM = true,
+    CHAT_MSG_BN_WHISPER = true, CHAT_MSG_BN_WHISPER_INFORM = true,
+    CHAT_MSG_PARTY = true, CHAT_MSG_PARTY_LEADER = true,
+    CHAT_MSG_RAID = true, CHAT_MSG_RAID_LEADER = true, CHAT_MSG_RAID_WARNING = true,
+    CHAT_MSG_INSTANCE_CHAT = true, CHAT_MSG_INSTANCE_CHAT_LEADER = true,
+    CHAT_MSG_TARGETICONS = true,
+}
+
+local FONTS = {
+    { "Fonts\\ARIALN.TTF", "Arial Narrow" },
+    { "Fonts\\FRIZQT__.TTF", "Friz Quadrata (Blizzard)" },
+    { "Fonts\\MORPHEUS.TTF", "Morpheus" },
+    { "Fonts\\SKURRI.TTF", "Skurri" },
+}
+local OUTLINES = {
+    { "", "None" },
+    { "OUTLINE", "Outline" },
+    { "THICKOUTLINE", "Thick outline" },
+}
+local DEFAULT_FONT, DEFAULT_OUTLINE = FONTS[1][1], "OUTLINE"
+
+local db, chatDB -- TeaDB (account: settings), TeaChatDB (character: saved chat)
+local issecret = issecretvalue or function() return false end
+
+-- Chat frames ---------------------------------------------------------------
+
+local function chatFrames()
+    local frames = {}
+    for _, name in ipairs(CHAT_FRAMES or {}) do
+        local cf = _G[name]
+        if cf and cf:GetID() ~= COMBAT_LOG then frames[#frames + 1] = cf end
+    end
+    return frames
+end
+
+local function applyFont(cf)
+    local outline = db.outline or DEFAULT_OUTLINE
+    local font = db.font or DEFAULT_FONT
+    local _, size = cf:GetFont()
+    if size then cf:SetFont(font, size, outline) end
+    local edit = _G[cf:GetName() .. "EditBox"]
+    if edit then
+        local _, editSize = edit:GetFont()
+        if editSize then edit:SetFont(font, editSize, outline) end
+    end
+end
+
+-- Channel names ---------------------------------------------------------------
+
+local function bracketPattern(format)
+    local label = format and format:match("%[(.-)%]")
+    return label and "%[" .. label:gsub("%p", "%%%0") .. "%]"
+end
+
+-- Order matters: the numbered catch-all comes last.
+local CHANNELS = {
+    { "%[%d+%. General[^%]]*%]", "[GEN]" },
+    { "%[%d+%. Trade %([^%]]*%]", "[T(S)]" },
+    { "%[%d+%. Trade[^%]]*%]", "[T]" },
+    { "%[%d+%. WorldDefense[^%]]*%]", "[WD]" },
+    { "%[%d+%. LocalDefense[^%]]*%]", "[LD]" },
+    { "%[%d+%. LookingForGroup[^%]]*%]", "[LFG]" },
+    { "%[%d+%. GuildRecruitment[^%]]*%]", "[GR]" },
+    { bracketPattern(CHAT_INSTANCE_CHAT_LEADER_GET), "[IL]" },
+    { bracketPattern(CHAT_INSTANCE_CHAT_GET), "[I]" },
+    { bracketPattern(CHAT_PARTY_LEADER_GET), "[PL]" },
+    { bracketPattern(CHAT_PARTY_GUIDE_GET), "[PL]" },
+    { bracketPattern(CHAT_PARTY_GET), "[P]" },
+    { bracketPattern(CHAT_RAID_LEADER_GET), "[RL]" },
+    { bracketPattern(CHAT_RAID_WARNING_GET), "[RW]" },
+    { bracketPattern(CHAT_RAID_GET), "[R]" },
+    { bracketPattern(CHAT_OFFICER_GET), "[O]" },
+    { bracketPattern(CHAT_GUILD_GET), "[G]" },
+    { "%[(%d+)%. [^%]]+%]", "[%1]" },
+}
+
+local function shortChannels(text)
+    for _, c in ipairs(CHANNELS) do
+        if c[1] then text = text:gsub(c[1], c[2]) end
+    end
+    return text
+end
+
+-- Player levels ---------------------------------------------------------------
+
+local levels = {} -- short name -> level, from what the client tells
+
+local function learn(name, level)
+    if name and level and not issecret(name) and not issecret(level) and level > 0 then
+        levels[Ambiguate(name, "none")] = level
+    end
+end
+
+local function learnUnit(unit)
+    if not (UnitIsPlayer(unit) and UnitIsFriend("player", unit)) then return end
+    local name, realm = UnitName(unit)
+    if issecret(name) or issecret(realm) then return end
+    if realm and realm ~= "" then name = name .. "-" .. realm end
+    learn(name, UnitLevel(unit))
+end
+
+local function learnGroup()
+    for i = 1, GetNumGroupMembers() do
+        local name, _, _, level = GetRaidRosterInfo(i)
+        learn(name, level)
+    end
+end
+
+local function learnGuild()
+    for i = 1, GetNumGuildMembers() do
+        local name, _, _, level = GetGuildRosterInfo(i)
+        learn(name, level)
+    end
+end
+
+local function learnFriends()
+    for i = 1, C_FriendList.GetNumOnlineFriends() do
+        local info = C_FriendList.GetFriendInfoByIndex(i)
+        if info then learn(info.name, info.level) end
+    end
+end
+
+-- |Hplayer:Name-Realm:...|h[Name]|h -> |Hplayer:...|h[60:Name]|h
+local function playerLevels(text)
+    return text:gsub("(|Hplayer:([^:|]+)[^|]*|h%[)([^%]]+)(%]|h)", function(head, full, shown, tail)
+        local level = levels[Ambiguate(full, "none")]
+        if not level then return nil end
+        return head .. level .. ":" .. shown .. tail
+    end)
+end
+
+-- Rewriting each new line -------------------------------------------------------
+
+local restoring -- the time a restored line is from (GetTime() scale), while restoring
+
+local function onPush(_, entry)
+    if type(entry) ~= "table" then return end
+    if restoring then
+        entry.timestamp = restoring -- fades by its own age
+        return
+    end
+    local text = entry.message
+    if type(text) ~= "string" or issecret(text) then return end
+    entry.message = playerLevels(shortChannels(text))
+end
+
+-- Copy window ---------------------------------------------------------------------
+
+local copyFrame
+
+local function makeCopyFrame()
+    local f = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+    f:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
+        edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+        tile = true, tileSize = 16, edgeSize = 16,
+        insets = { left = 4, right = 4, top = 4, bottom = 4 } })
+    f:SetSize(750, 600)
+    f:SetPoint("CENTER")
+    f:SetFrameStrata("DIALOG")
+    f:Hide()
+    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", -2, -2)
+    local scroll = CreateFrame("ScrollFrame", nil, f, "ScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", 12, -30)
+    scroll:SetPoint("BOTTOMRIGHT", -30, 12)
+    local box = CreateFrame("EditBox", nil, scroll)
+    box:SetMultiLine(true)
+    box:SetMaxLetters(0)
+    box:SetAutoFocus(false)
+    box:SetFontObject(ChatFontNormal)
+    box:SetWidth(700)
+    box:SetScript("OnEscapePressed", function() f:Hide() end)
+    scroll:SetScrollChild(box)
+    -- A font string resolves grammar escapes (|4hour:hours;) to plain text.
+    local resolve = f:CreateFontString(nil, nil, "GameFontNormal")
+    resolve:Hide()
+    f.box, f.scroll, f.resolve = box, scroll, resolve
+    return f
+end
+
+local function plain(f, line)
+    f.resolve:SetText(line)
+    local text = f.resolve:GetText() or ""
+    return (text:gsub("|T[^|]+|t", ""):gsub("|A[^|]+|a", ""):gsub("|K[^|]+|k", "?"))
+end
+
+local function showCopy(cf)
+    copyFrame = copyFrame or makeCopyFrame()
+    local lines = {}
+    for i = 1, cf:GetNumMessages() do
+        local line = cf:GetMessageInfo(i)
+        if type(line) == "string" and not issecret(line) then
+            lines[#lines + 1] = plain(copyFrame, line)
+        end
+    end
+    copyFrame.box:SetText(table.concat(lines, "\n"))
+    copyFrame:Show()
+    copyFrame.box:SetFocus()
+    C_Timer.After(0, function()
+        copyFrame.scroll:SetVerticalScroll(copyFrame.scroll:GetVerticalScrollRange() or 0)
+    end)
+end
+
+-- Saving and restoring the chat ------------------------------------------------------
+
+local function save()
+    local now, clock = time(), GetTime()
+    local frames = {}
+    for _, cf in ipairs(chatFrames()) do
+        local buffer = cf.historyBuffer
+        local n = buffer and buffer:GetNumElements() or 0
+        local lines = {}
+        -- entry 1 is the newest; keep the newest SAVE_MAX, oldest first
+        for k = math.min(n, SAVE_MAX), 1, -1 do
+            local e = buffer:GetEntryAtIndex(k)
+            local m = e and e.message
+            if type(m) == "string" and not issecret(m) then
+                lines[#lines + 1] = { m = m, r = e.r, g = e.g, b = e.b,
+                    e = e.extraData and e.extraData[4],
+                    t = now - math.floor(clock - (e.timestamp or clock)) }
+            end
+        end
+        if #lines > 0 then
+            frames[cf:GetID()] = { name = GetChatWindowInfo(cf:GetID()), lines = lines }
+        end
+    end
+    chatDB.saved = { at = now, frames = frames }
+end
+
+local function restore()
+    local saved = chatDB.saved
+    chatDB.saved = nil
+    if not saved or time() - saved.at > RESTORE_WITHIN then return end
+    local now, clock = time(), GetTime()
+    for id, f in pairs(saved.frames) do
+        local cf = _G["ChatFrame" .. id]
+        -- a window deleted and made anew in the same slot gets nothing
+        if cf and GetChatWindowInfo(id) == f.name then
+            for _, l in ipairs(f.lines) do
+                local age = now - l.t
+                if not (TALK[l.e] and age > TALK_MAX_AGE) then
+                    restoring = clock - age
+                    cf:AddMessage(l.m, l.r, l.g, l.b, nil, nil, nil, l.e)
+                end
+            end
+        end
+    end
+    restoring = nil
+end
+
+-- Setup ------------------------------------------------------------------------------
+
+local hooked = {}
+
+local function setup(cf)
+    if hooked[cf] then return end
+    hooked[cf] = true
+    applyFont(cf)
+    if cf:GetMaxLines() < MAX_LINES then cf:SetMaxLines(MAX_LINES) end
+    if cf.historyBuffer then hooksecurefunc(cf.historyBuffer, "PushFront", onPush) end
+    local tab = _G[cf:GetName() .. "Tab"]
+    if tab then
+        tab:HookScript("OnClick", function() if IsShiftKeyDown() then showCopy(cf) end end)
+    end
+end
+
+-- Options → AddOns → Bo's stuff: one shared page, a section per addon. The
+-- first of Bo's addons to load creates it, the others find it in
+-- BoStuffSettings. The same few lines are in each of Bo's addons; they share
+-- no library.
+local function settingsSection(name)
+    if not BoStuffSettings then
+        local category, layout = Settings.RegisterVerticalLayoutCategory("Bo's stuff")
+        Settings.RegisterAddOnCategory(category)
+        BoStuffSettings = { category = category, layout = layout }
+    end
+    BoStuffSettings.layout:AddInitializer(CreateSettingsListSectionHeaderInitializer(name))
+    return BoStuffSettings.category, BoStuffSettings.layout
+end
+
+local function dropdown(category, key, label, choices, default, tooltip)
+    local setting = Settings.RegisterProxySetting(category, "BoTea_" .. key, Settings.VarType.String,
+        label, default,
+        function() return db[key] or default end,
+        function(value) db[key] = value ~= default and value or nil end)
+    Settings.CreateDropdown(category, setting, function()
+        local c = Settings.CreateControlTextContainer()
+        for _, choice in ipairs(choices) do c:Add(choice[1], choice[2]) end
+        return c:GetData()
+    end, tooltip)
+    setting:SetValueChangedCallback(function()
+        for _, cf in ipairs(chatFrames()) do applyFont(cf) end
+    end)
+end
+
+local function settings()
+    local category = settingsSection("Tea")
+    dropdown(category, "font", "Chat font", FONTS, DEFAULT_FONT,
+        "Font of every chat window; each window keeps its own size.")
+    dropdown(category, "outline", "Chat outline", OUTLINES, DEFAULT_OUTLINE,
+        "Outline of the chat font.")
+end
+
+local frame = CreateFrame("Frame")
+frame:RegisterEvent("ADDON_LOADED")
+frame:RegisterEvent("PLAYER_LOGIN")
+frame:SetScript("OnEvent", function(_, event, name)
+    if event == "ADDON_LOADED" then
+        if name ~= ADDON then return end
+        TeaDB = type(TeaDB) == "table" and TeaDB or {}
+        TeaChatDB = type(TeaChatDB) == "table" and TeaChatDB or {}
+        db, chatDB = TeaDB, TeaChatDB
+        settings()
+        return
+    end
+    -- PLAYER_LOGIN: other addons are loaded now.
+    if C_AddOns.IsAddOnLoaded("BasicChatMods") then
+        chatDB.saved = nil
+        print("|cff88ccffTea:|r BasicChatMods is on as well, so Tea stays off. "
+            .. "Switch one of them off.")
+        return
+    end
+    for _, cf in ipairs(chatFrames()) do setup(cf) end
+    hooksecurefunc("FCF_OpenTemporaryWindow", function()
+        for _, cf in ipairs(chatFrames()) do setup(cf) end
+    end)
+    for _, e in ipairs { "GROUP_ROSTER_UPDATE", "GUILD_ROSTER_UPDATE", "FRIENDLIST_UPDATE",
+        "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "PLAYER_LEVEL_UP", "PLAYER_LOGOUT" } do
+        frame:RegisterEvent(e)
+    end
+    frame:SetScript("OnEvent", function(_, e)
+        if e == "PLAYER_LOGOUT" then save()
+        elseif e == "GROUP_ROSTER_UPDATE" then learnGroup()
+        elseif e == "GUILD_ROSTER_UPDATE" then learnGuild()
+        elseif e == "FRIENDLIST_UPDATE" then learnFriends()
+        elseif e == "PLAYER_TARGET_CHANGED" then learnUnit("target")
+        elseif e == "UPDATE_MOUSEOVER_UNIT" then learnUnit("mouseover")
+        elseif e == "PLAYER_LEVEL_UP" then C_Timer.After(1, function() learnUnit("player") end)
+        end
+    end)
+    learn(UnitName("player"), UnitLevel("player"))
+    learnGroup()
+    if IsInGuild() then (C_GuildInfo and C_GuildInfo.GuildRoster or GuildRoster)() end
+    C_FriendList.ShowFriends()
+    restore()
+end)
