@@ -996,6 +996,7 @@ local WATCH = {
     tracking = true, -- Reflex's tracking restore after death
     lfg = true,      -- blocked LFG searches and the input right before
     recipe = false,  -- Stay's recipe memory after an asked-for recipe (answered 27 Nov)
+    chat = true,     -- sender flags (newcomer, guide, GM) and whether Tea marks them
 }
 local WATCH_MAX = 200
 local WELL_FED_ICONS = { [136000] = true, [133943] = true }
@@ -1150,5 +1151,48 @@ ns.add("watch", function()
         end
         on("ADDON_LOADED", function(_, addon) if addon == "Blizzard_Professions" then hook() end end)
         if C_AddOns.IsAddOnLoaded("Blizzard_Professions") then hook() end
+    end
+    if WATCH.chat then
+        local log = topic("chat")
+        local secret = issecretvalue or function() return false end
+        local function show(v)
+            if secret(v) then return "secret" end
+            return tostring(v)
+        end
+        -- What the event brings: arg2 sender, arg6 the flag, arg9 the channel.
+        local function event(name, _, sender, _, _, _, flag, _, _, channel)
+            if secret(flag) or (flag ~= nil and flag ~= "") then
+                log(name, "flag: " .. show(flag), "sender: " .. show(sender), "channel: " .. show(channel))
+            end
+        end
+        for _, name in ipairs({ "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_EMOTE", "CHAT_MSG_CHANNEL",
+            "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER",
+            "CHAT_MSG_INSTANCE_CHAT", "CHAT_MSG_INSTANCE_CHAT_LEADER", "CHAT_MSG_GUILD",
+            "CHAT_MSG_WHISPER" }) do
+            on(name, event)
+        end
+        -- What a chat window stores: the flag as Tea reads it (extraData[5][6])
+        -- and whether the line ended up with the icon. Hooked late, so it runs
+        -- after Tea's own hook on the same buffer.
+        local function pushed(frameName)
+            return function(_, entry)
+                local extra = entry and entry.extraData
+                local args = type(extra) == "table" and extra[5]
+                local flag = type(args) == "table" and args[6]
+                if flag == nil or (not secret(flag) and flag == "") then return end
+                local text = entry.message
+                local icon = type(text) == "string" and not secret(text) and text:find("newplayerchat", 1, true) ~= nil
+                log("pushed", frameName, "event: " .. show(extra[4]), "args: " .. type(args),
+                    "flag: " .. show(flag), icon and "icon" or "no icon")
+            end
+        end
+        C_Timer.After(2, function()
+            log("hooks", "Tea " .. (C_AddOns.IsAddOnLoaded("Bo_Tea") and "loaded" or "not loaded"),
+                "BasicChatMods " .. (C_AddOns.IsAddOnLoaded("BasicChatMods") and "loaded" or "not loaded"))
+            for _, frameName in ipairs(CHAT_FRAMES or {}) do
+                local cf = _G[frameName]
+                if cf and cf.historyBuffer then hooksecurefunc(cf.historyBuffer, "PushFront", pushed(frameName)) end
+            end
+        end)
     end
 end)
