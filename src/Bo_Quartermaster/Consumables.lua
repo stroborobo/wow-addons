@@ -527,6 +527,14 @@ function BoQuCraft(recipe)
         C_TradeSkillUI.CraftRecipe(recipe)
     else
         openedFor = recipe
+        -- Asks for the stone the way Blizzard's "new recipe learned" toast
+        -- does (ProfessionsUtil.OpenProfessionFrameToRecipe, closed-window
+        -- branch), so the window shows it and Stay keeps out.
+        local skillLine = C_TradeSkillUI.GetTradeSkillLineForRecipe(recipe)
+        if skillLine and ProfessionsFrame_LoadUI then
+            ProfessionsFrame_LoadUI()
+            ProfessionsFrame:SetOpenRecipeResponse(skillLine, recipe)
+        end
         C_TradeSkillUI.OpenTradeSkill(BLACKSMITHING)
     end
 end

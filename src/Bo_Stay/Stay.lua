@@ -24,23 +24,27 @@ local function hookProfessions()
 
     -- Restore once per profession per opening of the window. Blizzard calls
     -- Init again on every list update (learning a recipe, a filter); a
-    -- restore there would undo what was picked since, such as the recipe a
-    -- "new recipe learned" toast opened.
+    -- restore there would undo what was picked since.
     local restoredKey
-    ProfessionsFrame:HookScript("OnHide", function() restoredKey = nil end)
+    -- A recipe someone asked for (a toast, a link, Quartermaster's stone
+    -- macro) is shown but not remembered: only Bo's own pick is. Blizzard
+    -- selects it again on each list update, so it stays known until another
+    -- recipe is picked.
+    local askedID
+    ProfessionsFrame:HookScript("OnHide", function() restoredKey, askedID = nil, nil end)
 
     -- Blizzard's own pick in the first Init (the first recipe) comes before
     -- the restore below: storing it would overwrite the recipe we want back.
-    -- A recipe that was asked for (toast, link, recraft) is stored.
     EventRegistry:RegisterCallback("ProfessionsRecipeListMixin.Event.OnRecipeSelected",
         function(_, recipeInfo, recipeList)
-            if recipeList ~= page.RecipeList then return end
+            if recipeList ~= page.RecipeList or not (recipeInfo and recipeInfo.recipeID) then return end
             local info = page.professionInfo
             local key = professionKey(info)
-            if key ~= restoredKey and not (info and info.openRecipeID) then return end
-            if key and recipeInfo and recipeInfo.recipeID then
-                db.recipe[key] = recipeInfo.recipeID
-            end
+            local id = recipeInfo.recipeID
+            if not key or key ~= restoredKey then return end
+            if id == askedID or id == info.openRecipeID then return end
+            askedID = nil
+            db.recipe[key] = id
         end, "Bo_Stay")
 
     hooksecurefunc(page, "Init", function(self, professionInfo)
@@ -48,7 +52,8 @@ local function hookProfessions()
         if not key or key == restoredKey then return end
         restoredKey = key
         -- A recipe was asked for: that wins.
-        if professionInfo.openRecipeID then return end
+        askedID = professionInfo.openRecipeID
+        if askedID then return end
         local wanted = db.recipe[key]
         if not wanted or self.RecipeList:GetPreviousRecipeID() == wanted then return end
         local info = C_TradeSkillUI.GetRecipeInfo(wanted)

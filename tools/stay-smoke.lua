@@ -48,18 +48,20 @@ local function check(what, want)
     failed = failed or got ~= want
 end
 
--- first opening after /reload, through a "new recipe learned" toast
+-- first opening after /reload, through a "new recipe learned" toast or
+-- Quartermaster's stone macro: shown, a list update keeps it, not stored
 page:Init({ professionID = PROF, openRecipeID = 4 })
 page:Init({ professionID = PROF })
-check("toast opens its recipe, a list update keeps it", 4)
-assert(BoStayDB.recipe[PROF] == 4, "toast recipe not stored")
+check("asked-for recipe shows, a list update keeps it", 4)
+assert(BoStayDB.recipe[PROF] == 2, "asked-for recipe was stored")
+list:SelectRecipe({ recipeID = 3 })
+page:Init({ professionID = PROF })
+check("own pick after it, a list update keeps it", 3)
+assert(BoStayDB.recipe[PROF] == 3, "own pick not stored")
 scripts.OnHide()
 list.selected = nil -- as after /reload: Blizzard picks the first recipe
 page:Init({ professionID = PROF })
-check("next opening: the saved recipe is back", 4)
-list:SelectRecipe({ recipeID = 3 })
-page:Init({ professionID = PROF })
-check("list update keeps the pick", 3)
+check("next opening: the own pick is back", 3)
 assert(BoStayDB.tracker == nil, "tracker state not dropped")
 if failed then os.exit(1) end
 print("ok")
