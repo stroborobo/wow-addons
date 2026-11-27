@@ -1,25 +1,69 @@
--- The disenchant window (/qmde, or the minimap button's right-click menu):
--- the learned items, one row each, in the order the macro takes them.
---   - A free item (white, the first marked "next"): a press disenchants it.
---   - A kept item (red: equipment set, /equip line, worn): the first press
---     only arms the row ("press again"), the second disenchants.
---   - An item not in the bags (grey): nothing to disenchant.
---   - Right click (ConsolePort's second button) takes a row off the list.
--- Each row is a secure button that casts Disenchant onto its bag slot
--- (Disenchant.lua), so ConsolePort's click on it counts as a key press.
--- Secure buttons can't be changed in combat: the window closes when combat
--- starts and won't open during it.
+-- The disenchant window (/qmde, the macro "0P Disenchant", or the minimap
+-- button's right-click menu). Built for the controller, with Rally's window
+-- rules:
+--   - A UI panel like Blizzard's own: placed beside other open windows,
+--     closed by Escape, with the character window's sounds.
+--   - The "Next" card on top glows like a proc: the one button pressed
+--     over and over. With nothing ready it casts Disenchant without a
+--     target, to pick a new item by hand.
+--   - Below, the rest in groups: Ready, Kept (equipment set, /equip line,
+--     worn: the first press only arms the row, the second disenchants) and
+--     Not in bags. Every row has its own X button on the right to forget
+--     it; one column for rows, one for the X buttons, so the d-pad steps
+--     straight between them.
+--   - "Last:" shows what the latest disenchant gave.
+-- Each disenchant button is a secure button that casts onto its bag slot
+-- (Disenchant.lua), so ConsolePort's click counts as a key press. Secure
+-- buttons can't change in combat: the window closes when combat starts and
+-- won't open during it.
 local _, ns = ...
 
 local PREFIX = "|cff88ccffQuartermaster:|r "
-local ROWS = 14
-local ROW_H = 36
-local WIDTH = 340
+local SPELL = 13262
+local WIDTH, HEIGHT = 400, 560
+local PAD = 14 -- inside the inset
+local CARD_ICON = 52
+local ROW_H, HEADER_H, ICON = 36, 24, 30
+local X_SIZE, X_GAP = 28, 10
+local LIST_W = WIDTH - PAD * 2 - 24 -- room for the scroll bar
 local ARM_TIME = 4 -- seconds a red row stays armed
 
 local frame
+local last -- { from = itemID, got = { {link, count} } }
 
-local function rowTooltip(b)
+local function quality(id)
+    local q = C_Item.GetItemQualityByID and C_Item.GetItemQualityByID(id)
+    if not q then q = select(3, C_Item.GetItemInfo(id)) end
+    return q and ITEM_QUALITY_COLORS[q] and ITEM_QUALITY_COLORS[q].color
+end
+
+-- Icon with the bags' quality frame around it.
+local function itemIcon(parent, size)
+    local icon = parent:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(size, size)
+    local border = parent:CreateTexture(nil, "OVERLAY")
+    border:SetTexture("Interface\\Common\\WhiteIconFrame")
+    border:SetAllPoints(icon)
+    icon.border = border
+    return icon
+end
+
+local function showItem(icon, id, absent)
+    icon:SetTexture(C_Item.GetItemIconByID(id))
+    icon:SetDesaturated(absent)
+    local color = quality(id)
+    icon.border:SetShown(color ~= nil and not absent)
+    if color then icon.border:SetVertexColor(color:GetRGB()) end
+end
+
+local function nameText(row)
+    local name = row.name or ("item " .. row.id)
+    if row.state == "absent" then return GRAY_FONT_COLOR:WrapTextInColorCode(name) end
+    local color = quality(row.id)
+    return color and color:WrapTextInColorCode(name) or name
+end
+
+local function tooltip(b)
     local row = b.row
     if not row then return end
     GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
@@ -27,97 +71,273 @@ local function rowTooltip(b)
     GameTooltip:Show()
 end
 
-local function setRow(b, row, isNext)
-    b.row, b.armed = row, false
-    b:SetShown(row ~= nil)
-    if not row then return end
-    b.icon:SetTexture(C_Item.GetItemIconByID(row.id))
-    b.icon:SetDesaturated(row.state == "absent")
-    local name = row.name or ("item " .. row.id)
-    local color = row.state == "ok" and HIGHLIGHT_FONT_COLOR
-        or row.state == "kept" and RED_FONT_COLOR or GRAY_FONT_COLOR
-    b.name:SetText(color:WrapTextInColorCode(name))
-    local note = row.state == "kept" and "kept: set, macro or worn"
-        or row.state == "absent" and "not in the bags"
-        or isNext and "next" or (row.bound and "soulbound" or "")
-    b.note:SetText(note)
-    b.count:SetText(row.count > 1 and row.count or "")
-    ns.armDisenchant(b, row.state == "ok" and row or nil)
+-- Disenchant without a target: the game asks for the item.
+local function armByHand(b)
+    b:SetAttribute("type1", "spell")
+    b:SetAttribute("spell1", SPELL)
+    b:SetAttribute("target-bag", nil)
+    b:SetAttribute("target-slot", nil)
 end
 
-local function refresh()
-    if not frame or not frame:IsShown() or InCombatLockdown() then return end
-    local rows = ns.disenchantRows()
-    for i, b in ipairs(frame.rows) do setRow(b, rows[i], i == 1 and rows[i] and rows[i].state == "ok") end
-    frame.empty:SetShown(#rows == 0)
-    frame.more:SetText(#rows > ROWS and ("+ " .. (#rows - ROWS) .. " more") or "")
-end
-ns.refreshDisenchantWindow = refresh
+local refresh
 
--- After the secure click: arm a red row, or take a row off the list.
-local function postClick(b, button)
+-- After the secure click: a red row arms on its first press.
+local function postClick(b)
     local row = b.row
-    if not row or InCombatLockdown() then return end
-    if button == "RightButton" then
-        ns.forgetDisenchant(row.id)
-    elseif row.state == "kept" and not b.armed then
-        b.armed = true
-        ns.armDisenchant(b, row)
-        b.note:SetText(RED_FONT_COLOR:WrapTextInColorCode("press again to disenchant"))
-        C_Timer.After(ARM_TIME, function()
-            if b.armed and b.row == row then refresh() end
-        end)
+    if not row or InCombatLockdown() or row.state ~= "kept" or b.armed then return end
+    b.armed = true
+    ns.armDisenchant(b, row)
+    b.name:SetText(RED_FONT_COLOR:WrapTextInColorCode("Press again to disenchant"))
+    C_Timer.After(ARM_TIME, function()
+        if b.armed and b.row == row then refresh() end
+    end)
+end
+
+-- The "Next" card.
+local function createCard(f)
+    local c = ns.newDisenchantButton(nil, f)
+    c:SetPoint("TOPLEFT", f.Inset, "TOPLEFT", PAD, -PAD)
+    c:SetPoint("RIGHT", f.Inset, "RIGHT", -PAD, 0)
+    c:SetHeight(CARD_ICON + 12)
+    local bg = c:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetColorTexture(1, 1, 1, 0.06)
+    c:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    c.icon = itemIcon(c, CARD_ICON)
+    c.icon:SetPoint("LEFT", 8, 0)
+    c.count = c:CreateFontString(nil, "OVERLAY", "NumberFontNormalLarge")
+    c.count:SetPoint("BOTTOMRIGHT", c.icon, "BOTTOMRIGHT", -2, 2)
+    -- Blizzard's proc glow, on a frame of its own: the action bars'
+    -- alert manager keeps a table addons must not write to.
+    c.glow = CreateFrame("Frame", nil, c, "ActionButtonSpellAlertTemplate")
+    c.glow:SetSize(CARD_ICON * 1.4, CARD_ICON * 1.4)
+    c.glow:SetPoint("CENTER", c.icon)
+    c.label = c:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    c.label:SetPoint("TOPLEFT", c.icon, "TOPRIGHT", 12, -4)
+    c.name = c:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+    c.name:SetPoint("TOPLEFT", c.label, "BOTTOMLEFT", 0, -4)
+    c.name:SetPoint("RIGHT", -8, 0)
+    c.name:SetJustifyH("LEFT")
+    c.name:SetWordWrap(false)
+    c:SetScript("OnEnter", tooltip)
+    c:SetScript("OnLeave", GameTooltip_Hide)
+    f.card = c
+end
+
+local function showCard(c, row)
+    c.row = row
+    if row then
+        ns.armDisenchant(c, row)
+        showItem(c.icon, row.id, false)
+        c.count:SetText(row.count > 1 and tostring(row.count) or "")
+        c.label:SetText("NEXT  ·  press to disenchant")
+        c.name:SetText(nameText(row))
+    else
+        armByHand(c)
+        c.icon:SetTexture(C_Spell.GetSpellTexture(SPELL))
+        c.icon:SetDesaturated(false)
+        c.icon.border:Hide()
+        c.count:SetText("")
+        c.label:SetText("NOTHING READY")
+        c.name:SetText("Disenchant by hand")
+    end
+    -- The burst plays when a new item comes up; the loop keeps going.
+    local id = row and row.id or 0
+    if c.shownId ~= id then
+        c.shownId = id
+        c.glow.animationPlaying = true
+        c.glow:Show()
+        c.glow.ProcStartAnim:Play()
     end
 end
 
-local function newRow(parent, i)
-    local b = ns.newDisenchantButton(nil, parent)
-    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    b:SetSize(WIDTH - 24, ROW_H)
-    b:SetPoint("TOPLEFT", 12, -60 - (i - 1) * ROW_H)
+local function createScroll(f)
+    local scroll = CreateFrame("ScrollFrame", nil, f, "ScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", f.last, "BOTTOMLEFT", 0, -10)
+    scroll:SetPoint("BOTTOMRIGHT", f.Inset, "BOTTOMRIGHT", -PAD - 24, PAD)
+    if scroll.ScrollBar then
+        scroll.ScrollBar:ClearAllPoints()
+        scroll.ScrollBar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 8, 0)
+        scroll.ScrollBar:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", 8, 0)
+    end
+    local content = CreateFrame("Frame", nil, scroll)
+    content:SetSize(LIST_W, 1)
+    scroll:SetScrollChild(content)
+    f.scroll, f.content = scroll, content
+    f.rowPool, f.headerPool, f.placed = {}, {}, {}
+    -- As in Rally: rows scrolled out above hide once their middle is gone,
+    -- so ConsolePort's cursor doesn't pick a sliver of one.
+    scroll:HookScript("OnVerticalScroll", function(self)
+        if InCombatLockdown() then return end
+        local top = self:GetVerticalScroll()
+        for _, p in ipairs(f.placed) do
+            p.widget:SetShown(p.y + p.h / 2 >= top)
+            if p.x then p.x:SetShown(p.widget:IsShown()) end
+        end
+    end)
+end
+
+local function newRow(content)
+    local b = ns.newDisenchantButton(nil, content)
+    b:SetSize(LIST_W - X_SIZE - X_GAP, ROW_H)
     b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
-    b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetSize(ROW_H - 4, ROW_H - 4)
-    b.icon:SetPoint("LEFT", 2, 0)
+    b.tint = b:CreateTexture(nil, "BACKGROUND")
+    b.tint:SetAllPoints()
+    b.icon = itemIcon(b, ICON)
+    b.icon:SetPoint("LEFT", 3, 0)
     b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
     b.count:SetPoint("BOTTOMRIGHT", b.icon, "BOTTOMRIGHT", -1, 1)
     b.name = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    b.name:SetPoint("TOPLEFT", b.icon, "TOPRIGHT", 8, -2)
-    b.name:SetPoint("RIGHT", -4, 0)
+    b.name:SetPoint("LEFT", b.icon, "RIGHT", 10, 0)
+    b.name:SetPoint("RIGHT", -6, 0)
     b.name:SetJustifyH("LEFT")
-    b.note = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    b.note:SetPoint("BOTTOMLEFT", b.icon, "BOTTOMRIGHT", 8, 2)
-    b:SetScript("OnEnter", rowTooltip)
+    b.name:SetWordWrap(false)
+    b:SetScript("OnEnter", tooltip)
     b:SetScript("OnLeave", GameTooltip_Hide)
     b:HookScript("PostClick", postClick)
+    -- The X: an ordinary button, one column right of every row.
+    local x = CreateFrame("Button", nil, content)
+    x:SetSize(X_SIZE, X_SIZE)
+    x:SetNormalTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Up")
+    x:SetPushedTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Down")
+    x:SetHighlightTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Highlight", "ADD")
+    x:SetScript("OnClick", function()
+        if b.row and not InCombatLockdown() then ns.forgetDisenchant(b.row.id) end
+    end)
+    x:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Forget this item", 1, 1, 1)
+        GameTooltip:AddLine("It comes back when you disenchant it by hand.", nil, nil, nil, true)
+        GameTooltip:Show()
+    end)
+    x:SetScript("OnLeave", GameTooltip_Hide)
+    b.x = x
     return b
 end
 
+local function fillRow(b, row)
+    b.row, b.armed = row, false
+    showItem(b.icon, row.id, row.state == "absent")
+    b.count:SetText(row.count > 1 and tostring(row.count) or "")
+    b.name:SetText(nameText(row))
+    if row.state == "kept" then
+        b.tint:SetColorTexture(0.8, 0.1, 0.1, 0.15)
+    else
+        b.tint:SetColorTexture(0, 0, 0, 0)
+    end
+    ns.armDisenchant(b, row.state == "ok" and row or nil)
+    b:SetEnabled(row.state ~= "absent")
+end
+
+local GROUPS = {
+    { state = "ok", title = "Ready", color = NORMAL_FONT_COLOR },
+    { state = "kept", title = "Kept: in a set, a macro or worn", color = RED_FONT_COLOR },
+    { state = "absent", title = "Not in bags", color = GRAY_FONT_COLOR },
+}
+
+local function header(f, i)
+    local h = f.headerPool[i]
+    if not h then
+        h = CreateFrame("Frame", nil, f.content)
+        h:SetSize(LIST_W, HEADER_H)
+        h.text = h:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        h.text:SetPoint("BOTTOMLEFT", 2, 4)
+        h.line = h:CreateTexture(nil, "ARTWORK")
+        h.line:SetHeight(1)
+        h.line:SetPoint("BOTTOMLEFT", 0, 1)
+        h.line:SetPoint("BOTTOMRIGHT", 0, 1)
+        f.headerPool[i] = h
+    end
+    return h
+end
+
+local function showLast(f)
+    if not last or #last.got == 0 then
+        f.last:SetText(GRAY_FONT_COLOR:WrapTextInColorCode("Last: nothing yet"))
+        return
+    end
+    local parts = {}
+    for _, g in ipairs(last.got) do
+        local icon = C_Item.GetItemIconByID(g.link)
+        parts[#parts + 1] = (icon and ("|T" .. icon .. ":16|t ") or "") .. g.count .. "× " .. g.link
+    end
+    local from = last.from and C_Item.GetItemNameByID(last.from)
+    f.last:SetText("Last: " .. (from and (from .. "  →  ") or "") .. table.concat(parts, ", "))
+end
+
+function refresh()
+    local f = frame
+    if not f or not f:IsShown() or InCombatLockdown() then return end
+    local rows = ns.disenchantRows()
+    local first = rows[1] and rows[1].state == "ok" and rows[1] or nil
+    showCard(f.card, first)
+    showLast(f)
+    for _, b in ipairs(f.rowPool) do b:Hide() b.x:Hide() end
+    for _, h in ipairs(f.headerPool) do h:Hide() end
+    wipe(f.placed)
+    local y, used, headers = 0, 0, 0
+    for _, g in ipairs(GROUPS) do
+        local members = {}
+        for _, row in ipairs(rows) do
+            if row.state == g.state and row ~= first then members[#members + 1] = row end
+        end
+        if #members > 0 then
+            headers = headers + 1
+            local h = header(f, headers)
+            h.text:SetText(g.color:WrapTextInColorCode(g.title))
+            h.line:SetColorTexture(g.color.r, g.color.g, g.color.b, 0.4)
+            h:SetPoint("TOPLEFT", 0, -y)
+            h:Show()
+            y = y + HEADER_H + 2
+            for _, row in ipairs(members) do
+                used = used + 1
+                local b = f.rowPool[used] or newRow(f.content)
+                f.rowPool[used] = b
+                fillRow(b, row)
+                b:SetPoint("TOPLEFT", 0, -y)
+                b.x:SetPoint("LEFT", b, "RIGHT", X_GAP, 0)
+                b:Show()
+                b.x:Show()
+                f.placed[#f.placed + 1] = { widget = b, x = b.x, y = y, h = ROW_H }
+                y = y + ROW_H + 2
+            end
+            y = y + 6
+        end
+    end
+    f.content:SetHeight(math.max(y, 1))
+    f.empty:SetShown(#rows == 0)
+end
+ns.refreshDisenchantWindow = refresh
+
 local function create()
-    local f = CreateFrame("Frame", "BoQuDisenchantFrame", UIParent, "PortraitFrameTemplate")
+    local f = CreateFrame("Frame", "BoQuDisenchantFrame", UIParent, "ButtonFrameTemplate")
     frame = f
-    f:SetSize(WIDTH, 80 + ROWS * ROW_H)
-    f:SetPoint("CENTER")
-    f:SetFrameStrata("HIGH")
+    f:SetSize(WIDTH, HEIGHT)
     f:EnableMouse(true)
-    f:SetMovable(true)
-    f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart", f.StartMoving)
-    f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    -- A UI panel as in Rally: the panel manager places it beside other
+    -- windows and closes it on Escape; Blizzard's UIPanelWindows table
+    -- stays untouched (writing to it would taint it).
+    f:SetAttribute("UIPanelLayout-defined", true)
+    f:SetAttribute("UIPanelLayout-area", "left")
+    f:SetAttribute("UIPanelLayout-pushable", 5)
     f:SetTitle("Disenchant")
-    f:SetPortraitToAsset(C_Spell.GetSpellTexture(13262) or 132871)
-    local hint = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    hint:SetPoint("TOPLEFT", 70, -34)
-    hint:SetText("Press: disenchant  ·  Right click: forget")
-    f.rows = {}
-    for i = 1, ROWS do f.rows[i] = newRow(f, i) end
-    f.empty = f:CreateFontString(nil, "OVERLAY", "GameFontDisable")
-    f.empty:SetPoint("TOP", 0, -80)
-    f.empty:SetText("Nothing learned yet: disenchant an item by hand.")
-    f.more = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    f.more:SetPoint("BOTTOM", 0, 10)
-    f:SetScript("OnShow", refresh)
-    table.insert(UISpecialFrames, "BoQuDisenchantFrame")
+    f:SetPortraitToAsset(C_Spell.GetSpellTexture(SPELL) or 132871)
+    createCard(f)
+    f.last = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.last:SetPoint("TOPLEFT", f.card, "BOTTOMLEFT", 2, -10)
+    f.last:SetPoint("RIGHT", f.Inset, "RIGHT", -PAD, 0)
+    f.last:SetJustifyH("LEFT")
+    createScroll(f)
+    f.empty = f.content:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+    f.empty:SetPoint("TOPLEFT", 4, -8)
+    f.empty:SetWidth(LIST_W - 8)
+    f.empty:SetJustifyH("LEFT")
+    f.empty:SetText("Nothing learned yet. Disenchant an item by hand with the card above: it joins the list.")
+    f:SetScript("OnShow", function()
+        PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN)
+        refresh()
+    end)
+    f:SetScript("OnHide", function() PlaySound(SOUNDKIT.IG_CHARACTER_INFO_CLOSE) end)
     if ConsolePort and ConsolePort.AddInterfaceCursorFrame then
         ConsolePort:AddInterfaceCursorFrame(f)
     end
@@ -129,14 +349,50 @@ function ns.toggleDisenchantWindow()
         return
     end
     if not frame then create() frame:Hide() end
-    frame:SetShown(not frame:IsShown())
+    if frame:IsShown() then HideUIPanel(frame) else ShowUIPanel(frame) end
 end
 
--- Combat locks secure buttons: close before the lock sets in.
+-- "Last:": the item a disenchant took (from Disenchant.lua) and the loot
+-- lines right after it.
+local function lootPattern(fmt)
+    local p = fmt:gsub("[%(%)%.%+%-%*%?%[%]%^%$]", "%%%0")
+    p = p:gsub("%%s", "(.+)"):gsub("%%d", "(%%d+)")
+    return "^" .. p .. "$"
+end
+local LOOT_MULTI = lootPattern(LOOT_ITEM_SELF_MULTIPLE or "You receive loot: %sx%d.")
+local LOOT_ONE = lootPattern(LOOT_ITEM_SELF or "You receive loot: %s.")
+local LOOT_WINDOW = 5 -- seconds after the cast that count as its loot
+
+local castAt
+function ns.disenchanted(id)
+    if last then last.from = id end
+    refresh()
+end
+
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_REGEN_DISABLED")
-events:SetScript("OnEvent", function()
-    if frame and frame:IsShown() then frame:Hide() end
+events:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+events:RegisterEvent("CHAT_MSG_LOOT")
+events:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+events:SetScript("OnEvent", function(_, event, a, _, c)
+    if event == "PLAYER_REGEN_DISABLED" then
+        -- Combat locks secure buttons: close before the lock sets in.
+        if frame and frame:IsShown() then HideUIPanel(frame) end
+    elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
+        if c == SPELL then
+            castAt = GetTime()
+            last = { got = {} }
+        end
+    elseif event == "CHAT_MSG_LOOT" then
+        if not castAt or GetTime() - castAt > LOOT_WINDOW or not last then return end
+        local link, count = a:match(LOOT_MULTI)
+        if not link then link, count = a:match(LOOT_ONE), 1 end
+        if not link then return end
+        table.insert(last.got, { link = link, count = tonumber(count) or 1 })
+        refresh()
+    elseif event == "GET_ITEM_INFO_RECEIVED" then
+        refresh()
+    end
 end)
 
 BoStuffMenu = BoStuffMenu or {}

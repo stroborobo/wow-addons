@@ -28,11 +28,15 @@ Symlinks `src/*` into each client's `Interface/AddOns`, so edits show up after
   (`data/forever-spells/make-macros.py`); `/qm` reruns it and lists
   class spells it doesn't handle.
   Disenchant window (draft; `/qmde`, the macro `0P Disenchant` or the
-  minimap menu): learns every item you disenchant and lists the bag
-  copies, soulbound first; a press on a row disenchants it, right click
-  forgets it. Equipment set, `/equip` and worn items show in red and need
-  a second press; closes in combat. `/qmde list`, `/qmde forget N` and
-  `/qmde clear` edit the list. Test: `lua tools/disenchant-smoke.lua`.
+  minimap menu): learns every item you disenchant. A glowing "Next" card
+  disenchants the next bag copy (soulbound first), or with nothing ready
+  starts Disenchant to pick an item by hand; below, the rest in groups
+  (Ready; Kept: set, `/equip` or worn, in red, the second press
+  disenchants; Not in bags), each with an X to forget it; "Last:" shows
+  what the latest disenchant gave. A UI panel beside other windows,
+  closes in combat. `/qmde list`, `/qmde forget N` and `/qmde clear` edit
+  the list. Tests: `lua tools/disenchant-smoke.lua`,
+  `tools/sim.sh --test Bo_Quartermaster`.
 - **Diva** (Forever): chat by voice and controller. macOS dictation types,
   Diva picks the channel from a keyword at the start ("party, ...",
   "whisper Kaal ...", "reply ..."), follows your group, and opens or sends the

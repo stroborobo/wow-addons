@@ -201,9 +201,12 @@ frame:SetScript("OnEvent", function(_, event, _, _, spellID)
         if succeeded then
             local now = counts()
             for id, n in pairs(before) do
-                if (now[id] or 0) < n and not list()[id] then
-                    list()[id] = true
-                    print(PREFIX .. "disenchant list: + " .. (C_Item.GetItemNameByID(id) or id))
+                if (now[id] or 0) < n then
+                    if ns.disenchanted then ns.disenchanted(id) end
+                    if not list()[id] then
+                        list()[id] = true
+                        print(PREFIX .. "disenchant list: + " .. (C_Item.GetItemNameByID(id) or id))
+                    end
                 end
             end
             before, succeeded = nil, false
