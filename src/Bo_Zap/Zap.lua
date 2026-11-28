@@ -223,7 +223,7 @@ local function rows()
         end
     end
     -- Within a state: soulbound first, then the lowest item level (cheap
-    -- items go first while skilling), then the biggest stack. An item
+    -- items go first while skilling), then the most copies. An item
     -- level the cache doesn't know yet sorts last.
     local rank = { ok = 1, other = 2, kept = 3, absent = 4 }
     local level = {}

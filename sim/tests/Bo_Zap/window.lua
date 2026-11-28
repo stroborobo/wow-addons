@@ -301,3 +301,11 @@ test("without Enchanting the window stays shut", function()
     IsPlayerSpell = known
     assertTrue(not f:IsShown())
 end)
+
+test("the remove button's art exists in this client", function()
+    for _, name in ipairs({ "common-button-tertiary-square-normal-c60", "common-button-tertiary-square-hover-c60",
+        "common-button-tertiary-square-pressed-c60", "uitools-icon-minus" }) do
+        assertTrue(C_Texture.GetAtlasInfo(name) ~= nil, name)
+    end
+    assertTrue(C_Texture.GetAtlasInfo("no-such-atlas-bo") == nil)
+end)

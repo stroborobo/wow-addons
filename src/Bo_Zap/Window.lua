@@ -8,7 +8,7 @@
 --     bags, so the bags need not be opened at all), Kept (equipment set or
 --     /equip line: the first press only arms the row, the second
 --     disenchants) and Previously (listed, not in the bags). Every listed
---     row has its own X button on the right to forget it; one column for
+--     row has its own X button on the right to remove it; one column for
 --     rows, one for the X buttons, so the d-pad steps straight between
 --     them.
 --   - A footer shows what the latest disenchant gave, as item tiles.
@@ -284,19 +284,31 @@ local function newRow(content)
     b:SetScript("OnLeave", GameTooltip_Hide)
     b:HookScript("PostClick", postClick)
     b:HookScript("PreClick", notePress)
-    -- The X: an ordinary button, one column right of every row.
+    -- The remove button: an ordinary button, one column right of every
+    -- row, in Blizzard's square icon button frame with a gold X.
     local x = CreateFrame("Button", nil, content)
     x:SetSize(X_SIZE, X_SIZE)
-    x:SetNormalTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Up")
-    x:SetPushedTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Down")
-    x:SetHighlightTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Highlight", "ADD")
+    x:SetNormalAtlas("common-button-tertiary-square-normal-c60")
+    x:SetHighlightAtlas("common-button-tertiary-square-hover-c60")
+    x:SetPushedAtlas("common-button-tertiary-square-pressed-c60")
+    x.icon = x:CreateTexture(nil, "OVERLAY")
+    x.icon:SetAtlas("uitools-icon-minus") -- despite its name, an X
+    x.icon:SetSize(12, 12)
+    x.icon:SetPoint("CENTER")
+    x.icon:SetVertexColor(NORMAL_FONT_COLOR:GetRGB())
+    x:SetScript("OnMouseDown", function(self) self.icon:SetPoint("CENTER", 1, -1) end)
+    x:SetScript("OnMouseUp", function(self) self.icon:SetPoint("CENTER") end)
     x:SetScript("OnClick", function()
         if b.row and not InCombatLockdown() then ns.forgetDisenchant(b.row.id) end
     end)
+    -- What the press does to this row, in one line: an item in Next drops
+    -- to Available (it stays disenchantable); the others leave the list.
     x:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Forget this item", 1, 1, 1)
-        GameTooltip:AddLine("It comes back when you disenchant it by hand.", nil, nil, nil, true)
+        local state = b.row and b.row.state
+        GameTooltip:SetText(state == "ok" and "Remove from Next"
+            or state == "absent" and "Remove from Previously"
+            or "Remove from the list", 1, 1, 1)
         GameTooltip:Show()
     end)
     x:SetScript("OnLeave", GameTooltip_Hide)
