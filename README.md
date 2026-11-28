@@ -177,15 +177,18 @@ Test commands run from the repo root in the dev shell (see Setup);
 - **Zap**: disenchanting by controller. Learns every item you disenchant; a
   glowing button disenchants the next bag copy (soulbound first). A tray
   shows what disenchanting gave since login.
-  - Changes on its own: keeps a macro named `0P Disenchant`.
+  - Changes on its own: keeps a macro named `0P Disenchant`. A macro of
+    that name you made yourself gets its text rewritten; its icon stays.
+    The Enabled setting switches only this off.
   - Open: `/zap` or the macro `0P Disenchant`; `/zap list`, `/zap forget N`
     and `/zap clear` edit the list.
   - Needs: the Enchanting profession (without it there is no window and no
     macro); Core.
   - Test: `lua tools/disenchant-smoke.lua`, `tools/sim.sh --test Bo_Zap`
-  - Below the button, groups: Next (the other listed items), Available
-    (other weapons and armour from Uncommon up), Kept (in red: held by an
-    equipment set, an `/equip` line or worn) and Not in bags.
+  - Below the button, groups: Next (the listed items with a copy in the
+    bags, the button's item first), Available (other weapons and armour
+    from Uncommon up), Kept (in red: held by an equipment set or named by
+    an `/equip` line) and Previously (listed, not in the bags).
 - **Deja-vu** (`wip/`, experiment): friend and ignore lists shared by all
   characters. Works, but isn't needed in Forever: friends are Battle.net
   title friends there, so account-wide already. Kept as the home for Recent

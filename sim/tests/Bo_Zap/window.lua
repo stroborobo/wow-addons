@@ -22,6 +22,10 @@ Constants.MacroConsts.MAX_ACCOUNT_MACROS = Constants.MacroConsts.MAX_ACCOUNT_MAC
 
 local function frame() return _G.BoZapFrame end
 
+-- The window rebuilds once per frame: a test lets the frame pass.
+A_Admin.SetManualClock(0)
+local function flush() A_Admin.AdvanceTime(0.1) end
+
 local function shownRows(f)
     local n = 0
     for _, b in ipairs(f.rowPool) do if b:IsShown() then n = n + 1 end end
@@ -60,6 +64,7 @@ local function disenchant(n)
     dustInBags = dustInBags + n
     A_Admin.FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 13262)
     A_Admin.FireEvent("CHAT_MSG_LOOT", DUST .. n)
+    flush()
 end
 
 test("the tray shows what is in the bags of each result, and the gain", function()
@@ -75,12 +80,10 @@ test("the tray shows what is in the bags of each result, and the gain", function
     assertTrue(not (f.foot.tiles[2] and f.foot.tiles[2]:IsShown()))
 end)
 
-test("the tray has its section art; the menu has no disenchant entries", function()
-    local f = frame()
-    assertTrue(f.foot.art:IsShown())
-    for _, e in ipairs(BoStuffMenu or {}) do
-        assertTrue(not e.text:find("Disenchant"))
-    end
+test("the tray has its section art; Zap adds nothing to the Bo's stuff menu", function()
+    assertTrue(frame().foot.art:IsShown())
+    -- only Bo_Zap and Bo_Core load here: an entry would have created the table
+    assertEquals(nil, _G.BoStuffMenu)
 end)
 
 test("a press on a row shows that item on the card while it casts", function()
@@ -93,9 +96,11 @@ test("a press on a row shows that item on the card while it casts", function()
     UnitCastingInfo = function() return "Disenchant", "", 132871, now, now + 3000, true, "cast", false, 13262 end
     b:GetScript("PreClick")(b)
     A_Admin.FireEvent("UNIT_SPELLCAST_START", "player", "cast", 13262)
+    flush()
     local casting = { label = f.card.label:GetText(), cast = f.card.cast:IsShown(),
         name = f.card.name:GetText() or "", id = f.card.row and f.card.row.id }
     A_Admin.FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 13262)
+    flush()
     local done = { label = f.card.label:GetText(), cast = f.card.cast:IsShown() }
     -- restored before the asserts, so a failed one leaves later tests the real API
     UnitCastingInfo = realCasting
@@ -108,15 +113,124 @@ test("a press on a row shows that item on the card while it casts", function()
     assertTrue(not done.cast)
 end)
 
+-- Rows change on the next frame after the bags do; combat blocks the window
+-- from touching its secure buttons at all.
+local function shape(f)
+    local out = {}
+    for _, b in ipairs(f.rowPool) do
+        if b:IsShown() then out[#out + 1] = b.row.id .. ":" .. b.row.state end
+    end
+    return table.concat(out, " ")
+end
+
+local function bagUpdate()
+    A_Admin.FireEvent("BAG_UPDATE_DELAYED")
+    flush()
+end
+
+test("a press on a slot that holds another item by now puts the card right", function()
+    local f = frame()
+    assertEquals(2, f.card:GetAttribute("target-slot"))
+    -- the soulbound copy was sold, no bag update yet
+    local sold = bags[0][2]
+    bags[0][2] = nil
+    f.card:GetScript("PreClick")(f.card)
+    local slot, id = f.card:GetAttribute("target-slot"), f.card.row and f.card.row.id
+    bags[0][2] = sold
+    bagUpdate()
+    assertEquals(1, slot)
+    assertEquals(2589, id)
+end)
+
+test("a press on a card that shows another item by now disenchants nothing", function()
+    local f = frame()
+    assertEquals(2589, f.card.row.id)
+    -- both copies were sold, no bag update yet: another item moves up
+    local one, two = bags[0][1], bags[0][2]
+    bags[0][1], bags[0][2] = nil, nil
+    f.card:GetScript("PreClick")(f.card)
+    local kind, id = f.card:GetAttribute("type1"), f.card.row and f.card.row.id
+    flush()
+    local rearmed = f.card:GetAttribute("type1")
+    bags[0][1], bags[0][2] = one, two
+    bagUpdate()
+    assertEquals(25, id)
+    assertEquals(nil, kind)
+    assertEquals("spell", rearmed)
+end)
+
+test("in combat a press leaves the attributes alone", function()
+    local f = frame()
+    local sold = bags[0][2]
+    bags[0][2] = nil
+    local known = InCombatLockdown
+    InCombatLockdown = function() return true end
+    f.card:GetScript("PreClick")(f.card)
+    InCombatLockdown = known
+    local slot = f.card:GetAttribute("target-slot")
+    bags[0][2] = sold
+    bagUpdate()
+    assertEquals(2, slot)
+end)
+
+test("in combat the window is not rebuilt", function()
+    local f = frame()
+    local known = InCombatLockdown
+    InCombatLockdown = function() return true end
+    bags[0][3] = nil
+    bagUpdate()
+    local rows = shape(f)
+    InCombatLockdown = known
+    bagUpdate()
+    local after = shape(f)
+    bags[0][3] = { itemID = 25, isBound = false }
+    bagUpdate()
+    assertEquals("2589:ok 25:ok 159:absent", rows)
+    assertEquals("2589:ok 159:absent 25:absent", after)
+end)
+
+test("switched off, the window still follows the bags", function()
+    local f = frame()
+    BoZapDB.enabled = false
+    bags[0][3] = nil
+    bagUpdate()
+    local rows = shape(f)
+    BoZapDB.enabled = nil
+    bags[0][3] = { itemID = 25, isBound = false }
+    bagUpdate()
+    assertEquals("2589:ok 159:absent 25:absent", rows)
+    assertEquals("2589:ok 25:ok 159:absent", shape(f))
+end)
+
+test("a burst of events rebuilds the window once", function()
+    -- each rebuild asks for the name of every row once
+    local real = C_Item.GetItemNameByID
+    local scans = 0
+    C_Item.GetItemNameByID = function(id)
+        if id == 2589 then scans = scans + 1 end
+        return real(id)
+    end
+    A_Admin.FireEvent("BAG_UPDATE_DELAYED")
+    A_Admin.FireEvent("GET_ITEM_INFO_RECEIVED")
+    A_Admin.FireEvent("BAG_UPDATE_DELAYED")
+    local early = scans
+    flush()
+    C_Item.GetItemNameByID = real
+    assertEquals(0, early)
+    assertEquals(1, scans)
+end)
+
 test("forgetting by the X removes the row", function()
     local f = frame()
     f.rowPool[3].x:Click()
+    flush()
     assertEquals(2, shownRows(f))
     assertEquals(nil, BoZapDB.list[159])
 end)
 
 test("nothing ready: the card disenchants by hand", function()
     SlashCmdList.BOZAP("clear") -- empties the list and updates the window
+    flush()
     local f = frame()
     assertEquals(nil, f.card.row)
     assertEquals("spell", f.card:GetAttribute("type1"))
@@ -139,7 +253,7 @@ test("Enchanting's skill bar sits under the title", function()
 end)
 
 -- With Tailoring's crafting window open the API answered for Tailoring
--- although Enchanting's line was asked (27 Nov): the bar must stay
+-- although Enchanting's line was asked the bar must stay
 -- Enchanting's.
 test("the skill bar stays Enchanting while Tailoring's window is open", function()
     local f = frame()

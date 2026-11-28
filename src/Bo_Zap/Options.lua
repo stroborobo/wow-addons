@@ -1,8 +1,8 @@
 -- Zap's saved data and its section on Bo's stuff. BoZapDB:
 --   enabled  false when switched off (nil = on)
 --   list     itemID -> true, every item this account disenchanted
--- The list began in Quartermaster (BoQuartermasterDB.disenchant); it moves
--- over once. Quartermaster's copy stays as it was, so going back loses
+-- The list moves over once from Quartermaster (BoQuartermasterDB.
+-- disenchant). Quartermaster's copy stays as it was, so going back loses
 -- nothing.
 local _, ns = ...
 
@@ -31,5 +31,6 @@ events:SetScript("OnEvent", function(self, _, name)
         if on and ns.updateDisenchant then ns.updateDisenchant() end
     end)
     Settings.CreateCheckbox(category, enabled,
-        "Keeps the macro 0P Disenchant, which opens the window (/zap).")
+        "Keeps the macro 0P Disenchant, which opens the window (/zap). "
+        .. "Off, the macro is no longer written; the window, the list and /zap work as before.")
 end)

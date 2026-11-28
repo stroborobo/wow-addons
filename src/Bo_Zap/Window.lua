@@ -3,13 +3,14 @@
 --   - The card on top glows like a proc: the one button pressed
 --     over and over. With nothing ready it casts Disenchant without a
 --     target, to pick a new item by hand.
---   - Below, the rest in groups: Next (the listed ones after the card),
---     Available (other weapons and armour from Uncommon up in the bags,
---     so the bags need not be opened at all), Kept (equipment set, /equip line, worn: the
---     first press only arms the row, the second disenchants) and Not in
---     bags. Every listed row has its own X button on the right to forget
---     it; one column for rows, one for the X buttons, so the d-pad steps
---     straight between them.
+--   - Below, the rest in groups: Next (the listed ones, the card's item
+--     first), Available (other weapons and armour from Uncommon up in the
+--     bags, so the bags need not be opened at all), Kept (equipment set or
+--     /equip line: the first press only arms the row, the second
+--     disenchants) and Previously (listed, not in the bags). Every listed
+--     row has its own X button on the right to forget it; one column for
+--     rows, one for the X buttons, so the d-pad steps straight between
+--     them.
 --   - A footer shows what the latest disenchant gave, as item tiles.
 -- Each disenchant button is a secure button that casts onto its bag slot
 -- (Zap.lua), so ConsolePort's click counts as a key press. Secure buttons
@@ -17,8 +18,7 @@
 -- combat starts and won't open during it.
 local _, ns = ...
 
-local PREFIX = "|cff88ccffZap:|r "
-local SPELL = 13262
+local PREFIX, SPELL = ns.PREFIX, ns.SPELL
 -- as high as the professions window (Camelot ProfessionsFrame, 594)
 local WIDTH, HEIGHT = 400, 594
 local PAD = 14 -- inside the inset
@@ -26,7 +26,7 @@ local CARD_ICON = 52
 local CARD_H = CARD_ICON + 12
 -- The list hangs from the inset by numbers: secure buttons may only hang
 -- from frames, and an anchor chain that ends at a text fails ("Cannot
--- anchor protected frames to regions", BugSack 27 Nov).
+-- anchor protected frames to regions").
 local LIST_TOP = PAD + CARD_H + 12
 -- The tray with the results, docked at the inset's bottom, so the list
 -- above never moves when a result comes in.
@@ -106,7 +106,27 @@ local refresh
 local casting -- { row = row or nil, start = ms, finish = ms }
 local pressed, pressedAt
 
+-- The bag changes between an update and the refresh after it (sorting,
+-- selling), so the slot a button targets may hold another item by now.
+-- PreClick runs before the cast, so a refresh here puts the attributes
+-- right; in combat refresh does nothing (they can't change), but the window
+-- is closed then anyway. If the button shows another item after that, the
+-- press does nothing: the player pressed on what they saw, not on what
+-- moved under it. The next refresh arms the button again.
+local function stillThere(row)
+    local info = C_Container.GetContainerItemInfo(row.bag, row.slot)
+    return info and info.itemID == row.id
+end
+
 local function notePress(b)
+    local row = b.row
+    if row and row.bag and not stillThere(row) then
+        refresh()
+        if not InCombatLockdown() and not (b.row and b.row.id == row.id) then
+            b:SetAttribute("type1", nil)
+            ns.refreshDisenchantWindow()
+        end
+    end
     pressed, pressedAt = b.row, GetTime()
 end
 
@@ -303,7 +323,7 @@ end
 local GROUPS = {
     { state = "ok", title = "Next", color = NORMAL_FONT_COLOR },
     { state = "other", title = "Available", color = NORMAL_FONT_COLOR },
-    { state = "kept", title = "Kept: in a set, a macro or worn", color = RED_FONT_COLOR },
+    { state = "kept", title = "Kept: in a set or a macro", color = RED_FONT_COLOR },
     { state = "absent", title = "Previously", color = GRAY_FONT_COLOR },
 }
 
@@ -375,8 +395,7 @@ local function createFooter(f)
     foot:SetHeight(FOOT_H)
     -- "+N" rises above the tray, over the list's last row.
     foot:SetFrameLevel(f:GetFrameLevel() + 20)
-    -- Bo picked this section art and the gold edge from candidates
-    -- (tools/atlas-sheet.py, then in the game, 27 Nov).
+    -- Picked from candidates (tools/atlas-sheet.py, then in the game).
     foot.art = foot:CreateTexture(nil, "BACKGROUND")
     foot.art:SetAllPoints()
     foot.art:SetAtlas("weeklyrewards-background-currency-unlocked")
@@ -470,7 +489,19 @@ function refresh()
     f.content:SetHeight(math.max(y, 1))
     f.empty:SetShown(#rows == 0)
 end
-ns.refreshDisenchantWindow = refresh
+
+-- One rebuild per frame at most: a disenchant brings a burst of events
+-- (bags, loot, cast, sets) and a rebuild reads every bag slot and macro.
+local scheduled
+local function requestRefresh()
+    if scheduled or not (frame and frame:IsShown()) then return end
+    scheduled = true
+    C_Timer.After(0, function()
+        scheduled = false
+        refresh()
+    end)
+end
+ns.refreshDisenchantWindow = requestRefresh
 
 -- Enchanting's skill bar under the title, as in the crafting window
 -- (Camelot Blizzard_ProfessionsCrafting): Blizzard's rank bar in its own
@@ -525,7 +556,7 @@ local function updateRankBar(f)
     if not found then return end
     -- The API's table brings Enchanting's fill art. While a crafting
     -- window is open it answers for that profession whatever line is asked
-    -- (Tailoring, seen 27 Nov), so keep its last answer for Enchanting;
+    -- (Tailoring), so keep its last answer for Enchanting;
     -- without one the bar shows Blizzard's default fill.
     local asked = C_TradeSkillUI.GetProfessionInfoBySkillLineID
         and C_TradeSkillUI.GetProfessionInfoBySkillLineID(ENCHANTING)
@@ -617,20 +648,20 @@ events:SetScript("OnEvent", function(_, event, a, _, c)
         if c == SPELL then
             castAt = GetTime()
             casting = nil
-            refresh()
+            requestRefresh()
         end
     elseif event == "UNIT_SPELLCAST_START" then
         if c ~= SPELL then return end
         local _, _, _, start, finish = UnitCastingInfo("player")
         local row = pressedAt and GetTime() - pressedAt < 1 and pressed or nil
         casting = { row = row, start = start or GetTime() * 1000, finish = finish or GetTime() * 1000 }
-        refresh()
+        requestRefresh()
         if frame and frame:IsShown() then frame.card.pop:Restart() end
     elseif event == "UNIT_SPELLCAST_STOP" or event == "UNIT_SPELLCAST_FAILED"
         or event == "UNIT_SPELLCAST_INTERRUPTED" then
         if c == SPELL and casting then
             casting = nil
-            refresh()
+            requestRefresh()
         end
     elseif event == "CHAT_MSG_LOOT" then
         if not castAt or GetTime() - castAt > LOOT_WINDOW then return end
@@ -638,9 +669,9 @@ events:SetScript("OnEvent", function(_, event, a, _, c)
         if not link then link, count = a:match(LOOT_ONE), 1 end
         if not link then return end
         addLoot(link, tonumber(count) or 1)
-        refresh()
+        requestRefresh()
     elseif event == "GET_ITEM_INFO_RECEIVED" then
-        refresh()
+        requestRefresh()
     elseif event == "SKILL_LINES_CHANGED" then
         if frame and frame:IsShown() then updateRankBar(frame) end
     end

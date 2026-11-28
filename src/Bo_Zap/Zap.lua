@@ -4,38 +4,49 @@
 --   - Soulbound copies first, Bind on Equip after (most disenchants are
 --     BoE, so they count).
 --   - Kept, per copy: the copy an equipment set holds, and one copy of an
---     item an /equip line of any macro names (Bo's weapon swaps: no bind
---     popup in combat later) unless one is worn. The window shows them in
---     red; every other copy is free.
+--     item an /equip line of any macro names (a weapon swap needs no bind
+--     popup in combat) unless one is worn. The window shows them in red;
+--     every other copy is free.
 --   - Only bag items: the target is bag and slot, never an equipped item.
--- The macro "0P Disenchant" only opens the window (/zap); it once carried
--- "/use <bag> <slot>" and later "/qmde" (from Quartermaster, where Zap
--- began), so the addon rewrites any older text.
+-- The macro "0P Disenchant" only opens the window (/zap); the addon
+-- rewrites any other text in it, so a macro from an older version follows.
 -- /zap opens the window, /zap list prints the list, /zap forget <number>
 -- takes one off, /zap clear empties it.
 --
--- Tested in the game (Probe, 27 Nov): a Disenchant onto bag and slot takes
--- that item, and the item a cast took is the one whose count went down
--- between its start and the next bag update.
+-- Verified in the game: a Disenchant onto bag and slot takes that item,
+-- and the item a cast took is the one whose count went down between its
+-- start and the next bag update.
 local _, ns = ...
 
-local PREFIX = "|cff88ccffZap:|r "
+-- shared with Window.lua
+ns.PREFIX = "|cff88ccffZap:|r "
+ns.SPELL = 13262 -- Disenchant (wago.tools SpellName, Forever 71139)
+local PREFIX, SPELL = ns.PREFIX, ns.SPELL
 local NAME = "0P Disenchant"
-local SPELL = 13262 -- Disenchant (wago.tools SpellName, Forever 71139)
 local ICON = 134400 -- question mark: #showtooltip shows Disenchant
 local BODY = "#showtooltip Disenchant\n/zap"
 
 local function list() return ns.db().list end
 
-local function counts()
-    local c = {}
+-- Calls visit(bag, slot, info) for every filled bag slot.
+local function eachSlot(visit)
     for bag = 0, NUM_BAG_SLOTS do
         for slot = 1, C_Container.GetContainerNumSlots(bag) do
             local info = C_Container.GetContainerItemInfo(bag, slot)
-            if info and info.itemID then c[info.itemID] = (c[info.itemID] or 0) + (info.stackCount or 1) end
+            if info and info.itemID then visit(bag, slot, info) end
         end
     end
-    return c
+end
+
+-- Item counts in the bags, and one slot's info per item (its quality).
+local function counts()
+    local c, infos = {}, {}
+    eachSlot(function(_, _, info)
+        local id = info.itemID
+        c[id] = (c[id] or 0) + (info.stackCount or 1)
+        infos[id] = infos[id] or info
+    end)
+    return c, infos
 end
 
 -- Bag slots an equipment set holds: exactly those copies stay.
@@ -55,8 +66,12 @@ local function setSlots()
     return slots
 end
 
--- Item ids and lowercased names an /equip line of any macro names.
+-- Item ids and lowercased names an /equip line of any macro names. Read
+-- once per UPDATE_MACROS: every row refresh asks, and a macro body only
+-- changes with that event.
+local equipCache
 local function equipLines()
+    if equipCache then return equipCache.ids, equipCache.names end
     local ids, names = {}, {}
     local account, character = GetNumMacros()
     local indexes = {}
@@ -65,8 +80,9 @@ local function equipLines()
     for _, index in ipairs(indexes) do
         local text = GetMacroBody(index) or ""
         for line in text:gmatch("[^\n]+") do
-            local rest = line:match("^%s*/equip%S*%s+(.+)$")
-            if rest then
+            local command, rest = line:match("^%s*(/%S+)%s+(.+)$")
+            -- not /equipset: its argument is a set's name
+            if rest and (command == "/equip" or command == "/equipslot") then
                 for id in rest:gmatch("item:(%d+)") do ids[tonumber(id)] = true end
                 for part in rest:gsub("%[.-%]", ""):gmatch("[^;,]+") do
                     names[part:match("^%s*(.-)%s*$"):lower()] = true
@@ -74,6 +90,7 @@ local function equipLines()
             end
         end
     end
+    equipCache = { ids = ids, names = names }
     return ids, names
 end
 
@@ -117,7 +134,7 @@ local function newRow(id, state, copies, learned, name)
 end
 
 -- Rows in the order the window shows them. Keeping is per copy, not per
--- item (Bo, 27 Nov): only the copy an equipment set holds, and for an
+-- item: only the copy an equipment set holds, and for an
 -- item an /equip line names one copy (soulbound if any: no bind popup in
 -- combat), unless one is worn. Every other copy is free.
 --   "ok"     listed, free copies in the bags (target: the first of them)
@@ -130,24 +147,23 @@ local function rows()
     local inSet = setSlots()
     local equipIds, equipNames = equipLines()
     local wearing = worn()
-    local copiesOf = {}
-    for bag = 0, NUM_BAG_SLOTS do
-        for slot = 1, C_Container.GetContainerNumSlots(bag) do
-            local info = C_Container.GetContainerItemInfo(bag, slot)
-            local id = info and info.itemID
-            if id and (wanted[id] or copiesOf[id] or disenchantable(info)) then
-                copiesOf[id] = copiesOf[id] or {}
-                table.insert(copiesOf[id], {
-                    bag = bag, slot = slot, bound = info.isBound == true,
-                    count = info.stackCount or 1, inSet = inSet[bag .. ":" .. slot],
-                })
-            end
+    local copiesOf, bagNames = {}, {}
+    eachSlot(function(bag, slot, info)
+        local id = info.itemID
+        if wanted[id] or copiesOf[id] or disenchantable(info) then
+            copiesOf[id] = copiesOf[id] or {}
+            -- the bag knows the name even where the item cache doesn't yet
+            bagNames[id] = bagNames[id] or info.itemName or (info.hyperlink or ""):match("%[(.-)%]")
+            table.insert(copiesOf[id], {
+                bag = bag, slot = slot, bound = info.isBound == true,
+                count = info.stackCount or 1, inSet = inSet[bag .. ":" .. slot],
+            })
         end
-    end
+    end)
     for id in pairs(wanted) do copiesOf[id] = copiesOf[id] or {} end
     local result = {}
     for id, copies in pairs(copiesOf) do
-        local name = C_Item.GetItemNameByID(id)
+        local name = bagNames[id] or C_Item.GetItemNameByID(id)
         local learned = wanted[id] == true
         table.sort(copies, soulboundFirst)
         local free, keep = {}, {}
@@ -209,20 +225,24 @@ end
 local pending = false
 local function update()
     if not IsPlayerSpell(SPELL) then return end
+    -- the window shows the bags whether or not the macro is kept
+    if ns.refreshDisenchantWindow then ns.refreshDisenchantWindow() end
+    if not ns.enabled() then return end
     if InCombatLockdown() or (MacroFrame and MacroFrame:IsShown()) then
         pending = true
         return
     end
     pending = false
-    if ns.refreshDisenchantWindow then ns.refreshDisenchantWindow() end
-    if BoCore.ensureMacro({ name = NAME, body = BODY, icon = ICON }) == "created" then
+    -- keepIcon: a macro of this name that isn't ours keeps its own icon
+    if BoCore.ensureMacro({ name = NAME, body = BODY, icon = ICON, keepIcon = true }) == "created" then
         print(PREFIX .. "created " .. NAME)
     end
 end
 
 -- Learning: counts at the cast's start, compared at the first bag update
--- after it succeeded.
-local before, succeeded
+-- after it succeeded. Only a single disenchantable item that left the bags
+-- counts: eating, selling or mailing something meanwhile must teach nothing.
+local before, beforeInfos, succeeded
 local frame = CreateFrame("Frame")
 frame:RegisterUnitEvent("UNIT_SPELLCAST_START", "player")
 frame:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
@@ -232,31 +252,36 @@ frame:RegisterEvent("BAG_UPDATE_DELAYED")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:RegisterEvent("PLAYER_REGEN_ENABLED")
 frame:RegisterEvent("EQUIPMENT_SETS_CHANGED")
+frame:RegisterEvent("UPDATE_MACROS")
 frame:SetScript("OnEvent", function(_, event, _, _, spellID)
     if event == "UNIT_SPELLCAST_START" then
-        if spellID == SPELL then before, succeeded = counts(), false end
+        if spellID == SPELL then
+            local c, infos = counts()
+            before, beforeInfos, succeeded = c, infos, false
+        end
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
         if spellID == SPELL and before then succeeded = true end
     elseif event == "UNIT_SPELLCAST_FAILED" or event == "UNIT_SPELLCAST_INTERRUPTED" then
-        if spellID == SPELL then before, succeeded = nil, false end
+        if spellID == SPELL then before, beforeInfos, succeeded = nil, nil, false end
     elseif event == "BAG_UPDATE_DELAYED" then
         if succeeded then
             local now = counts()
+            local gone = {}
             for id, n in pairs(before) do
-                if (now[id] or 0) < n then
-                    if not list()[id] then
-                        list()[id] = true
-                        print(PREFIX .. "disenchant list: + " .. (C_Item.GetItemNameByID(id) or id))
-                    end
-                end
+                if (now[id] or 0) < n then gone[#gone + 1] = id end
             end
-            before, succeeded = nil, false
+            local id = gone[1]
+            if #gone == 1 and not list()[id] and disenchantable(beforeInfos[id]) then
+                list()[id] = true
+                print(PREFIX .. "disenchant list: + " .. (C_Item.GetItemNameByID(id) or id))
+            end
+            before, beforeInfos, succeeded = nil, nil, false
         end
-        if not ns.enabled() then return end
         update()
     elseif event == "PLAYER_REGEN_ENABLED" then
         if pending then update() end
-    elseif ns.enabled() then
+    else
+        if event == "UPDATE_MACROS" then equipCache = nil end
         update()
     end
 end)
