@@ -121,26 +121,40 @@ Test commands run from the repo root in the dev shell (see Setup);
   - Changes on its own: creates macros and rewrites existing ones whose
     names match its scheme, in the account and character macro slots, at
     login and whenever spells, bags or equipment change; adds the minimap
-    button and a button on the character window.
-  - Open: `/qm` reruns everything by hand.
-  - Test: `lua tools/test-consumables.lua`
+    button and a button on the character window. A macro you made yourself
+    under one of these names (`0P Fishy`, `0C ...`, `<CL> <Spell>`) is
+    rewritten too. While the macro window is open nothing is written; it
+    follows when the window closes.
+  - Open: `/qm` reruns everything by hand. The option "Update macros
+    automatically" switched off leaves only `/qm`.
+  - Needs: Core.
+  - Test: `lua tools/test-consumables.lua`, `lua tools/quartermaster-smoke.lua`
   - Macros: one per class spell (`<CL> <Spell>`, highest rank,
     `/startattack` by rule), created once the character knows the spell, up
     to level 10 as account macros, above as character macros; only names in
     its generated `Data.lua` are managed (see `data/forever-spells/`).
     `0C Food`, `0C Water`, `0C Health`, `0C Mana`, `0C Bandage`,
     `0C Weapon`, `0B Open`, `0P Fishy`, `0P Fishy Buff`, each rewritten with
-    the best item in the bags. The character window's button writes the
-    equipped weapons into `0B Weapons`.
+    the best item in the bags. These are account macros, shared by all
+    characters, and get the question-mark icon again once per session.
+    `0C Weapon` can craft a missing stone (`/run BoQuCraft` opens
+    Blacksmithing, crafts and closes it);
+    `0P Fishy` equips a fishing pole, opens trunks and casts Fishing. For
+    every class there is a hidden secure button `BoQuToggleRF` that class
+    macros click to toggle Righteous Fury. The character window's button
+    writes the equipped weapons into `0B Weapons`.
 - **Rally**: the group finder by controller: list yourself with roles, play
   style and newcomers; the activities you listed last are ticked again.
   Categories that need a comment (Custom) are left out: Blizzard's comment
   box refuses addon text.
+  A second tab, Group Browser, searches when it opens and on Refresh; a
+  click on a result opens a menu to whisper or ask for an invite.
   - Changes on its own: nothing; its dropdowns write only Rally's own saved
-    values.
+    values. On first open it loads Blizzard's group finder addon
+    (`Blizzard_GroupFinder_VanillaStyle`) for its row templates.
   - Open: `/rally` or a key binding, category "Rally".
   - Needs: Core.
-  - Test: `tools/sim.sh --test Bo_Rally`
+  - Test: `lua tools/rally-smoke.lua`, `tools/sim.sh --test Bo_Rally`
 - **Reflex**: if this, then that: rules join situations to actions, each a
   checkbox. A new rule is one entry in `src/Bo_Reflex/Rules.lua`.
   - Changes on its own: console variables while a situation lasts, put back
