@@ -21,8 +21,10 @@
         "nixpkgs": "nixpkgs",
         "wow-api": "wow-api",
         "wow-resources": "wow-resources",
+        "wow-resources-retail": "wow-resources-retail",
         "wow-ui-sim": "wow-ui-sim",
-        "wow-ui-source": "wow-ui-source"
+        "wow-ui-source": "wow-ui-source",
+        "wow-ui-source-retail": "wow-ui-source-retail"
       }
     },
     "wow-api": {
@@ -58,6 +60,23 @@
         "type": "github"
       }
     },
+    "wow-resources-retail": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1792652010,
+        "narHash": "sha256-p3zWiueAUommPnwaiVx4YDsJ0QzRSgK8Lxkd8zMuht0=",
+        "owner": "Ketho",
+        "repo": "BlizzardInterfaceResources",
+        "rev": "f3b334b33bd19fa6a0250f7922ecfa83db7fe356",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Ketho",
+        "ref": "live",
+        "repo": "BlizzardInterfaceResources",
+        "type": "github"
+      }
+    },
     "wow-ui-sim": {
       "flake": false,
       "locked": {
@@ -83,6 +102,23 @@
       "original": {
         "owner": "Gethe",
         "ref": "forever",
+        "repo": "wow-ui-source",
+        "type": "github"
+      }
+    },
+    "wow-ui-source-retail": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795045567,
+        "narHash": "sha256-64Y5lpNYm8yymd9Bq6LTIqcCvBsx0RONw9KzySOoINA=",
+        "owner": "Gethe",
+        "repo": "wow-ui-source",
+        "rev": "ab5cb850a3f65e742959e379c4689353a2f4549f",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Gethe",
+        "ref": "live",
         "repo": "wow-ui-source",
         "type": "github"
       }

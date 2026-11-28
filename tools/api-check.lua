@@ -1,7 +1,8 @@
--- Lists global function calls in addon code that Forever doesn't have, from
--- the Forever function lists in .wow-resources (dev shell). The language
--- server's annotations follow Retail, so they can't tell.
--- Usage: lua tools/api-check.lua [path ...]   (default: src)
+-- Lists global function calls in addon code that Forever (or, with --retail,
+-- Retail) doesn't have, from the function lists in .wow-resources or
+-- .wow-resources-retail (dev shell). The language server's annotations
+-- follow Retail only, so they can't tell for Forever.
+-- Usage: lua tools/api-check.lua [--retail] [path ...]   (default: src)
 -- Exit 1 if anything is unknown; each line says file:line and the name.
 --
 -- TODO(feat): text scan, not a parser: it sees calls like Foo() and
@@ -9,7 +10,14 @@
 -- and a local defined in another file of the same addon counts as unknown.
 -- Upgrade to a LuaLS plugin or a real parser if that gets in the way.
 
-local root = ".wow-resources/Resources/"
+local args, client, root = {}, "Forever", ".wow-resources/Resources/"
+for _, a in ipairs(arg) do
+    if a == "--retail" then
+        client, root = "Retail", ".wow-resources-retail/Resources/"
+    else
+        args[#args + 1] = a
+    end
+end
 
 local function loadList(file)
     local chunk = loadfile(root .. file)
@@ -72,18 +80,18 @@ local function check(path, problems)
         lineNo = lineNo + 1
         for ns, fn in line:gmatch("(C_[%w_]+)%.([%a_][%w_]*)%s*%(") do
             if not known[ns .. "." .. fn] then
-                problems[#problems + 1] = string.format("%s:%d: %s.%s not in Forever", path, lineNo, ns, fn)
+                problems[#problems + 1] = string.format("%s:%d: %s.%s not in " .. client, path, lineNo, ns, fn)
             end
         end
         for before, name in ("\n" .. line):gmatch("([^%w_.:])([%a_][%w_]*)%s*%(") do
             if not known[name] and not defined[name] and not name:match("^C_") then
-                problems[#problems + 1] = string.format("%s:%d: %s not in Forever", path, lineNo, name)
+                problems[#problems + 1] = string.format("%s:%d: %s not in " .. client, path, lineNo, name)
             end
         end
     end
 end
 
-local paths = #arg > 0 and arg or { "src" }
+local paths = #args > 0 and args or { "src" }
 local problems = {}
 for _, p in ipairs(paths) do
     for file in io.popen('find "' .. p .. '" -name "*.lua" | sort'):lines() do
@@ -94,7 +102,7 @@ for _, line in ipairs(problems) do
     print(line)
 end
 if #problems > 0 then
-    print(#problems .. " call(s) Forever doesn't know; guarded optional calls show up too")
+    print(#problems .. " call(s) " .. client .. " doesn't know; guarded optional calls show up too")
     os.exit(1)
 end
-print("all global calls exist in Forever")
+print("all global calls exist in " .. client)

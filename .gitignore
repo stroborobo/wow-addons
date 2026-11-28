@@ -3,6 +3,8 @@
 .wow-api
 .wow-ui-source
 .wow-resources
+.wow-ui-source-retail
+.wow-resources-retail
 testdata/
 
 # third-party patches whose license forbids redistribution

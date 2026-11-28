@@ -264,6 +264,8 @@ The dev shell links three sources into the repo (not checked in):
   [Ketho/vscode-wow-api](https://github.com/Ketho/vscode-wow-api), loaded by
   `.luarc.json`. They follow Retail, so completion and types are only close
   for Forever; trust the two sources above where they differ.
+- `.wow-ui-source-retail`, `.wow-resources-retail`: the same two for Retail
+  (the `live` branches), for the addons that also load there.
 
 The main command runs every test that needs no game; `--sim` adds the
 simulator tests:
@@ -283,6 +285,7 @@ Checks:
 
 ```sh
 lua tools/api-check.lua            # calls Forever doesn't have
+lua tools/api-check.lua --retail   # calls Retail doesn't have
 lua-language-server --check="$PWD" --checklevel=Warning
 lua tools/replay-tracking.lua data/traces/reflex-tracking-login.txt
                                    # Reflex against a trace Probe recorded

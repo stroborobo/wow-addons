@@ -20,6 +20,16 @@
       url = "github:Ketho/BlizzardInterfaceResources/forever";
       flake = false;
     };
+    # The same two for Retail, for the addons that also load there.
+    # To update: `nix flake update wow-ui-source-retail wow-resources-retail`.
+    wow-ui-source-retail = {
+      url = "github:Gethe/wow-ui-source/live";
+      flake = false;
+    };
+    wow-resources-retail = {
+      url = "github:Ketho/BlizzardInterfaceResources/live";
+      flake = false;
+    };
     # wow-ui-sim's macOS release (Apple Silicon), run by tools/sim.sh. As an
     # input its hash is pinned in flake.lock, so a replaced download fails.
     # To update: change the version here, then `nix flake update wow-ui-sim`.
@@ -48,6 +58,8 @@
               ln -sfn ${inputs.wow-api} .wow-api
               ln -sfn ${inputs.wow-ui-source} .wow-ui-source
               ln -sfn ${inputs.wow-resources} .wow-resources
+              ln -sfn ${inputs.wow-ui-source-retail} .wow-ui-source-retail
+              ln -sfn ${inputs.wow-resources-retail} .wow-resources-retail
               ln -sfn ${inputs.wow-ui-sim} .wow-ui-sim.dmg
             '';
           };
