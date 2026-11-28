@@ -645,7 +645,7 @@ ns.add("perf", function()
     local frame = CreateFrame("Frame")
     frame:RegisterEvent("PLAYER_LOGOUT")
     frame:SetScript("OnEvent", perfSnapshot)
-end)
+end, { retail = true })
 
 -- Watch: logs what Bo would otherwise have to observe by hand, per topic,
 -- the newest WATCH_MAX lines each (BoProbeDB.results.watch.<topic>.recent).
@@ -773,7 +773,7 @@ ns.add("hitch", function()
             "| events " .. (#events > 0 and table.concat(events, " ") or "-"),
             InCombatLockdown() and "| combat" or "")
     end)
-end)
+end, { retail = true })
 
 -- Voice and text to speech: why the Voice chat tab stays and the TTS panel
 -- throws errors in Retail. The settings it depends on, once per login.
@@ -792,4 +792,4 @@ ns.add("voice", function()
         "%s: textToSpeech %s, remoteTextToSpeech %s, speechToText %s, IsSpeakForMeActive %s, IsTranscribing %s",
         date("%Y-%m-%d %H:%M"), cvar("textToSpeech"), cvar("remoteTextToSpeech"), cvar("speechToText"),
         call(vc.IsSpeakForMeActive), call(vc.IsTranscribing))
-end)
+end, { retail = true })

@@ -38,8 +38,16 @@ local probes = {}
 
 -- Probes register here: fn(log, run) where log(...) appends one line and run
 -- is the current run record (for probes that keep logging later, e.g. traces).
-function ns.add(name, fn)
-    probes[#probes + 1] = { name = name, fn = fn }
+-- A probe runs in Retail only with opts.retail: the Forever probes there broke
+-- Blizzard's own UI (Text to Speech, Cooldown Viewer: "attempt to call a nil
+-- value" by the thousand, gone with Probe off; which probe was never isolated).
+function ns.add(name, fn, opts)
+    probes[#probes + 1] = { name = name, fn = fn, retail = opts and opts.retail or false }
+end
+
+local isRetail = WOW_PROJECT_ID ~= nil and WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
+local function runsHere(probe)
+    return probe.retail or not isRetail
 end
 
 -- The probe's own table in BoProbeDB.results, kept across runs: a probe
@@ -82,16 +90,20 @@ end
 
 local function runAll(trigger)
     local run = newRun(trigger)
+    local count = 0
     for _, probe in ipairs(probes) do
-        local function log(...)
-            run.lines[#run.lines + 1] = string.format("%.2f %s: %s", GetTime() - run.clock, probe.name, line(...))
-        end
-        local ok, err = pcall(probe.fn, log, run)
-        if not ok then
-            log("ERROR", err)
+        if runsHere(probe) then
+            count = count + 1
+            local function log(...)
+                run.lines[#run.lines + 1] = string.format("%.2f %s: %s", GetTime() - run.clock, probe.name, line(...))
+            end
+            local ok, err = pcall(probe.fn, log, run)
+            if not ok then
+                log("ERROR", err)
+            end
         end
     end
-    print(string.format("|cff88ccffProbe|r: %d probes ran (%s); /reload to save", #probes, trigger))
+    print(string.format("|cff88ccffProbe|r: %d probes ran (%s); /reload to save", count, trigger))
 end
 
 -- Records events with their arguments for a while, into the run that started it.
