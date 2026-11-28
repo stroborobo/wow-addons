@@ -42,7 +42,14 @@ test("opens with the first free item on the card and the rest grouped", function
     -- the soulbound copy goes first
     assertEquals(2, f.card:GetAttribute("target-slot"))
     -- the card's item stays in Next with its count, then the worn item's
-    -- spare (25), then absent (159)
+    -- spare (25); absent (159) waits folded under Previously
+    assertEquals(2, shownRows(f))
+    assertTrue(f.fold:IsShown())
+    assertTrue(f.fold.label:GetText():find("Previously (1)", 1, true) ~= nil)
+    assertTrue(f.fold.expand:IsShown())
+    f.fold:Click()
+    flush()
+    assertTrue(f.fold.collapse:IsShown())
     assertEquals(3, shownRows(f))
     assertEquals(2589, f.rowPool[1].row.id)
     assertEquals("2", f.rowPool[1].count:GetText())
@@ -50,6 +57,19 @@ test("opens with the first free item on the card and the rest grouped", function
     assertEquals("absent", f.rowPool[3].row.state)
     assertEquals("spell", f.rowPool[1]:GetAttribute("type1"))
     assertEquals(nil, f.rowPool[3]:GetAttribute("type1"))
+end)
+
+test("Previously is folded again on every open", function()
+    local f = frame()
+    f:Hide()
+    f:Show()
+    flush()
+    assertEquals(2, shownRows(f))
+    assertTrue(f.fold.expand:IsShown())
+    -- unfolded again for the tests below, which look at the absent row
+    f.fold:Click()
+    flush()
+    assertEquals(3, shownRows(f))
 end)
 
 local DUST = "You receive loot: |cff1eff00|Hitem:10940::::::::1:::::::|h[Strange Dust]|h|rx"

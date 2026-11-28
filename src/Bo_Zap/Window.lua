@@ -7,7 +7,8 @@
 --     first), Available (other weapons and armour from Uncommon up in the
 --     bags, so the bags need not be opened at all), Kept (equipment set or
 --     /equip line: the first press only arms the row, the second
---     disenchants) and Previously (listed, not in the bags). Every listed
+--     disenchants) and Previously (listed, not in the bags; folded on each
+--     open, one press on its header unfolds it). Every listed
 --     row has its own X button on the right to remove it; one column for
 --     rows, one for the X buttons, so the d-pad steps straight between
 --     them.
@@ -257,7 +258,7 @@ local function createScroll(f)
     local scroll, content = BoCore.scrollList(f, {
         entries = function() return f.placed end,
         -- the X goes with its row; only listed items have one
-        onClip = function(p, shown) p.x:SetShown(shown and p.widget.row.learned) end,
+        onClip = function(p, shown) if p.x then p.x:SetShown(shown and p.widget.row.learned) end end,
     })
     scroll:SetPoint("TOPLEFT", f.Inset, "TOPLEFT", PAD, -LIST_TOP)
     scroll:SetPoint("BOTTOMRIGHT", f.Inset, "BOTTOMRIGHT", -PAD - 24, EDGE + FOOT_H + 8)
@@ -334,8 +335,44 @@ local GROUPS = {
     { state = "ok", title = "Next", color = NORMAL_FONT_COLOR },
     { state = "other", title = "Available", color = NORMAL_FONT_COLOR },
     { state = "kept", title = "Kept: in a set or a macro", color = RED_FONT_COLOR },
-    { state = "absent", title = "Previously", color = GRAY_FONT_COLOR },
+    -- folded on every open: nothing there disenchants, and each row would
+    -- be one more cursor stop between the card and the rest
+    { state = "absent", title = "Previously", color = GRAY_FONT_COLOR, foldable = true },
 }
+local FOLD_H = 36
+
+-- The foldable header as in Blizzard's group finder (LFGBrowseSearchEntry-
+-- GroupingTemplate, rebuilt here: that template lives in the load-on-demand
+-- group finder addon, and loading it from Zap could taint Blizzard's search).
+local function foldHeader(f)
+    if f.fold then return f.fold end
+    local h = CreateFrame("Button", nil, f.content)
+    h:SetHeight(FOLD_H)
+    local bg = h:CreateTexture(nil, "BACKGROUND")
+    bg:SetAtlas("common-button-list-collapseExpand")
+    bg:SetPoint("TOPLEFT", 3, -8)
+    bg:SetPoint("BOTTOMRIGHT", -3, 0)
+    h.label = h:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    h.label:SetPoint("LEFT", 12, -4)
+    h.label:SetJustifyH("LEFT")
+    h.expand = h:CreateTexture(nil, "ARTWORK")
+    h.expand:SetAtlas("common-button-list-plus", true)
+    h.expand:SetPoint("RIGHT", -12, -5)
+    h.collapse = h:CreateTexture(nil, "ARTWORK")
+    h.collapse:SetAtlas("common-button-list-minus", true)
+    h.collapse:SetPoint("RIGHT", -12, -5)
+    local hl = h:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAtlas("common-button-list-collapseExpand")
+    hl:SetBlendMode("ADD")
+    hl:SetPoint("TOPLEFT", 3, -7)
+    hl:SetPoint("BOTTOMRIGHT", -3, -1)
+    h:SetScript("OnClick", function()
+        f.unfolded = not f.unfolded
+        ns.refreshDisenchantWindow()
+    end)
+    f.fold = h
+    return h
+end
 
 local function header(f, i)
     local h = f.headerPool[i]
@@ -463,6 +500,7 @@ function refresh()
     showResults(f)
     for _, b in ipairs(f.rowPool) do b:Hide() b.x:Hide() end
     for _, h in ipairs(f.headerPool) do h:Hide() end
+    if f.fold then f.fold:Hide() end
     wipe(f.placed)
     -- Widths from the scroll frame itself: the inset is narrower than the
     -- window, and rows sized from the window ran into the scroll bar.
@@ -475,7 +513,18 @@ function refresh()
         for _, row in ipairs(rows) do
             if row.state == g.state then members[#members + 1] = row end
         end
-        if #members > 0 then
+        if #members > 0 and g.foldable then
+            local h = foldHeader(f)
+            h.label:SetText(g.color:WrapTextInColorCode(g.title .. " (" .. #members .. ")"))
+            h.expand:SetShown(not f.unfolded)
+            h.collapse:SetShown(f.unfolded and true or false)
+            h:SetPoint("TOPLEFT", 0, -y)
+            h:SetWidth(w)
+            h:Show()
+            f.placed[#f.placed + 1] = { widget = h, y = y, h = FOLD_H }
+            y = y + FOLD_H + 2
+            if not f.unfolded then members = {} end
+        elseif #members > 0 then
             headers = headers + 1
             local h = header(f, headers)
             h.text:SetText(g.color:WrapTextInColorCode(g.title))
@@ -484,6 +533,8 @@ function refresh()
             h:SetWidth(w)
             h:Show()
             y = y + HEADER_H + 2
+        end
+        if #members > 0 then
             for _, row in ipairs(members) do
                 used = used + 1
                 local b = f.rowPool[used] or newRow(f.content)
@@ -597,6 +648,7 @@ local function build(f)
     f.empty:SetJustifyH("LEFT")
     f.empty:SetText("Nothing learned yet. Disenchant an item by hand with the card above: it joins the list.")
     f:HookScript("OnShow", function()
+        f.unfolded = false
         updateRankBar(f)
         refresh()
     end)
