@@ -5,7 +5,7 @@
 -- values, which no Blizzard code reads, so the taint stays here (inferred;
 -- check taint.log after a test). ConsolePort's click on an ordinary button
 -- is a hardware event, which CreateListing, UpdateListing and RemoveListing
--- need (a Probe test, 24 Nov). Nothing here writes to Blizzard's frames.
+-- need (a Probe test). Nothing here writes to Blizzard's frames.
 --
 -- The comment can't be set: Blizzard's comment box refuses text from addons
 -- (SetSecurityDisableSetText), so categories that require one (Custom) are
@@ -59,7 +59,6 @@ local function activityRows(categoryID, showAll, keep)
                     name = info.shortName ~= "" and info.shortName or info.fullName,
                     minLevel = info.minLevelSuggestion,
                     maxLevel = info.maxLevelSuggestion,
-                    order = info.orderIndex or 0,
                 }
             end
         end
@@ -115,6 +114,19 @@ local function tickedIDs(list)
     return ids
 end
 
+local function tickedSet(list)
+    local set = {}
+    for _, id in ipairs(tickedIDs(list)) do set[id] = true end
+    return set
+end
+
+-- What to tick when a list is built again: the ticks the player has set
+-- now while the category stays, the saved ones otherwise.
+local function keptTicks(list, categoryID)
+    if list.categoryID == categoryID then return tickedSet(list) end
+    return selectedSet()
+end
+
 local function rolesChosen(roles)
     return roles and (roles.tank or roles.healer or roles.dps)
 end
@@ -142,13 +154,12 @@ local TOP_Y = -42
 local ROLES_BOTTOM, INSET_TOP = -127, -118
 local SELECT_Y = INSET_TOP - 12
 -- Role buttons sit closer than the grid columns, centred in the window,
--- which keeps them clear of the portrait (Bo, 25 Nov).
+-- which keeps them clear of the portrait.
 local ROLE_PITCH = 90
 -- One row above the list holds four cells: Select all, My level, Delist,
 -- List. Buttons below the list sat behind a long list, and ConsolePort's
 -- cursor fell into the list's wide rows when stepping from one far-apart
--- button to the other; neighbours of one column each step cleanly (Bo,
--- 25 Nov).
+-- button to the other; neighbours of one column each step cleanly.
 local LIST_Y = SELECT_Y - ROW_H - 8
 -- The action row's buttons end 27 below LIST_Y; the scroll line sits 8
 -- below them and the list as far below the line, the gap used between
@@ -182,8 +193,7 @@ local function fakeCheck(owner, size)
     return box
 end
 
--- Blizzard's settings dropdown with arrows, without its label (Bo picked it
--- from the Settings, 25 Nov). items() gives { text, value } at open time.
+-- Blizzard's settings dropdown with arrows, without its label. items() gives { text, value } at open time.
 local function stepper(parent, col, y, defaultText, items, isSelected, select)
     local s = CreateFrame("Frame", nil, parent, "Metal2DropdownWithSteppersAndLabelTemplate")
     s.Label:Hide()
@@ -299,7 +309,7 @@ local function post()
     -- ("You are doing that too often") and GetRoles lags behind it.
     C_LFGListRoles.SetRoles(rolesFromButtons())
     db.activities[db.category] = ids
-    -- The browser looks for what I list (Bo, 25 Nov).
+    -- The browser looks for what I list.
     db.browse.category, db.browse.pick = db.category, "listing"
     if activeEntry() then
         C_LFGList.UpdateListing({ activityIDs = ids, newPlayerFriendly = db.newPlayerFriendly })
@@ -316,6 +326,7 @@ local function buildTickList(list, categoryID, showAll, selected)
     local content = list.scroll:GetScrollChild()
     for _, row in ipairs(list.rows or {}) do row.widget:Hide() end
     list.rows = {}
+    list.categoryID = categoryID
     list.rowPool = list.rowPool or {}
     list.headerPool = list.headerPool or {}
     local usedRows, usedHeaders = 0, 0
@@ -456,11 +467,10 @@ local function rebuild()
     if not valid then db.category = cats[1] and cats[1].id end
 
     frame.cats = cats
-    for _, c in ipairs(cats) do
-        if c.id == db.category then frame.categoryName = c.name end
-    end
 
-    if db.category then buildTickList(frame, db.category, db.showAll, selectedSet()) end
+    if db.category then
+        buildTickList(frame, db.category, db.showAll, keptTicks(frame, db.category))
+    end
     refresh()
 end
 
@@ -484,8 +494,8 @@ local DELISTED_COLOR = { r = 0.3, g = 0.3, b = 0.3 }
 local ANY_STYLE = 0
 
 -- The community's own short names where the initials differ.
--- TODO(feat): names only, English client; add Forever's dungeons once
--- Bo knows how players call them.
+-- TODO(feat): names only, English client; add Forever's dungeons once it is
+-- known how players call them.
 local ABBREVIATIONS = {
     ["Ragefire Chasm"] = "RFC", ["Shadowfang Keep"] = "SFK",
     ["Blackfathom Deeps"] = "BFD", ["Gnomeregan"] = "Gnomer",
@@ -520,7 +530,7 @@ local function activityName(id)
 end
 
 -- A set of activities as the stepper shows it: the short names while they
--- fit, the count otherwise (Bo, 25 Nov).
+-- fit, the count otherwise.
 local function setText(ids)
     local names = {}
     for _, id in ipairs(ids) do names[#names + 1] = abbreviation(activityName(id)) end
@@ -594,7 +604,7 @@ end
 
 -- Search needs a hardware event: a click on a stepper's arrow or a button
 -- has one, a pick in the opened dropdown list does not when ConsolePort
--- clicks it (ADDON_ACTION_BLOCKED, 25 Nov). Changes from the list only
+-- clicks it (ADDON_ACTION_BLOCKED). Changes from the list only
 -- mark the results as stale until Refresh.
 local function searchIfClicked()
     local b = frame.browser
@@ -608,8 +618,7 @@ end
 
 -- Blizzard's row update, without its browse frame: the activity shown is
 -- the one matching my listing, as in Blizzard's finder.
-local function updateEntry(w)
-    local info = C_LFGList.GetSearchResultInfo(w.resultID)
+local function updateEntry(w, info, listing)
     if not info then w:Hide() return end
     local isSolo = info.numMembers == 1
     local soloRoles
@@ -636,9 +645,8 @@ local function updateEntry(w)
         w.NewPlayerFriendlyIcon:SetPoint("LEFT", w.DiscordIcon or w.Name, "RIGHT", 2, 0)
     end
 
-    local entry = activeEntry()
     local matching = {}
-    for _, id in ipairs(entry and entry.activityIDs or {}) do
+    for _, id in ipairs(listing and listing.activityIDs or {}) do
         if tContains(info.activityIDs, id) then matching[#matching + 1] = id end
     end
     local shown = #matching > 0 and matching or info.activityIDs
@@ -721,7 +729,9 @@ local function initEntry(w)
     -- be one more stop for the cursor and calls into Blizzard's frames.
     w.DataDisplay.showDelistButton = false
     w:SetScript("OnEvent", function(self, event, id)
-        if event == "LFG_LIST_SEARCH_RESULT_UPDATED" and id == self.resultID then updateEntry(self) end
+        if event == "LFG_LIST_SEARCH_RESULT_UPDATED" and id == self.resultID then
+            updateEntry(self, C_LFGList.GetSearchResultInfo(id), activeEntry())
+        end
     end)
     w:SetScript("OnClick", entryMenu)
     w:SetScript("OnEnter", function(self)
@@ -773,9 +783,10 @@ local function sortedResults()
     local _, results = C_LFGList.GetFilteredSearchResults()
     results = results or {}
     LFGBrowseUtil_SortSearchResults(results)
-    local own, groups, players = {}, {}, {}
+    local own, groups, players, infos = {}, {}, {}, {}
     for _, id in ipairs(results) do
         local info = C_LFGList.GetSearchResultInfo(id)
+        infos[id] = info
         if info then
             if info.hasSelf then
                 own[#own + 1] = id
@@ -784,12 +795,12 @@ local function sortedResults()
             end
         end
     end
-    return own, groups, players
+    return own, groups, players, infos
 end
 
 layoutResults = function()
     local b = frame and frame.browser
-    if not b or not b:IsShown() then return end
+    if not b or not b:IsVisible() then return end
     for kind, pool in pairs(b.pools) do
         b.used[kind] = 0
         for _, w in ipairs(pool) do w:Hide() end
@@ -802,12 +813,13 @@ layoutResults = function()
         b.rows[#b.rows + 1] = { widget = w, y = y }
         y = y + height
     end
+    local listing, infos
     local function entries(kind, ids, height)
         for _, id in ipairs(ids) do
             local w = acquire(b, kind)
             w.resultID = id
             place(w, height)
-            updateEntry(w)
+            updateEntry(w, infos[id], listing)
         end
     end
 
@@ -821,7 +833,9 @@ layoutResults = function()
     elseif b.failed then
         status = LFG_LIST_SEARCH_FAILED
     elseif b.searchedAt then
-        local own, groups, players = sortedResults()
+        local own, groups, players
+        own, groups, players, infos = sortedResults()
+        listing = activeEntry()
         entries("own", own, 52)
         local sections = { { key = "groups", label = LFG_LIST_CATEGORY_GROUPS, ids = groups },
             { key = "players", label = LFG_LIST_CATEGORY_SOLO_PLAYERS, ids = players } }
@@ -847,7 +861,7 @@ end
 
 local function browserRefresh()
     local b = frame and frame.browser
-    if not b or not b:IsShown() then return end
+    if not b or not b:IsVisible() then return end
     if db.browse.pick == "listing" and not activeEntry() then db.browse.pick = "level" end
     local custom = db.browse.custom
     if db.browse.pick == "custom" and not (custom and custom.category == db.browse.category) then
@@ -937,7 +951,12 @@ local function createBrowser(f)
 
     for _, s in ipairs({ b.category, b.pick }) do
         for _, arrow in ipairs({ s.IncrementButton, s.DecrementButton }) do
-            arrow:HookScript("PreClick", function() b.arrowClick = true end)
+            -- The timer clears the flag when a handler raised and PostClick
+            -- never ran; it searches nothing.
+            arrow:HookScript("PreClick", function()
+                b.arrowClick = true
+                C_Timer.After(0, function() b.arrowClick = false end)
+            end)
             arrow:HookScript("PostClick", function() b.arrowClick = false end)
         end
     end
@@ -992,7 +1011,7 @@ local function browserShown()
     if b.editing then return end
     db.browse.category = db.browse.category or db.category or (categories()[1] or {}).id
     browserRefresh()
-    if not b.searchedAt or GetTime() - b.searchedAt > SEARCH_FRESH then
+    if b.stale or not b.searchedAt or GetTime() - b.searchedAt > SEARCH_FRESH then
         search()
     else
         layoutResults()
@@ -1031,7 +1050,7 @@ local function sideTab(f, icon, tooltip, onClick)
     t:OnLoad()
     t.Icon:SetTexture(icon)
     -- Filled to the tab's mask, as the character and bank tabs show their
-    -- icons; Blizzard's finder shrinks them to 30, which Bo found too small.
+    -- icons; Blizzard's finder shrinks them to 30, which is too small.
     t.Icon:SetSize(t.Mask:GetSize())
     t:SetScript("OnClick", function()
         PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB)
@@ -1086,9 +1105,6 @@ local function createListing(f)
         function(id) return id == db.category end,
         function(id)
             db.category = id
-            for _, c in ipairs(f.cats or {}) do
-                if c.id == id then f.categoryName = c.name end
-            end
             buildTickList(f, db.category, db.showAll, selectedSet())
             refresh()
         end)
@@ -1121,7 +1137,7 @@ local function createListing(f)
     f.myLevel.label:SetText("My level")
     f.myLevel:SetScript("OnClick", function()
         db.showAll = not db.showAll
-        buildTickList(f, db.category, db.showAll, selectedSet())
+        buildTickList(f, db.category, db.showAll, keptTicks(f, db.category))
         refresh()
     end)
 
@@ -1243,19 +1259,26 @@ events:SetScript("OnEvent", function(_, event, name, func)
         db.activities = db.activities or {}
         if db.newPlayerFriendly == nil then db.newPlayerFriendly = false end
         -- Blizzard asks for a play style every time; Rally starts with the
-        -- first one (Bo, 25 Nov), so the arrows always have a value to step.
+        -- first one, so the arrows always have a value to step.
         db.playstyle = db.playstyle or PLAYSTYLES[1].value
         db.browse = db.browse or {}
         db.browse.playstyle = db.browse.playstyle or ANY_STYLE
         db.browse.pick = db.browse.pick or "level"
         db.tab = db.tab or 1
     elseif event == "LFG_LIST_SEARCH_RESULTS_RECEIVED" or event == "LFG_LIST_SEARCH_FAILED" then
-        if not frame then return end
-        frame.browser.searching = false
-        frame.browser.failed = event == "LFG_LIST_SEARCH_FAILED"
-        layoutResults()
+        if not window.frame then return end
+        local b = window.frame.browser
+        -- Blizzard's finder fires these too; its results are not shown here,
+        -- and the next search is Rally's own.
+        if b.searching then
+            b.searching = false
+            b.failed = event == "LFG_LIST_SEARCH_FAILED"
+            layoutResults()
+        else
+            b.stale = true
+        end
     elseif event == "ADDON_ACTION_BLOCKED" then
-        if not frame or name ~= "Bo_Rally" or func ~= "Search()" then return end
+        if not window.frame or name ~= "Bo_Rally" or not (func and func:find("Search", 1, true)) then return end
         frame.browser.searching, frame.browser.blocked = false, true
         layoutResults()
     elseif event == "LFG_LIST_ACTIVE_ENTRY_UPDATE" then
