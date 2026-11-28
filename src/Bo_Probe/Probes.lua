@@ -720,6 +720,8 @@ do
         local account, character = GetNumMacros()
         early.login[#early.login + 1] = string.format("%.2f %s: account %d, character %d, macrosLoaded %s",
             GetTime(), what, account, character, tostring(BoCore and BoCore.macrosLoaded and BoCore.macrosLoaded()))
+        -- once the watcher runs it takes each line as it comes
+        if early.loginSink then early.loginSink(early.login[#early.login]) end
     end
     local frame = CreateFrame("Frame")
     for _, event in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "UPDATE_MACROS", "PLAYER_ENTERING_WORLD",
@@ -1081,6 +1083,7 @@ ns.add("watch", function()
         -- combat.
         local log = topic("core")
         for _, line in ipairs(early.login) do log("login", line) end
+        early.loginSink = function(line) log("login", line) end
         for _, text in ipairs(early.errors) do log("error at load", text) end
         early.errors = {}
         early.sink = function(text) log("error", text) end
@@ -1094,7 +1097,8 @@ ns.add("watch", function()
             "characterStore", "ensureMacro", "macrosLoaded" }) do
             if type(BoCore) ~= "table" or type(BoCore[name]) ~= "function" then core[#core + 1] = name end
         end
-        log("loaded", table.concat(loaded, ", "),
+        log("loaded", tostring(select(2, UnitClass("player"))) .. " " .. tostring(UnitLevel("player")),
+            table.concat(loaded, ", "),
             "BoCore missing: " .. (#core == 0 and "nothing" or table.concat(core, " ")),
             "slash: /qm " .. tostring(SlashCmdList.BOQUARTERMASTER ~= nil) .. " /zap " .. tostring(SlashCmdList.BOZAP ~= nil))
 
@@ -1172,10 +1176,21 @@ ns.add("watch", function()
             end
             return table.concat(out, ", ")
         end
+        -- Core's own handler for the event runs before this one, so the
+        -- window is already closed here; the panel calls before it tell
+        -- whether it was open.
         on("PLAYER_REGEN_DISABLED", function()
             local at = windows()
             C_Timer.After(0.2, function() log("combat starts", "at the event: " .. at, "0.2 s later: " .. windows()) end)
         end)
+        for _, call in ipairs({ "ShowUIPanel", "HideUIPanel" }) do
+            hooksecurefunc(call, function(f)
+                local name = f and f.GetName and f:GetName()
+                if name == "BoZapFrame" or name == "BoRallyFrame" then
+                    log(call, name, InCombatLockdown() and "combat" or "no combat")
+                end
+            end)
+        end
         on("PLAYER_REGEN_ENABLED", function() log("combat ended", windows()) end)
         hooksecurefunc(DEFAULT_CHAT_FRAME, "AddMessage", function(_, text)
             if type(text) == "string" and text:find("not in combat", 1, true) then

@@ -36,9 +36,15 @@ test("records a new macro, a changed one and a name twice", function()
     A_Admin.FireEvent("UPDATE_MACROS")
     assertTrue(last():find("new 1 A icon 1: /a | /b", 1, true) ~= nil)
     assertTrue(last():find("twice: none", 1, true) ~= nil)
-    local count = #lines()
+    -- the login recorder may still add its own lines for the event
+    local function macroLines()
+        local n = 0
+        for _, line in ipairs(lines()) do if line:find("\"macros\"", 1, true) then n = n + 1 end end
+        return n
+    end
+    local count = macroLines()
     A_Admin.FireEvent("UPDATE_MACROS") -- nothing changed: no line
-    assertEquals(count, #lines())
+    assertEquals(count, macroLines())
     account[1] = { name = "A", icon = 1, body = "/c" }
     character[1] = { name = "A", icon = 2, body = "/mine" }
     A_Admin.FireEvent("UPDATE_MACROS")
