@@ -585,6 +585,68 @@ ns.add("weather", function()
     end
 end)
 
+-- Performance: what each loaded addon costs, from Blizzard's own addon
+-- profiler (C_AddOnProfiler; calls and metric names are in Forever's
+-- function lists, but not yet seen answering in game, so every call is
+-- guarded and status says what the client offers). Written at logout and /reload, the newest
+-- PERF_KEEP sessions in BoProbeDB.results.perf.sessions; status says once
+-- per login whether the profiler answers at all. Times are milliseconds per
+-- frame as the profiler reports them; counts are frames over the threshold.
+local PERF_KEEP = 10
+local PERF_METRICS = {
+    "SessionAverageTime", "RecentAverageTime", "EncounterAverageTime", "PeakTime",
+    "CountTimeOver5Ms", "CountTimeOver50Ms", "CountTimeOver100Ms",
+}
+local perfStarted = false
+
+local function perfMetric(get, metric, ...)
+    local id = Enum.AddOnProfilerMetric and Enum.AddOnProfilerMetric[metric]
+    if id == nil then return nil end
+    local ok, value = pcall(get, id, ...)
+    return ok and value or nil
+end
+
+local function perfSnapshot()
+    local store = ns.store("perf")
+    local profiler = C_AddOnProfiler
+    local overall = {}
+    local addons = {}
+    if profiler and profiler.GetOverallMetric and profiler.GetAddOnMetric then
+        for _, metric in ipairs(PERF_METRICS) do
+            overall[metric] = perfMetric(function(id) return profiler.GetOverallMetric(id) end, metric)
+        end
+        for i = 1, C_AddOns.GetNumAddOns() do
+            local name = C_AddOns.GetAddOnInfo(i)
+            if name and C_AddOns.IsAddOnLoaded(i) then
+                local entry = {}
+                for _, metric in ipairs(PERF_METRICS) do
+                    entry[metric] = perfMetric(function(id) return profiler.GetAddOnMetric(name, id) end, metric)
+                end
+                addons[name] = entry
+            end
+        end
+    end
+    store.sessions = type(store.sessions) == "table" and store.sessions or {}
+    table.insert(store.sessions, {
+        time = date("%Y-%m-%d %H:%M"), character = UnitName("player"), zone = GetZoneText(),
+        overall = overall, addons = addons,
+    })
+    while #store.sessions > PERF_KEEP do table.remove(store.sessions, 1) end
+end
+
+ns.add("perf", function()
+    if perfStarted then return end
+    perfStarted = true
+    local profiler = C_AddOnProfiler
+    local enabled = profiler and profiler.IsEnabled and select(2, pcall(profiler.IsEnabled))
+    ns.store("perf").status = string.format("%s: C_AddOnProfiler %s, IsEnabled %s, metric enum %s",
+        date("%Y-%m-%d %H:%M"), profiler and "present" or "missing", tostring(enabled),
+        Enum.AddOnProfilerMetric and "present" or "missing")
+    local frame = CreateFrame("Frame")
+    frame:RegisterEvent("PLAYER_LOGOUT")
+    frame:SetScript("OnEvent", perfSnapshot)
+end)
+
 -- Watch: logs what Bo would otherwise have to observe by hand, per topic,
 -- the newest WATCH_MAX lines each (BoProbeDB.results.watch.<topic>.recent).
 -- Read from outside, so the watched addons stay untouched. Switch a topic
