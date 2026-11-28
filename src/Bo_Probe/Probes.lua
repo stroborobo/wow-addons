@@ -345,7 +345,10 @@ end)
 -- shown; that the data carries `id` for trainer services is unverified, a
 -- nil there says it doesn't), so data can be looked up by ID, not by a
 -- name that several spell IDs share. A stored list without IDs is redone.
+local trainerStarted = false
 ns.add("trainer", function()
+    if trainerStarted then return end -- /probe runs it again: one frame is enough
+    trainerStarted = true
     local frame = CreateFrame("Frame")
     frame:RegisterEvent("TRAINER_SHOW")
     -- Blizzard's defaults; restoring them, not the state found, also undoes
@@ -462,7 +465,9 @@ ns.add("spellbook", function()
         queued = true
         C_Timer.After(2, function()
             queued = false
-            dumpSpellbook()
+            -- outside ns.add's pcall: an error here still reaches the handler
+            local ok, err = pcall(dumpSpellbook)
+            if not ok then geterrorhandler()(err) end
         end)
     end)
 end)
@@ -559,6 +564,7 @@ end)
 -- again at logout, so the file holds the bars as I left them. ConsolePort's
 -- combos point to these same slots; which combo is which slot comes from its
 -- own SavedVariables.
+local actionbarsStarted = false
 ns.add("actionbars", function()
     local spellName = C_Spell and C_Spell.GetSpellName or function(id) return (GetSpellInfo(id)) end
     local itemName = C_Item and C_Item.GetItemNameByID or function(id) return (GetItemInfo(id)) end
@@ -586,6 +592,8 @@ ns.add("actionbars", function()
         }
     end
     snapshot()
+    if actionbarsStarted then return end
+    actionbarsStarted = true
     local frame = CreateFrame("Frame")
     frame:RegisterEvent("PLAYER_LOGOUT")
     frame:SetScript("OnEvent", snapshot)
@@ -654,13 +662,9 @@ local WATCH = {
     food = true,     -- Quartermaster's food macro after Well Fed ends
     tracking = true, -- Reflex's tracking restore after death
     lfg = true,      -- blocked LFG searches and the input right before
-    recipe = false,  -- Stay's recipe memory after an asked-for recipe (answered 27 Nov)
     chat = true,     -- sender flags (newcomer, guide, GM) and whether Tea marks them
     disenchant = true, -- Zap's disenchant macro: which item a cast took, errors
-    cursor = false,    -- ConsolePort's cursor and the disenchant window (answered 27 Nov)
-    rankbar = false,   -- the disenchant window's skill bar didn't show (answered 27 Nov)
     deskill = true,    -- which disenchants still raise Enchanting, by item level
-    craft = false,     -- why 0C Weapon offered no stone to craft: the reagent bag (answered 27 Nov)
     core = true,       -- Core's shared store, macros and combat answers after the review
 }
 local WATCH_MAX = 200
@@ -747,11 +751,12 @@ do
     -- Passes every error on to the handler that was there, so nothing an
     -- error does in the game changes.
     local previous = geterrorhandler()
-    seterrorhandler(function(err, ...)
+    early.handler = function(err, ...)
         local text = tostring(err):sub(1, 400)
         if early.sink then early.sink(text) elseif #early.errors < MAX then early.errors[#early.errors + 1] = text end
         return previous(err, ...)
-    end)
+    end
+    seterrorhandler(early.handler)
 end
 
 local watching = false
@@ -829,41 +834,6 @@ ns.add("watch", function()
         end)
     end
 
-    if WATCH.recipe then
-        local log = topic("recipe")
-        local function name(id)
-            local info = id and C_TradeSkillUI.GetRecipeInfo(id)
-            return tostring(id) .. " " .. (info and info.name or "?")
-        end
-        local function state(page)
-            local info = page.professionInfo
-            local key = info and (info.parentProfessionID or info.professionID)
-            local db = BoStayDB and BoStayDB.recipe
-            return "profession: " .. tostring(info and info.professionID)
-                .. " parent " .. tostring(info and info.parentProfessionID),
-                "asked: " .. name(info and info.openRecipeID),
-                "list: " .. name(page.RecipeList:GetPreviousRecipeID()),
-                "stay: " .. name(key and db and db[key])
-        end
-        local hooked = false
-        local function hook()
-            local page = ProfessionsFrame and ProfessionsFrame.CraftingPage
-            if hooked or not page then return end
-            hooked = true
-            hooksecurefunc(page, "Init", function(self, info)
-                log("Init", "passed asked: " .. name(info and info.openRecipeID), state(self))
-            end)
-            EventRegistry:RegisterCallback("ProfessionsRecipeListMixin.Event.OnRecipeSelected",
-                function(_, recipeInfo, list)
-                    log("selected", name(recipeInfo and recipeInfo.recipeID),
-                        list == page.RecipeList and "page list" or tostring(list), state(page))
-                end, "Bo_Probe")
-            ProfessionsFrame:HookScript("OnShow", function() log("shown", state(page)) end)
-            ProfessionsFrame:HookScript("OnHide", function() log("hidden", state(page)) end)
-        end
-        on("ADDON_LOADED", function(_, addon) if addon == "Blizzard_Professions" then hook() end end)
-        if C_AddOns.IsAddOnLoaded("Blizzard_Professions") then hook() end
-    end
     if WATCH.chat then
         local log = topic("chat")
         local secret = issecretvalue or function() return false end
@@ -954,79 +924,6 @@ ns.add("watch", function()
             if m ~= lastBody then lastBody = m; log(event, m, listSize()) end
         end)
     end
-    if WATCH.cursor then
-        -- ConsolePort counts a frame as open when it has a point, is
-        -- visible and its anchoring isn't restricted (Stack.lua checkVisible);
-        -- logged right at ShowUIPanel and after, for both windows.
-        local log = topic("cursor")
-        local WATCHED = { BoZapFrame = true, BoRallyFrame = true }
-        local function state(f, when)
-            local db = ConsolePort and ConsolePort.GetData and ConsolePort:GetData()
-            local names = {}
-            if db and db.Stack and db.Stack.GetVisibleCursorFrames then
-                for _, v in ipairs({ db.Stack:GetVisibleCursorFrames() }) do
-                    names[#names + 1] = (v.GetName and v:GetName()) or tostring(v)
-                end
-            end
-            local cursor = db and db.Cursor
-            log(when, f:GetName(),
-                "visible " .. tostring(f:IsVisible()),
-                "points " .. tostring(f:GetNumPoints()),
-                "anchorRestricted " .. tostring(f.IsAnchoringRestricted and f:IsAnchoringRestricted()),
-                "protected " .. tostring(f:IsProtected()),
-                "cursorShown " .. tostring(cursor and cursor:IsShown()),
-                "onDemand " .. tostring(cursor and cursor.IsOnDemand and cursor:IsOnDemand()),
-                "spellTargeting " .. tostring(SpellIsTargeting and SpellIsTargeting()),
-                "stack: " .. table.concat(names, ", "))
-        end
-        hooksecurefunc("ShowUIPanel", function(f)
-            if not (f and f.GetName and WATCHED[f:GetName() or ""]) then return end
-            state(f, "show")
-            C_Timer.After(0, function() state(f, "next frame") end)
-            C_Timer.After(0.5, function() state(f, "0.5 s") end)
-        end)
-    end
-    if WATCH.craft then
-        -- Quartermaster's 0C Weapon crafts a stone only for a recipe that
-        -- C_SpellBook.IsSpellKnown counts (unverified for recipes) with its
-        -- reagents in the bags. One line per change of the macro text: the
-        -- weapons, then each stone recipe: known by IsSpellKnown and by
-        -- IsPlayerSpell, reagents held.
-        local log = topic("craft")
-        local RECIPES = { { 2660, 2835, 1 }, { 2665, 2836, 1 }, { 2674, 2838, 1 }, { 9918, 7912, 1 },
-            { 16641, 12365, 1 }, { 3115, 2835, 1 }, { 3116, 2836, 1 }, { 3117, 2838, 1 },
-            { 9921, 7912, 1 }, { 16640, 12365, 1 }, { 22757, 7067, 2 } }
-        local last
-        local function check(event)
-            local body = macroBody("0C Weapon") or "(no macro)"
-            if body == last then return end
-            last = body
-            local weapons = {}
-            for _, slot in ipairs({ 16, 17 }) do
-                local link = GetInventoryItemLink("player", slot)
-                local sub = link and select(7, C_Item.GetItemInfoInstant(link))
-                local enchant = C_PaperDollInfo.GetTemporaryEnchantmentInfo
-                    and C_PaperDollInfo.GetTemporaryEnchantmentInfo(slot)
-                weapons[#weapons + 1] = slot .. ":" .. tostring(link and link:match("%[(.-)%]"))
-                    .. " sub " .. tostring(sub) .. (enchant and " enchanted" or "")
-            end
-            local recipes = {}
-            for _, r in ipairs(RECIPES) do
-                local known = C_SpellBook.IsSpellKnown and C_SpellBook.IsSpellKnown(r[1])
-                local player = IsPlayerSpell and IsPlayerSpell(r[1])
-                local have = C_Item.GetItemCount(r[2]) or 0
-                if known or player or have >= r[3] then
-                    recipes[#recipes + 1] = r[1] .. " known " .. tostring(known) .. " player "
-                        .. tostring(player) .. " reagent " .. have .. "/" .. r[3]
-                end
-            end
-            log(event, body:gsub("\n", " | "), table.concat(weapons, "; "),
-                #recipes > 0 and table.concat(recipes, "; ") or "no recipe known, no reagents")
-        end
-        on("PLAYER_ENTERING_WORLD", function(event) C_Timer.After(5, function() check(event) end) end)
-        on("BAG_UPDATE_DELAYED", check)
-        on("UNIT_INVENTORY_CHANGED", check, "player")
-    end
 
     if WATCH.deskill then
         -- One line per finished Disenchant: the item (found locked in the
@@ -1087,6 +984,11 @@ ns.add("watch", function()
         for _, text in ipairs(early.errors) do log("error at load", text) end
         early.errors = {}
         early.sink = function(text) log("error", text) end
+        -- An addon that sets its own handler later (BugGrabber) drops this
+        -- one; then no error line here means nothing.
+        if geterrorhandler() ~= early.handler then
+            log("error handler replaced by another addon: later errors are not logged here")
+        end
 
         local loaded = {}
         for _, addon in ipairs({ "Bo_Core", "Bo_Quartermaster", "Bo_Rally", "Bo_Zap" }) do
@@ -1193,38 +1095,11 @@ ns.add("watch", function()
         end
         on("PLAYER_REGEN_ENABLED", function() log("combat ended", windows()) end)
         hooksecurefunc(DEFAULT_CHAT_FRAME, "AddMessage", function(_, text)
-            if type(text) == "string" and text:find("not in combat", 1, true) then
+            -- chat text can be secret in combat; a secret can't be searched
+            if type(text) == "string" and not (issecretvalue and issecretvalue(text))
+                and text:find("not in combat", 1, true) then
                 log("chat", text, InCombatLockdown() and "combat" or "no combat", windows())
             end
-        end)
-    end
-    if WATCH.rankbar then
-        local log = topic("rankbar")
-        hooksecurefunc("ShowUIPanel", function(f)
-            if not (f and f.GetName and f:GetName() == "BoZapFrame") then return end
-            C_Timer.After(0.5, function()
-                local bar = f.rank
-                local lines = {}
-                for i = 1, 5 do
-                    local index = select(i, GetProfessions())
-                    if index then
-                        local name, _, rank, maxRank, _, _, skillLine = GetProfessionInfo(index)
-                        lines[#lines + 1] = tostring(name) .. " " .. tostring(skillLine) .. " " .. tostring(rank) .. "/" .. tostring(maxRank)
-                    end
-                end
-                local info = C_TradeSkillUI.GetProfessionInfoBySkillLineID
-                    and C_TradeSkillUI.GetProfessionInfoBySkillLineID(333)
-                log("show",
-                    "templatesLoaded " .. tostring(C_AddOns.IsAddOnLoaded("Blizzard_ProfessionsTemplates")),
-                    "template " .. tostring(C_XMLUtil and C_XMLUtil.GetTemplateInfo("ProfessionsRankBarTemplate") ~= nil),
-                    "bar " .. tostring(bar ~= nil),
-                    bar and ("shown " .. tostring(bar:IsShown()) .. " visible " .. tostring(bar:IsVisible())
-                        .. " strata " .. bar:GetFrameStrata() .. " level " .. bar:GetFrameLevel()
-                        .. " size " .. math.floor(bar:GetWidth()) .. "x" .. math.floor(bar:GetHeight())
-                        .. " text " .. tostring(bar.Rank and bar.Rank.Text:GetText())) or "",
-                    "info " .. tostring(info and (tostring(info.professionName) .. " " .. tostring(info.skillLevel) .. "/" .. tostring(info.maxSkillLevel))),
-                    "professions: " .. table.concat(lines, ", "))
-            end)
         end)
     end
 end)
