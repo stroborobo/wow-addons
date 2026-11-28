@@ -1,7 +1,7 @@
 -- Consumable macros: one account macro per kind ("0C Food" ...), rewritten
 -- by each character with the best items in its own bags, so the same macro
 -- sits on the bar for every character. Item data from Connoisseur &
--- Restocker (Connoisseur/README.md). One button, one action: Bo plays with a
+-- Restocker (Connoisseur/README.md). One button, one action: meant for a
 -- controller, so no modifier or mouse-button branches.
 --
 -- Choice, first difference wins:
@@ -15,7 +15,7 @@
 --   Weapon: a stone or oil for the first weapon without a temporary
 --     enchant (both have one: the one that runs out first); casters and
 --     Paladins oil first, the others the stone that fits the weapon
---     first. Never confirms the "replace enchant" popup: Bo decides.
+--     first. Never confirms the "replace enchant" popup: the player decides.
 --     Nothing fitting in the bags but a known Blacksmithing recipe with its
 --     reagents: the stone shows greyed with count 0 (out-of-combat
 --     preparation, no emergency), and presses craft it: the first opens
@@ -26,15 +26,15 @@
 --     classes, and every character gets them): the first item in the bags
 --     that holds loot (clams, opened lockboxes); a still locked box stays
 --     out until it is picked.
---   Fishing (Bo's own "0P Fishy", taken over): equips the pole with the
+--   Fishing ("0P Fishy", taken over from a hand-made macro): equips the pole with the
 --     biggest fishing bonus the skill allows, opens the fishing trunks in
 --     the bags and casts Fishing. Never a lure: that is "0P Fishy Buff",
---     as in Bo's Retail macros, so a cast is always one press.
+--     as in the Retail macros, so a cast is always one press.
 --   Fishing buffs ("0P Fishy Buff"): first fishing food while neither
 --     Well Fed nor eating (it lasts longer and takes 10 s to eat), then
 --     the best lure the skill allows, onto the main hand (the pole). The
 --     lure shows with one already on too; a press then brings the game's
---     "replace enchant" popup, and Bo decides.
+--     "replace enchant" popup, and the player decides.
 -- Conjurable kinds: when the bags hold nothing for the macro, a character
 -- who knows the spell gets it instead of the greyed item (Mage water and
 -- food). The healthstone is emergency preparation, so a Warlock without
@@ -44,6 +44,7 @@
 local _, ns = ...
 
 local PREFIX = "|cff88ccffQuartermaster:|r "
+local issecret = issecretvalue or function() return false end
 local MAX_POTIONS = 3
 -- Only the question-mark icon lets #showtooltip show the item; any other
 -- icon stays fixed. When no item fits, the macro names one that is not in
@@ -68,7 +69,7 @@ local MACROS = {
 local CONJURE = {
     water = { spell = "Conjure Water" },
     food = { spell = "Conjure Food" },
-    health = { spell = "Create Healthstone", icon = 237477, always = true }, -- INV_Stone_WeightStone_08, Bo's pick
+    health = { spell = "Create Healthstone", icon = 237477, always = true }, -- INV_Stone_WeightStone_08
 }
 
 -- Fishing poles: item id -> { bonus, required fishing skill }. Forever gives
@@ -95,7 +96,7 @@ local LURES = {
 -- Trunks caught while fishing (wago ItemSparse 70888): Battered Chest,
 -- Tightly Sealed, Watertight, Iron Bound, Mithril Bound Trunk
 local TRUNKS = { 6356, 20708, 21113, 21150, 21228 }
--- Bo's own fishing macro casts like this; kept as it is
+-- The hand-made fishing macro this replaces cast like this; kept as it was
 local FISHING_CASTS = "/cast [nochanneling] Fishing\n/cast [nochanneling] Fishing\n/cast Fishing"
 
 -- Weapon stones and oils on Forever 1.60.1.70888 (wago.tools ItemSparse):
@@ -148,7 +149,7 @@ end
 -- Item id -> count over the backpack, the bags and the reagent bag, and the
 -- first item that can be opened. Forever has a reagent bag after the bags
 -- (NUM_TOTAL_EQUIPPED_BAG_SLOTS); stones' reagents land there, and a scan
--- up to NUM_BAG_SLOTS never saw them (Probe topic craft, 27 Nov).
+-- up to NUM_BAG_SLOTS never saw them (found with a probe).
 local function bagContents()
     local counts, openable = {}, nil
     for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS do
@@ -169,22 +170,29 @@ end
 -- SpellEffect 70888, Loch Frenzy Delight: 1249502 -> 433).
 local EATING = 433
 
--- Well Fed and eating, each true or false; nil while auras are secret.
--- They can be secret outside InCombatLockdown too (seen 13 Nov: the call
--- raised an error there).
-local function wellFed()
-    local ok, fed, eating = pcall(function()
-        local fed, eating = false, false
-        for i = 1, 40 do
-            local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
-            if not aura then break end
-            -- Forever's reworked foods use new aura ids (e.g. 1249519) that
-            -- only their icon gives away
-            if ns.WELL_FED_BUFF_IDS[aura.spellId] or ns.WELL_FED_ICON_IDS[aura.icon] then fed = true end
-            if aura.spellId == EATING then eating = true end
+-- A secret aura or field raises: the answer is unknown, as for any failed
+-- pcall below.
+local function scanAuras()
+    local fed, eating = false, false
+    for i = 1, 40 do
+        local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
+        if not aura then break end
+        if issecret(aura) or issecret(aura.spellId) or issecret(aura.icon) then
+            error("aura is secret", 0)
         end
-        return fed, eating
-    end)
+        -- Forever's reworked foods use new aura ids (e.g. 1249519) that
+        -- only their icon gives away
+        if ns.WELL_FED_BUFF_IDS[aura.spellId] or ns.WELL_FED_ICON_IDS[aura.icon] then fed = true end
+        if aura.spellId == EATING then eating = true end
+    end
+    return fed, eating
+end
+
+-- Well Fed and eating, each true or false; nil while auras are secret.
+-- They can be secret outside InCombatLockdown too (the call raised an error
+-- there).
+local function wellFed()
+    local ok, fed, eating = pcall(scanAuras)
     if ok then return fed, eating end
 end
 
@@ -198,12 +206,17 @@ local function skillRank(id)
     return 0
 end
 
+-- Set by usable() when an item's info was not loaded yet; only then can
+-- GET_ITEM_INFO_RECEIVED change the outcome of a pass.
+local uncached = false
+
 -- Usable now: level allows it (unknown level while the item info loads
 -- counts as not usable; GET_ITEM_INFO_RECEIVED triggers another pass).
 -- Zone-locked items (battleground rations) are left out entirely.
 local function usable(id, zones)
     if zones then return false end
     local _, _, _, _, minLevel = C_Item.GetItemInfo(id)
+    if minLevel == nil then uncached = true end
     return minLevel ~= nil and minLevel <= UnitLevel("player")
 end
 
@@ -222,7 +235,7 @@ local RAW_FISH = {
 -- (2944) for Goldthorn Tea. Gathering food is eaten as plain food, so it
 -- never wins for being buff food and isn't held back while Well Fed;
 -- fishing food comes after every other food, since "0P Fishy Buff" wants
--- it and other food heals as much (Bo, 27 Nov).
+-- it and other food heals as much.
 local FISHING_FOOD = {
     [4593] = true, [4594] = true, [5476] = true, [6316] = true,
     [8957] = true, [13930] = true,
@@ -472,15 +485,33 @@ local function body(m, ids, counts, last, known)
 end
 
 local pending, queued, retrying = false, false, false
+local manual = false -- a by-hand run waits for the macro window: runs even when off
 local iconSet = {} -- macro name -> icon written this session
 
-local function update()
-    if InCombatLockdown() or (MacroFrame and MacroFrame:IsShown()) then
+local queue -- below
+
+-- The macro window hid: the pass that waited goes ahead.
+local function resume()
+    if pending and (manual or ns.enabled()) then queue() end
+end
+
+local function update(byHand)
+    if InCombatLockdown() then
         pending = true
         return
     end
+    if ns.deferWhileMacroWindowOpen(resume) then
+        pending = true
+        manual = manual or byHand == true
+        return
+    end
     pending = false
-    if not BoCore.macrosLoaded() then return end
+    manual = false
+    if not BoCore.macrosLoaded() then
+        pending = true
+        return
+    end
+    uncached = false
     local fed, eating = wellFed()
     if fed == nil then -- auras secret: try again after combat
         pending = true
@@ -490,7 +521,7 @@ local function update()
             retrying = true
             C_Timer.After(5, function()
                 retrying = false
-                update()
+                if ns.enabled() then update() end
             end)
         end
         return
@@ -510,13 +541,13 @@ local function update()
         if status == "created" or status == "updated" then iconSet[m.name] = icon end
         if status == "created" then
             print(PREFIX .. "created " .. m.name)
-        elseif reason == "no free slot" then
+        elseif reason == "no free slot" and ns.firstNoRoom(m.name) then
             print(PREFIX .. "|cffff6666no room for|r " .. m.name)
         end
     end
 end
 
--- Called by the weapon macro's /run, so it runs inside Bo's key press,
+-- Called by the weapon macro's /run, so it runs inside the player's key press,
 -- which crafting needs. The window this opened closes after the craft.
 local openedFor -- recipe whose window this opened
 function BoQuCraft(recipe)
@@ -550,7 +581,7 @@ craftFrame:SetScript("OnEvent", function(_, event, _, _, spellID)
 end)
 
 -- Bag and aura events come in bursts; one pass a second later covers one.
-local function queue()
+function queue()
     if queued then return end
     queued = true
     C_Timer.After(1, function()
@@ -571,21 +602,28 @@ frame:RegisterEvent("SPELLS_CHANGED") -- a conjure spell learned
 frame:RegisterUnitEvent("UNIT_INVENTORY_CHANGED", "player") -- temporary enchants
 frame:RegisterUnitEvent("UNIT_AURA", "player")
 local fedBefore
+
+-- Only Well Fed and eating change a macro.
+local function onAura()
+    if InCombatLockdown() then return end
+    local fed, eating = wellFed()
+    local state = fed ~= nil and tostring(fed) .. tostring(eating)
+    if not state then
+        queue() -- secret: update() retries until the auras read
+    elseif state ~= fedBefore then
+        fedBefore = state
+        queue()
+    end
+end
+
 frame:SetScript("OnEvent", function(_, event)
     if not ns.enabled() then return end -- Quartermaster.lua; /qm still updates by hand
     if event == "PLAYER_REGEN_ENABLED" then
         if pending then queue() end
     elseif event == "UNIT_AURA" then
-        -- only Well Fed and eating change a macro
-        if InCombatLockdown() then return end
-        local fed, eating = wellFed()
-        local state = fed ~= nil and tostring(fed) .. tostring(eating)
-        if not state then
-            queue() -- secret: update() retries until the auras read
-        elseif state ~= fedBefore then
-            fedBefore = state
-            queue()
-        end
+        onAura()
+    elseif event == "GET_ITEM_INFO_RECEIVED" then
+        if uncached then queue() end
     elseif event == "PLAYER_ENTERING_WORLD" then
         C_Timer.After(2, queue)
     else
@@ -593,15 +631,4 @@ frame:SetScript("OnEvent", function(_, event)
     end
 end)
 
--- Edits while the macro window is open get lost when it saves on close.
-local function watchMacroFrame()
-    if MacroFrame and not MacroFrame.boQuartermasterHooked then
-        MacroFrame.boQuartermasterHooked = true
-        MacroFrame:HookScript("OnHide", function()
-            if pending then queue() end
-        end)
-    end
-end
-EventUtil.ContinueOnAddOnLoaded("Blizzard_MacroUI", watchMacroFrame)
-
-ns.updateConsumables = update
+function ns.updateConsumables() update(true) end

@@ -36,43 +36,22 @@ end
 
 ns.knownSpells = knownSpells -- the consumable macros offer conjure spells
 
--- Options → AddOns → Bo's stuff: one shared page, a section per addon. The
--- first of Bo's addons to load creates it, the others find it in
--- BoStuffSettings. The same few lines are in each of Bo's addons; they share
--- no library. An addon that outgrows its section gets its own subpage.
-local function settingsSection(name)
-    if not BoStuffSettings then
-        local category, layout = Settings.RegisterVerticalLayoutCategory("Bo's stuff")
-        Settings.RegisterAddOnCategory(category)
-        BoStuffSettings = { category = category, layout = layout }
-    end
-    BoStuffSettings.layout:AddInitializer(CreateSettingsListSectionHeaderInitializer(name))
-    return BoStuffSettings.category, BoStuffSettings.layout
-end
-
--- Saves only what differs from the default: an untouched setting stays nil,
--- so a changed default still reaches it. Values equal to the default (which
--- Settings.RegisterAddOnSetting used to write on its own) are dropped.
-local function booleanSetting(category, variable, key, tbl, name, default)
-    if tbl[key] == default then tbl[key] = nil end
-    local function get()
-        if tbl[key] == nil then return default end
-        return tbl[key]
-    end
-    local function set(value)
-        if value == default then tbl[key] = nil else tbl[key] = value end
-    end
-    return Settings.RegisterProxySetting(category, variable, Settings.VarType.Boolean, name, default, get, set)
-end
-
 -- Off on the options page: no automatic rewrites; /qm still runs by hand.
 function ns.enabled()
     return not BoQuartermasterDB or BoQuartermasterDB.enabled ~= false
 end
 
+local handRun = false -- a by-hand sync waits for the macro window: stays verbose
+local resumeSync -- below
+
 local function sync(verbose)
     if not ready then return end
     if not verbose and not ns.enabled() then return end
+    if ns.deferWhileMacroWindowOpen(resumeSync) then
+        handRun = handRun or verbose == true
+        if verbose then print(PREFIX .. "macro window open, nothing done yet; runs when it closes") end
+        return
+    end
     if InCombatLockdown() then
         pending = true
         return
@@ -106,7 +85,12 @@ local function sync(verbose)
     end
     if #created > 0 then print(PREFIX .. "created " .. table.concat(created, ", ")) end
     if #updated > 0 then print(PREFIX .. "updated " .. table.concat(updated, ", ")) end
-    if #full > 0 then print(PREFIX .. "|cffff6666no room for|r " .. table.concat(full, ", ")) end
+    local unsaid = {}
+    for _, name in ipairs(full) do
+        -- asked by hand (/qm): say it every time
+        if ns.firstNoRoom(name) or verbose then unsaid[#unsaid + 1] = name end
+    end
+    if #unsaid > 0 then print(PREFIX .. "|cffff6666no room for|r " .. table.concat(unsaid, ", ")) end
     if verbose then
         -- Class spells the data doesn't know: new in Forever, or decided
         -- against (spells on others, self-replacing, non-attack abilities).
@@ -117,6 +101,12 @@ local function sync(verbose)
         table.sort(other)
         print(PREFIX .. #created + #updated .. " changed; not in the data: " .. table.concat(other, ", "))
     end
+end
+
+function resumeSync()
+    local verbose = handRun
+    handRun = false
+    sync(verbose)
 end
 
 -- SPELLS_CHANGED fires in bursts; one sync a second later covers a burst.
@@ -212,7 +202,7 @@ local function minimapButton()
     place()
 end
 
--- Weapons macro: two weapon sets in one macro, Bo's template style
+-- Weapons macro: two weapon sets in one macro, in the template style
 -- (/equip lines, no conditions): two-hander first, then one-hander, then
 -- shield or off-hand. Clicking it swaps between the sets: the client works
 -- the lines in order and the items still moving block the later lines.
@@ -244,6 +234,10 @@ end
 local function rememberWeapons()
     if InCombatLockdown() then
         print(PREFIX .. "not in combat; try again after the fight")
+        return
+    end
+    if ns.deferWhileMacroWindowOpen(rememberWeapons) then
+        print(PREFIX .. "macro window open, " .. WEAPONS_MACRO .. " follows when it closes")
         return
     end
     local main, mainLoc = equipped(16)
@@ -305,12 +299,13 @@ frame:SetScript("OnEvent", function(_, event, isLogin, isReload)
         if isLogin == ADDON then -- first arg: the addon's name
             minimapButton()
             weaponsButton()
-            local category = settingsSection("Quartermaster")
-            local enabled = booleanSetting(category, "BoQuartermaster_enabled", "enabled",
+            BoQuartermasterDB = BoQuartermasterDB or {}
+            local category = BoCore.settingsSection("Quartermaster")
+            local enabled = BoCore.booleanSetting(category, "BoQuartermaster_enabled", "enabled",
                 BoQuartermasterDB, "Update macros automatically", true)
             Settings.CreateCheckbox(category, enabled,
                 "Off: Quartermaster no longer changes macros on its own; /qm still updates them by hand.")
-                    end
+        end
     elseif event == "PLAYER_ENTERING_WORLD" then
         if not (isLogin or isReload) then return end
         C_Timer.After(2, function()

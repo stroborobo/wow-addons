@@ -41,10 +41,12 @@ for _, spell in ipairs(TOGGLES) do
     buttons[spell] = b
 end
 
+local issecret = issecretvalue or function() return false end
+
 -- true or false; nil while auras are secret
 local function hasBuff(spell)
     local ok, aura = pcall(C_UnitAuras.GetAuraDataBySpellName, "player", spell, "HELPFUL")
-    if ok then return aura ~= nil end
+    if ok and not issecret(aura) then return aura ~= nil end
 end
 
 local function sync()

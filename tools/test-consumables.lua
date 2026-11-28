@@ -1,6 +1,10 @@
 -- Checks the consumable choice of Bo_Quartermaster outside the game: stubs
 -- the WoW API, fills the bags with known items and asserts the macro bodies.
 -- Usage: direnv exec . lua tools/test-consumables.lua   (from the repo root; exit 1 on failure)
+local stubs = dofile("tools/stubs.lua")
+local check_, finish = stubs.checker()
+local fire = stubs.frames()
+local clock = stubs.clock()
 local dir = "src/Bo_Quartermaster"
 local bags = { [0] = {
   {itemID=13935,stackCount=5}, -- Baked Salmon, buff food 2065
@@ -43,19 +47,36 @@ local equippedID -- main hand item id, for fishing
 GetInventoryItemID=function(_, slot) if slot == 16 then return equippedID end end
 geterrorhandler=function() return function(e) io.stderr:write(e, "\n"); os.exit(1) end end
 InCombatLockdown=function() return false end
-GetNumMacros=function() return 50,0 end
-GetMacroIndexByName=function(n) return macros[n] and 1 or 0 end
+local numAccount = 50
+GetNumMacros=function() return numAccount,0 end
+local ids, byId = {}, {} -- a macro's index: stable per name
+local function idOf(n) if not ids[n] then ids[n] = #byId + 1; byId[ids[n]] = n end return ids[n] end
+GetMacroIndexByName=function(n) return macros[n] and idOf(n) or 0 end
+GetMacroBody=function(i) return macros[byId[i]] end
 local icons = {}
 CreateMacro=function(n,i,b) macros[n]=b; icons[n]=i end
+EditMacro=function(i,_,icon,b) macros[byId[i]]=b; if icon then icons[byId[i]]=icon end end
+local macroWindow = { shown = false }
+function macroWindow:IsShown() return self.shown end
+function macroWindow:HookScript(_, fn) self.onHide = fn end
+function macroWindow:hide() self.shown = false; self.onHide() end
+MacroFrame = macroWindow
+local secretValues = {}
+issecretvalue=function(v) return secretValues[v] == true end
 Constants={MacroConsts={MAX_ACCOUNT_MACROS=120,MAX_CHARACTER_MACROS=18}}
-print=function() end
-C_Timer={After=function() end}
-CreateFrame=function() return setmetatable({}, {__index=function() return function() end end}) end
-EventUtil={ContinueOnAddOnLoaded=function() end}
+local printed = {}
+print=function(line) printed[#printed+1] = line end
+EventUtil={ContinueOnAddOnLoaded=function(_, fn) fn() end}
 for _, f in ipairs{"Core.lua","Store.lua","Macros.lua"} do assert(loadfile("src/Bo_Core/"..f))("Bo_Core", {}) end
-local ns = {}
+local enabled = true
+local ns = { enabled = function() return enabled end }
 for _, f in ipairs{"Connoisseur/Food-and-Water.lua","Connoisseur/Potions.lua","Connoisseur/Healthstones.lua","Connoisseur/Mana-Gems.lua","Connoisseur/Bandages.lua","Connoisseur/Well-Fed-Buffs.lua","Store.lua","Consumables.lua"} do
   assert(loadfile(dir.."/"..f))("Bo_Quartermaster", ns)
+end
+local function noRoomLines(name)
+  local n = 0
+  for _, line in ipairs(printed) do if line:find("no room for", 1, true) and line:find(name, 1, true) then n = n + 1 end end
+  return n
 end
 local function check(name, want)
   local got = macros[name]
@@ -166,7 +187,93 @@ bags[0] = {}; bags[1] = { {itemID=2836,stackCount=14} }; macros = {}; ns.updateC
 check("0C Weapon", "#showtooltip item:2863\n/run BoQuCraft(2665)")
 bags[1] = nil
 -- secret auras raise an error: no macro changes, no error, retry later
+local realAuras = C_UnitAuras.GetAuraDataByIndex
 C_UnitAuras.GetAuraDataByIndex = function() error("Auras cannot be accessed when secret") end
+bags[0] = { {itemID=4540,stackCount=2} }
 macros = {}; ns.updateConsumables()
 assert(next(macros) == nil, "no macro writes while auras are secret")
-io.write("ok\n")
+-- secret outside combat sends no PLAYER_REGEN_ENABLED: the 5 s timer retries
+C_UnitAuras.GetAuraDataByIndex = realAuras
+clock.advance(4)
+assert(next(macros) == nil, "the retry waits its 5 s")
+clock.advance(1)
+check("0C Food", "#showtooltip\n/use item:4540")
+-- aura data that is a secret value counts as unknown, too
+fed = { spellId = 18191 }; secretValues[fed] = true
+macros = {}; ns.updateConsumables()
+assert(next(macros) == nil, "a secret aura table: no macro writes")
+fed = { spellId = 18191, icon = 1 }; secretValues[fed.icon] = true
+macros = {}; ns.updateConsumables()
+assert(next(macros) == nil, "a secret aura field: no macro writes")
+fed = false
+-- the retry respects the enabled setting
+C_UnitAuras.GetAuraDataByIndex = function() error("secret") end
+macros = {}; ns.updateConsumables()
+C_UnitAuras.GetAuraDataByIndex = realAuras
+enabled = false; clock.advance(5)
+assert(next(macros) == nil, "off: the retry writes nothing")
+enabled = true; macros = {}
+
+-- a bag change rewrites the macro body (the update path, not a create)
+bags[0] = { {itemID=4540,stackCount=2} }; ns.updateConsumables()
+check("0C Food", "#showtooltip\n/use item:4540")
+bags[0] = { {itemID=4540,stackCount=2}, {itemID=1113,stackCount=10} }
+ns.updateConsumables()
+check("0C Food", "#showtooltip\n/use item:1113")            -- conjured bread now wins, same macro
+
+-- Q3: item info arriving starts a pass only after a pass met an uncached item
+local passes = 0
+local realInfo = C_Item.GetItemInfo
+C_Item.GetItemInfo = function(...) passes = passes + 1; return realInfo(...) end
+clock.advance(2); passes = 0
+fire("GET_ITEM_INFO_RECEIVED"); clock.advance(2)
+check_("item info with nothing uncached: no pass", passes, 0)
+C_Item.GetItemInfo = function(id) passes = passes + 1; if id == 1113 then return end return realInfo(id) end
+macros = {}; ns.updateConsumables()
+passes = 0
+fire("GET_ITEM_INFO_RECEIVED"); clock.advance(2)
+check_("item info after an uncached item: a pass", passes > 0, true)
+C_Item.GetItemInfo = realInfo
+fire("GET_ITEM_INFO_RECEIVED"); clock.advance(2) -- this pass sees it cached
+passes = 0
+C_Item.GetItemInfo = function(...) passes = passes + 1; return realInfo(...) end
+fire("GET_ITEM_INFO_RECEIVED"); clock.advance(2)
+check_("and not again once everything is cached", passes, 0)
+C_Item.GetItemInfo = realInfo
+
+-- Q1: the macro window open: nothing written; once it hides, the pass runs
+macros = {}; macroWindow.shown = true
+ns.updateConsumables(); fire("BAG_UPDATE_DELAYED"); clock.advance(2)
+check_("window open: no macro written", next(macros), nil)
+macroWindow.shown = false; macroWindow:hide()
+clock.advance(2)
+check_("window closed: the waiting pass runs", macros["0C Food"] ~= nil, true)
+-- switched off while a pass waits: it does not run; a by-hand one does
+macros = {}; macroWindow.shown = true
+fire("BAG_UPDATE_DELAYED"); clock.advance(2)
+enabled = false
+macroWindow:hide(); clock.advance(2)
+check_("off: nothing after the window", next(macros), nil)
+macroWindow.shown = true; ns.updateConsumables(); macroWindow.shown = false; macroWindow:hide(); clock.advance(2)
+check_("by hand while off: runs after the window", macros["0C Food"] ~= nil, true)
+enabled = true
+
+-- Q6: macros not loaded yet: the pass is pending, not dropped
+local loaded = true
+local realMacrosLoaded = BoCore.macrosLoaded
+BoCore.macrosLoaded = function() return loaded end
+loaded = false; macros = {}; ns.updateConsumables()
+check_("macros not loaded: nothing written", next(macros), nil)
+loaded = true; fire("PLAYER_REGEN_ENABLED"); clock.advance(2)
+check_("pending: the next regen pass writes", macros["0C Food"] ~= nil, true)
+BoCore.macrosLoaded = realMacrosLoaded
+
+-- Q2: no free slot: one line per name, printed once per session
+numAccount = 120; macros = {}; printed = {}
+ns.updateConsumables()
+check_("no free slot: nothing created", next(macros), nil)
+check_("no free slot: one line for 0C Food", noRoomLines("0C Food"), 1)
+ns.updateConsumables(); ns.updateConsumables()
+check_("and no repeat on later passes", noRoomLines("0C Food"), 1)
+numAccount = 50
+finish()
