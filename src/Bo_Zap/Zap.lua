@@ -2,7 +2,8 @@
 --   - Every item this account disenchants goes on a list (by item id); the
 --     window offers the bag copies of listed items.
 --   - Soulbound copies first, Bind on Equip after (most disenchants are
---     BoE, so they count).
+--     BoE, so they count); within each, lowest item level, then biggest
+--     stack.
 --   - Kept, per copy: the copy an equipment set holds, and one copy of an
 --     item an /equip line of any macro names (a weapon swap needs no bind
 --     popup in combat) unless one is worn. The window shows them in red;
@@ -188,10 +189,19 @@ local function rows()
             result[#result + 1] = newRow(id, "kept", keep, learned, name)
         end
     end
+    -- Within a state: soulbound first, then the lowest item level (cheap
+    -- items go first while skilling), then the biggest stack. An item
+    -- level the cache doesn't know yet sorts last.
     local rank = { ok = 1, other = 2, kept = 3, absent = 4 }
+    local level = {}
+    for _, r in ipairs(result) do
+        level[r.id] = level[r.id] or select(4, C_Item.GetItemInfo(r.id)) or math.huge
+    end
     table.sort(result, function(a, b)
         if rank[a.state] ~= rank[b.state] then return rank[a.state] < rank[b.state] end
         if a.bound ~= b.bound then return a.bound end
+        if level[a.id] ~= level[b.id] then return level[a.id] < level[b.id] end
+        if a.count ~= b.count then return a.count > b.count end
         return (a.name or "") < (b.name or "")
     end)
     return result

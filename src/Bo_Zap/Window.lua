@@ -77,8 +77,10 @@ local function showItem(icon, id, absent)
     if color then icon.border:SetVertexColor(color:GetRGB()) end
 end
 
-local function nameText(row)
+local function nameText(row, withCount)
     local name = row.name or ("item " .. row.id)
+    -- the card's glow covers the icon's count, so it goes behind the name
+    if withCount and row.count > 1 then name = name .. " ×" .. row.count end
     if row.state == "absent" then return GRAY_FONT_COLOR:WrapTextInColorCode(name) end
     local color = quality(row.id)
     return color and color:WrapTextInColorCode(name) or name
@@ -157,8 +159,6 @@ local function createCard(f)
     c:GetHighlightTexture():SetAlpha(HOVER_ALPHA)
     c.icon = itemIcon(c, CARD_ICON)
     c.icon:SetPoint("LEFT", 8, 0)
-    c.count = BoCore.countText(c, 16)
-    c.count:SetPoint("BOTTOMRIGHT", c.icon, "BOTTOMRIGHT", -2, 2)
     -- Blizzard's proc glow, on a frame of its own: the action bars'
     -- alert manager keeps a table addons must not write to.
     c.glow = CreateFrame("Frame", nil, c, "ActionButtonSpellAlertTemplate")
@@ -225,22 +225,19 @@ local function showCard(c, row)
             c.icon.border:Hide()
             c.name:SetText("")
         end
-        c.count:SetText("")
         c.label:SetText("DISENCHANTING")
         return
     end
     if row then
         ns.armDisenchant(c, row)
         showItem(c.icon, row.id, false)
-        c.count:SetText(row.count > 1 and tostring(row.count) or "")
         c.label:SetText("PRESS TO DISENCHANT")
-        c.name:SetText(nameText(row))
+        c.name:SetText(nameText(row, true))
     else
         armByHand(c)
         c.icon:SetTexture(C_Spell.GetSpellTexture(SPELL))
         c.icon:SetDesaturated(false)
         c.icon.border:Hide()
-        c.count:SetText("")
         c.label:SetText("NOTHING READY")
         c.name:SetText("Disenchant by hand")
     end

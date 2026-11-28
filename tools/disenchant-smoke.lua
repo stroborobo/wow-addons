@@ -13,10 +13,12 @@ _G.C_Container = {
 }
 local names = { [100] = "Brown Linen Robe", [200] = "Rusty Sword", [300] = "Set Helm", [500] = "Worn Shield" }
 -- armour, trade goods; the learned items (100, 200, 300) are weapons or armour
+local levels = {} -- item level by id; missing = not in the item cache yet
 local classes = { [100] = 4, [200] = 2, [300] = 4, [600] = 4, [601] = 4, [700] = 7, [800] = 0 }
 _G.C_Item = {
     GetItemNameByID = function(id) return names[id] end,
     GetItemInfoInstant = function(id) return id, nil, nil, nil, nil, classes[id] end,
+    GetItemInfo = function(id) return nil, nil, nil, levels[id] end,
 }
 _G.C_EquipmentSet = {
     GetEquipmentSetIDs = function() return { 1 } end,
@@ -209,6 +211,21 @@ check("no macro without a free slot", hasMacro(), false)
 _G.GetNumMacros = realNum
 fire("BAG_UPDATE_DELAYED")
 check("created once a slot is free", hasMacro() and macro(), "#showtooltip Disenchant\n/zap")
+
+-- Order within a state: soulbound first, then lowest item level, then the
+-- biggest stack; an item level not cached yet goes last.
+do
+    bags[0] = {}
+    BoZapDB.list = { [10] = true, [11] = true, [12] = true, [13] = true, [14] = true }
+    levels[10], levels[11], levels[12], levels[13] = 20, 16, 16, 25
+    bags[0][1] = { itemID = 10, isBound = false, stackCount = 3 }
+    bags[0][2] = { itemID = 11, isBound = false }
+    bags[0][3] = { itemID = 12, isBound = false, stackCount = 5 }
+    bags[0][4] = { itemID = 13, isBound = true }
+    bags[0][8] = { itemID = 14, isBound = false } -- slot 5 is the set's
+    check("soulbound, then item level, then stack size, uncached last",
+        shape(), "13:ok@4 12:ok@3 11:ok@2 10:ok@1 14:ok@8")
+end
 
 -- Options.lua: the list Quartermaster kept moves over once; its copy stays.
 _G.CopyTable = function(t) local c = {} for k, v in pairs(t) do c[k] = v end return c end

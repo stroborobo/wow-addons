@@ -197,7 +197,7 @@ test("in combat the window is not rebuilt", function()
     bags[0][3] = { itemID = 25, isBound = false }
     bagUpdate()
     assertEquals("2589:ok 25:ok 159:absent", rows)
-    assertEquals("2589:ok 159:absent 25:absent", after)
+    assertEquals("2589:ok 25:absent 159:absent", after)
 end)
 
 test("switched off, the window still follows the bags", function()
@@ -209,7 +209,7 @@ test("switched off, the window still follows the bags", function()
     BoZapDB.enabled = nil
     bags[0][3] = { itemID = 25, isBound = false }
     bagUpdate()
-    assertEquals("2589:ok 159:absent 25:absent", rows)
+    assertEquals("2589:ok 25:absent 159:absent", rows)
     assertEquals("2589:ok 25:ok 159:absent", shape(f))
 end)
 
