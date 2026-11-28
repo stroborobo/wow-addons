@@ -78,10 +78,9 @@ local function sync(verbose)
         return
     end
     pending = false
-    local account = GetNumMacros()
     -- Before the client has loaded the macros, every lookup misses and we
-    -- would create duplicates. The account always has macros.
-    if account == 0 then
+    -- would create duplicates.
+    if not BoCore.macrosLoaded() then
         print(PREFIX .. "macros not loaded yet, nothing done; /qm retries")
         return
     end

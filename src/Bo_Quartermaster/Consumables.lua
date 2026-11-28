@@ -480,8 +480,7 @@ local function update()
         return
     end
     pending = false
-    local account = GetNumMacros()
-    if account == 0 then return end -- macros not loaded yet
+    if not BoCore.macrosLoaded() then return end
     local fed, eating = wellFed()
     if fed == nil then -- auras secret: try again after combat
         pending = true

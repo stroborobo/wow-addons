@@ -5,6 +5,20 @@
 -- question of when to run (Blizzard's window saves its text on close and
 -- may overwrite an edit), and only the caller knows when to try again.
 
+-- Early in the login the client hasn't loaded the macros: every lookup
+-- misses, and creating then makes duplicates. They are loaded once any
+-- macro exists or the client has announced them (UPDATE_MACROS); the event
+-- is what tells an account without macros from one not loaded yet.
+local announced = false
+local events = CreateFrame("Frame")
+events:RegisterEvent("UPDATE_MACROS")
+events:SetScript("OnEvent", function() announced = true end)
+
+function BoCore.macrosLoaded()
+    local account, character = GetNumMacros()
+    return announced or account > 0 or character > 0
+end
+
 local SCOPES = { account = true, character = true, characterOnly = true }
 
 local function trim(s)
@@ -52,9 +66,8 @@ function BoCore.ensureMacro(spec)
             .. " and scope nil, \"account\", \"character\" or \"characterOnly\"", 2)
     end
     if InCombatLockdown() then return false, "combat" end
+    if not BoCore.macrosLoaded() then return false, "macros not loaded" end
     local account, character = GetNumMacros()
-    -- The account always has macros once the client has loaded them.
-    if account == 0 then return false, "macros not loaded" end
     local scope = spec.scope or "account"
     local body = trim(spec.body)
     local index = find(spec.name, scope)
