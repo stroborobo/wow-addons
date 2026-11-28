@@ -75,6 +75,8 @@ Test commands run from the repo root in the dev shell (see Setup);
   - Changes on its own: summons the last companion pet again whenever the
     game took it (after login, zoning, death, taxi, stealth, mount).
   - Open: `/fluffy` shows the remembered pet.
+  - Needs: Core.
+  - Test: `lua tools/fluffy-smoke.lua`
 - **Glam**: readable text on the profession skill bars: Blizzard's standard
   font, two points bigger, thick outline and shadow.
   - Changes on its own: restyles that text in Blizzard's window and in Zap's;
@@ -86,6 +88,7 @@ Test commands run from the repo root in the dev shell (see Setup);
   - Changes on its own: mutes those sound files, client-wide until logout,
     again on every target change, since other addons may unmute them.
   - Open: options only.
+  - Test: `lua tools/hush-smoke.lua`
 - **Nearby**: a small icon bar, like the buff bar, for the Cooking Fire,
   Anvil, Forge and other crafting stations in range. Only stations of your
   own professions show; no sound, no message.

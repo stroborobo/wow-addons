@@ -48,7 +48,7 @@ local function MuteAll()
     end
 end
 
--- Options → AddOns → Hush: off gives the sounds back right away.
+-- Its section on Bo's stuff: off gives the sounds back right away.
 local function options()
     local category = settingsSection("Hush")
     local enabled = booleanSetting(category, "BoHush_enabled", "enabled", db, "Enabled", true)
@@ -58,7 +58,7 @@ local function options()
         end
     end)
     Settings.CreateCheckbox(category, enabled, "Mutes the annoying sounds.")
-    end
+end
 
 local frame = CreateFrame("Frame")
 frame:SetScript("OnEvent", function(_, event, addon)
