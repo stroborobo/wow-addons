@@ -1,0 +1,13 @@
+## Interface: 16001
+## Category-enUS: Bo's stuff
+## Title: Magpie
+## Notes: Counts what comes out of what (disenchants, mob drops, fishing, nodes, money) across the account, so drop chances can be looked up; /magpie
+## Version: 0.1
+## Author: Bo
+## X-License: ISC
+## X-Website: https://github.com/stroborobo/wow-addons
+## IconTexture: 132871
+## Dependencies: Bo_Core
+## SavedVariables: BoMagpieDB
+Magpie.lua
+Events.lua

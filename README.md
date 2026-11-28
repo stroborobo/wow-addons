@@ -101,6 +101,14 @@ Test commands run from the repo root in the dev shell (see Setup);
     again on every target change, since other addons may unmute them.
   - Open: options only.
   - Test: `lua tools/hush-smoke.lua`
+- **Magpie**: counts what comes out of what, account-wide, so drop chances
+  can be looked up: disenchants (by quality, armor or weapon, item level)
+  with Enchanting skill-ups, mob drops (solo only, once per corpse),
+  fishing by zone, gathering nodes and money. Counts only, no raw lines.
+  - Changes on its own: nothing.
+  - Open: `/magpie [filter]` prints the sources with most attempts.
+  - Needs: Core.
+  - Test: `lua tools/magpie-smoke.lua`
 - **Nearby**: a small icon bar, like the buff bar, for the Cooking Fire,
   Anvil, Forge and other crafting stations in range. Only stations of your
   own professions show; no sound, no message.
