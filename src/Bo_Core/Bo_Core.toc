@@ -1,4 +1,4 @@
-## Interface: 16001
+## Interface: 16001, 120105
 ## Category-enUS: Bo's stuff
 ## Title: Core
 ## Notes: Shared code of Bo's addons: windows as UI panels, scroll lists for the controller, the shared options page, per-character saved data, macros kept up to date
