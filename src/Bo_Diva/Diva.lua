@@ -1,17 +1,19 @@
 -- Diva: chat by voice and controller in Forever. macOS dictation types into
 -- the chat edit box; Diva does the rest:
--- - one binding opens the chat or sends it (no default key; I bind it),
--- - the channel follows my group when I join, leave or it turns into a raid,
+-- - one binding opens the chat or sends it (no default key: bind it in the
+--   key bindings),
+-- - the channel follows your group when you join, leave or it turns into a raid,
 -- - a keyword at the start ("party, ...", "whisper Kaal ...") picks the
 --   channel when the message is sent, not while dictating: dictation types
 --   letter by letter and WoW's own slash parsing would cut into it.
--- Measured with Probe on 15 November (Diva note in the vault).
+-- How dictation types into the box was measured with the Probe addon.
 local ADDON, ns = ...
 
 -- Options → AddOns → Bo's stuff: one shared page, a section per addon. The
--- first of Bo's addons to load creates it, the others find it in
--- BoStuffSettings. The same few lines are in each of Bo's addons; they share
--- no library. An addon that outgrows its section gets its own subpage.
+-- first of these addons to load creates it, the others find it in
+-- BoStuffSettings. Diva keeps its own copy of these settings lines on purpose:
+-- it will move to its own repository and must not depend on the other addons.
+-- An addon that outgrows its section gets its own subpage.
 local function settingsSection(name)
     if not BoStuffSettings then
         local category, layout = Settings.RegisterVerticalLayoutCategory("Bo's stuff")
@@ -60,8 +62,8 @@ local function editBox()
 end
 
 -- Binding: open the chat, or send what is in it (an empty box just closes).
--- No default key: the Diva Mac app sends a real shortcut, which I bind
--- myself in the key bindings, section "Diva".
+-- No default key: the Diva Mac app sends a real shortcut, which is bound in
+-- the key bindings, section "Diva".
 BINDING_NAME_BODIVA_CHAT = "Open or send chat"
 -- A controller combo that Telekin turns into a shortcut still reaches WoW
 -- itself; unbound, CTRL-PADRSTICK falls back to PADRSTICK (jump). Binding
@@ -119,12 +121,17 @@ local function candidates()
         end
     end
     for _, name in ipairs(db.recent) do add(name) end
-    if UnitIsPlayer("target") then add(fullUnitName("target")) end
+    -- never yourself: a whisper to yourself goes nowhere
+    local function addUnit(unit)
+        local me = UnitIsUnit(unit, "player")
+        if issecretvalue(me) or not me then add(fullUnitName(unit)) end
+    end
+    if UnitIsPlayer("target") then addUnit("target") end
     local prefix = IsInRaid() and "raid" or "party"
-    for i = 1, GetNumGroupMembers() do add(fullUnitName(prefix .. i)) end
+    for i = 1, GetNumGroupMembers() do addUnit(prefix .. i) end
     for i = 1, MAX_NAMEPLATES do
         local unit = "nameplate" .. i
-        if UnitExists(unit) and UnitIsPlayer(unit) then add(fullUnitName(unit)) end
+        if UnitExists(unit) and UnitIsPlayer(unit) then addUnit(unit) end
     end
     for _, name in ipairs(speakers) do add(name) end
     for i = 1, C_FriendList.GetNumFriends() do
@@ -221,6 +228,12 @@ local function beforeSend(_, box)
         entry.refused = "empty"
         return
     end
+    -- Links and colour codes are sent as they are: repairing "joined words"
+    -- would cut into "|cnIQ4:...", and any rewrite could break the escape.
+    if ns.hasEscape(original) then
+        entry.sent, entry.channel = original, box:GetChatType()
+        return
+    end
     local text = ns.repairJoins(original)
     local kind, rest = ns.parse(text)
     local function correct(message)
@@ -233,6 +246,7 @@ local function beforeSend(_, box)
     end
     entry.keyword = kind
     if ns.cancelled(text) then
+        say("Cancelled. Not sent: " .. original)
         box:SetText("")
         entry.refused = "cancelled"
         return
@@ -337,13 +351,17 @@ end
 local function restoreChannel()
     local saved = db.channel and db.channel[UnitGUID("player")]
     local chatType = saved and saved.type
-    if not chatType or (GROUP_CHANNELS[chatType] and chatType ~= groupChannel()) then
+    local isTell = chatType == "WHISPER" or chatType == "BN_WHISPER"
+    -- a whisper saved without its partner has nobody to restore
+    if not chatType or (isTell and not saved.target)
+        or (GROUP_CHANNELS[chatType] and chatType ~= groupChannel()) then
         chatType = groupChannel()
+        isTell = false
     end
     local box = editBox()
     box:SetChatType(chatType)
     box:SetStickyType(chatType)
-    if chatType == "WHISPER" or chatType == "BN_WHISPER" then
+    if isTell then
         box:SetTellTarget(saved.target)
     elseif chatType == "CHANNEL" then
         box:SetChannelTarget(saved.target)
@@ -399,7 +417,6 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2)
         if arg1 ~= ADDON then return end
         BoDivaDB = type(BoDivaDB) == "table" and BoDivaDB or {}
         db = BoDivaDB
-        db.remindRecording = nil -- leftover of a removed setting
         db.recent = type(db.recent) == "table" and db.recent or {}
         db.log = type(db.log) == "table" and db.log or {}
         options()

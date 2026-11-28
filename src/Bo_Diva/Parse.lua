@@ -22,8 +22,8 @@ local function bare(word)
     return (word:gsub("%p+$", "")):lower()
 end
 
--- Accented letters as their plain base letter, so "Zàrlök" and a dictated
--- "Zarlok" compare equal. TODO(feat): Latin letters only; extend the table
+-- Accented letters as their plain base letter, so "Dàrvök" and a dictated
+-- "Darvok" compare equal. TODO(feat): Latin letters only; extend the table
 -- if names with other scripts or rarer marks turn up.
 local FOLD = {}
 for plain, accented in pairs({
@@ -43,7 +43,7 @@ local UPPER_ACCENTED = {
 for char, plain in pairs(UPPER_ACCENTED) do FOLD[char] = plain end
 
 -- Lower case, accents folded, everything but letters and digits dropped:
--- "Croker White Rose" and "Croker Whiterose" both become "crokerwhiterose".
+-- "Mordek Stone Rose" and "Mordek Stonerose" both become "mordekstonerose".
 function ns.fold(text)
     local folded = text:gsub("[\192-\244][\128-\191]*", function(char) return FOLD[char] or char end)
     return (folded:lower():gsub("[^%w\128-\255]", ""))
@@ -75,6 +75,12 @@ function ns.dropFinalPeriod(text)
     return (text:gsub("%.%s*$", ""))
 end
 
+-- Hyperlinks (|Hitem:...|h) and colour codes (|cnIQ4:...|r, |cffrrggbb) are
+-- escape sequences: text holding one must reach WoW exactly as typed.
+function ns.hasEscape(text)
+    return text:find("|[Hc]") ~= nil
+end
+
 -- Dictation started again after a pause appends without a space:
 -- "HelloWhat is it". A lower-case letter right before a capital marks the
 -- seam. TODO(fix): also splits names with an inner capital (McAllister); WoW
@@ -97,7 +103,8 @@ local function distance(a, b, limit)
     for i = 1, la do
         local from, to = math.max(1, i - limit), math.min(lb, i + limit)
         cur[from - 1] = (from == 1) and ((i <= limit) and i or over) or over
-        local ca, rowMin = a:byte(i), over
+        -- the left edge cell counts for the row minimum: with an empty b it is the only one
+        local ca, rowMin = a:byte(i), (from == 1) and cur[0] or over
         for j = from, to do
             local v = prev[j - 1] + ((ca == b:byte(j)) and 0 or 1)
             local up = (prev[j] or over) + 1
@@ -114,6 +121,8 @@ local function distance(a, b, limit)
     end
     return prev[lb] or over
 end
+
+ns.distance = distance -- exposed for tools/test-diva.lua
 
 -- How far a dictated name may be off: dictation turns Kaal into Cal.
 local function tolerance(name)
@@ -160,9 +169,9 @@ function ns.resolveName(rest, candidates)
                 local limit = tolerance(whole)
                 local d = distance(said, whole, limit)
                 if d <= limit then consider(full, d, k) end
-                -- The surname's start said ("Robin Hood" for Robin
-                -- Hoodrichz) still belongs to the name, not the message.
-                -- At least three surname letters, so "Robin hi" keeps "hi".
+                -- The surname's start said ("Tobin Hart" for Tobin
+                -- Hartrichz) still belongs to the name, not the message.
+                -- At least three surname letters, so "Tobin hi" keeps "hi".
                 local surnameSaid = #said - #first
                 if k > 1 and surnameSaid >= 3 and #said < #whole then
                     local startLimit = math.floor(surnameSaid * 0.3)

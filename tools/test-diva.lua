@@ -39,8 +39,49 @@ check("inner period stays", ns.dropFinalPeriod("Wait. Now"), "Wait. Now")
 check("seam", ns.repairJoins("HelloWhat is it"), "Hello What is it")
 check("no seam", ns.repairJoins("Hello What is it"), "Hello What is it")
 
-local people = { "Kaal Silverleaf", "Nic Ironbrew-Realm", "Gelmni Brightforge", "Kaala Duskwhisper",
-    "Croker Whiterose", "Biko Notwind", "Zàrlök", "Robin Hoodrichz" }
+-- Links and colour codes pass untouched, so Diva sends them as typed.
+check("item link", tostring(ns.hasEscape("see |cnIQ4:|Hitem:19019::::::::60:::::|h[Thunderfury]|h|r now")), "true")
+check("colour code", tostring(ns.hasEscape("|cnIQ4:Sword|r")), "true")
+check("colour hex", tostring(ns.hasEscape("a |cffff0000red|r b")), "true")
+check("plain text", tostring(ns.hasEscape("Hello there, it's 5 | 6")), "false")
+check("typed join, no escape", tostring(ns.hasEscape("HelloWorld")), "false")
+
+-- distance() against a plain Levenshtein: equal up to the limit, limit + 1
+-- beyond it. Fixed seed, short strings over a small alphabet so near
+-- matches are common.
+local function levenshtein(a, b)
+    local prev = {}
+    for j = 0, #b do prev[j] = j end
+    for i = 1, #a do
+        local cur = { [0] = i }
+        for j = 1, #b do
+            local cost = a:byte(i) == b:byte(j) and 0 or 1
+            cur[j] = math.min(prev[j - 1] + cost, prev[j] + 1, cur[j - 1] + 1)
+        end
+        prev = cur
+    end
+    return prev[#b]
+end
+math.randomseed(42)
+local function randomString()
+    local t = {}
+    for j = 1, math.random(0, 9) do t[j] = string.char(96 + math.random(4)) end
+    return table.concat(t)
+end
+local mismatches = 0
+for _ = 1, 500 do
+    local a, b, limit = randomString(), randomString(), math.random(0, 4)
+    local want = math.min(levenshtein(a, b), limit + 1)
+    local got = ns.distance(a, b, limit)
+    if got ~= want then
+        mismatches = mismatches + 1
+        if mismatches <= 5 then print(string.format("distance(%q, %q, %d) = %d, want %d", a, b, limit, got, want)) end
+    end
+end
+check("distance vs Levenshtein, 500 pairs", mismatches, 0)
+
+local people = { "Kaal Silverleaf", "Nic Ironbrew-Realm", "Orlmin Goldforge", "Kaalu Nightbreeze",
+    "Mordek Stonerose", "Dako Mistwind", "Dàrvök", "Tobin Hartrichz" }
 local function resolved(rest)
     local target, message = ns.resolveName(rest, people)
     return tostring(target) .. "|" .. tostring(message)
@@ -48,23 +89,23 @@ end
 
 check("first name", resolved("Kaal how are you"), "Kaal Silverleaf|how are you")
 check("dictated Cal", resolved("Cal how are you"), "Kaal Silverleaf|how are you")
-check("full name", resolved("Kaala Duskwhisper hi"), "Kaala Duskwhisper|hi")
-check("surname picks", resolved("Kaal Duskwhisper hi"), "Kaala Duskwhisper|hi")
+check("full name", resolved("Kaalu Nightbreeze hi"), "Kaalu Nightbreeze|hi")
+check("surname picks", resolved("Kaal Nightbreeze hi"), "Kaalu Nightbreeze|hi")
 check("realm stripped", resolved("Nike, see you"), "Nic Ironbrew-Realm|see you")
 check("nobody", resolved("Bartholomew hi"), "nil|nil")
 check("name only", resolved("Kaal"), "nil|nil")
 
-check("split surname", resolved("Croker White Rose hi"), "Croker Whiterose|hi")
-check("three-word surname", resolved("Biko Not Wind, hallo"), "Biko Notwind|hallo")
-check("accent folded", resolved("Zarlok hi"), "Zàrlök|hi")
-check("surname start", resolved("Robin Hood. Sure."), "Robin Hoodrichz|Sure.")
-check("first name only", resolved("Robin, sure"), "Robin Hoodrichz|sure")
-check("short word stays", resolved("Robin hi there"), "Robin Hoodrichz|hi there")
-check("surname start misheard", resolved("Robin Hud rich hello"), "Robin Hoodrichz|hello")
-check("surname beats first", resolved("Croker Whiterose hi"), "Croker Whiterose|hi")
+check("split surname", resolved("Mordek Stone Rose hi"), "Mordek Stonerose|hi")
+check("three-word surname", resolved("Dako Mist Wind, hallo"), "Dako Mistwind|hallo")
+check("accent folded", resolved("Darvok hi"), "Dàrvök|hi")
+check("surname start", resolved("Tobin Hart. Sure."), "Tobin Hartrichz|Sure.")
+check("first name only", resolved("Tobin, sure"), "Tobin Hartrichz|sure")
+check("short word stays", resolved("Tobin hi there"), "Tobin Hartrichz|hi there")
+check("surname start misheard", resolved("Tobin Hurt rich hello"), "Tobin Hartrichz|hello")
+check("surname beats first", resolved("Mordek Stonerose hi"), "Mordek Stonerose|hi")
 
-local near, d = ns.nearestName("Kelmnix Brite hello", people)
-check("nearest name", tostring(near) .. "|" .. tostring(d), "Gelmni Brightforge|2")
+local near, d = ns.nearestName("Erlminx Gold hello", people)
+check("nearest name", tostring(near) .. "|" .. tostring(d), "Orlmin Goldforge|2")
 
 check("target", tostring(ns.targetMessage("target hello")), "hello")
 check("ziel comma", tostring(ns.targetMessage("Ziel, hallo")), "hallo")
@@ -100,14 +141,14 @@ local function word(n)
     return table.concat(t)
 end
 for i = 1, 300 do varied[i] = word(math.random(4, 12)) .. " " .. word(math.random(4, 12)) end
-varied[#varied + 1] = "Croker Whiterose"
-crowd[#crowd + 1] = "Croker Whiterose"
+varied[#varied + 1] = "Mordek Stonerose"
+crowd[#crowd + 1] = "Mordek Stonerose"
 local start = os.clock()
-for _ = 1, 10 do ns.resolveName("Croker White Rose how are you doing today my friend", crowd) end
+for _ = 1, 10 do ns.resolveName("Mordek Stone Rose how are you doing today my friend", crowd) end
 local ms = (os.clock() - start) * 1000 / 10
 print(string.format("resolveName, 301 names of equal length: %.1f ms per send", ms))
 start = os.clock()
-for _ = 1, 10 do ns.resolveName("Croker White Rose how are you doing today my friend", varied) end
+for _ = 1, 10 do ns.resolveName("Mordek Stone Rose how are you doing today my friend", varied) end
 print(string.format("resolveName, 301 varied names: %.1f ms per send", (os.clock() - start) * 100))
 -- os.clock varies with the machine and its load: the bound only catches a
 -- blow-up (under 10 ms per send on a laptop), not a slower run

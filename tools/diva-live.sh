@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Records the microphone through a whole play session, then pairs each Diva
-# send with the stretch of audio where I said it, and lets me correct what I
-# really said, so speech recognizers can be compared on real play audio.
+# send with the stretch of audio where it was said, and lets you correct what
+# was really said, so speech recognizers can be compared on real play audio.
 # The sends come from Diva's log (BoDivaDB.log: opened = binding opened the
 # box, time = sent), which WoW writes to disk only on /reload or logout:
 # review after that.
@@ -18,9 +18,9 @@
 # seconds; stop is missing where the recording had no gap filling),
 # segments (stretches of speech, found once), and per send <time>.wav (the
 # clip), <time>.heard.txt (what dictation typed, Apple's result), <time>.txt
-# (what I said) or <time>.dropped, <time>.seg (start and end of what I
-# picked, seconds into the session).
-# testdata/ is not in git: it is my voice.
+# (what was said) or <time>.dropped, <time>.seg (start and end of the
+# picked stretch, seconds into the session).
+# testdata/ is not in git: it holds a recorded voice sample.
 set -euo pipefail
 if [ "${BASH_VERSINFO[0]}" -lt 4 ]; then
     echo "needs bash 4+ (macOS ships 3.2): run it through the dev shell, direnv exec . tools/diva-live.sh" >&2

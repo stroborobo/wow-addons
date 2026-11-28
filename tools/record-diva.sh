@@ -13,7 +13,7 @@
 # DIVA_MIC picks the microphone by name or index (default: the system input).
 #
 # Per sentence N: testdata/diva-audio/NN.wav and NN.txt (the text it was
-# recorded with). testdata/ is not in git: it is my voice.
+# recorded with). testdata/ is not in git: it holds a recorded voice sample.
 set -euo pipefail
 cd "$(dirname "$0")/.." # paths below are from the repo root, wherever it is started
 
