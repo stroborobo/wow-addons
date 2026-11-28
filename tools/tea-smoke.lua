@@ -1,6 +1,8 @@
 -- Tea against fake chat frames: channel names and levels on new lines, and
 -- the restore after /reload (old talk left out, the rest back with its age,
--- intro lines that every load prints again only once).
+-- intro lines that every load prints again only once), the guild roster
+-- throttle, and the cases where Tea must not trip (a failing restore, secret
+-- values, a message body that looks like a channel, BasicChatMods loaded).
 -- Usage: direnv exec . lua tools/tea-smoke.lua   (exit 0 ok, 1 failed)
 
 local stubs = dofile("tools/stubs.lua")
@@ -55,6 +57,10 @@ _G.CreateFrame = function()
 end
 local function fire(e, ...) teaFrame.fn(teaFrame, e, ...) end
 stubs.settings()
+_G.BoCore = {}
+assert(loadfile("src/Bo_Core/Settings.lua"))("Bo_Core", {})
+local errors = {}
+_G.geterrorhandler = function() return function(e) errors[#errors + 1] = e end end
 _G.C_AddOns = { IsAddOnLoaded = function() return false end }
 _G.C_FriendList = { ShowFriends = function() end, GetNumOnlineFriends = function() return 0 end }
 _G.C_Timer = { After = function() end }
@@ -63,6 +69,9 @@ _G.IsInGuild = function() return false end
 _G.GetNumGroupMembers = function() return 1 end
 _G.GetRaidRosterInfo = function() return "Bob-Realm", nil, 1, 40 end
 _G.UnitName = function() return "Paula" end
+_G.UnitIsPlayer = function() return true end
+_G.UnitIsFriend = function() return true end
+_G.GetNumGuildMembers = function() return 0 end
 _G.UnitLevel = function() return 25 end
 _G.Ambiguate = function(n) return (n:gsub("%-.*", "")) end
 _G.CHAT_PARTY_GET = "|Hchannel:PARTY|h[Party]|h %s: "
@@ -160,5 +169,88 @@ check("then each intro line once", count(general, "Hi from an addon"), 1)
 check("system intro once, despite its time", count(general, "Welcome"), 1)
 check("later print kept", count(general, "a later print"), 1)
 check("intro line seen once kept", count(general, "only this time"), 1)
+
+-- "Trade (...)" channels get their own short name
+local function fresh()
+    general.historyBuffer, talk.historyBuffer = buffer(), buffer()
+    load()
+end
+fresh()
+general:AddMessage("[2. Trade (Services) - City] |Hplayer:Bob-Realm:7:CHANNEL:2|h[Bob]|h: lfw", 1, 1, 1, 1, nil, nil, "CHAT_MSG_CHANNEL")
+check("trade (services) short", general:newest().message, "[T/S] |Hplayer:Bob-Realm:7:CHANNEL:2|h[40:Bob]|h: lfw")
+
+-- a message body that looks like a channel or a name stays as typed
+general:AddMessage("[2. Trade - City] |Hplayer:Bob-Realm:7:CHANNEL:2|h[Bob]|h: [Party] [1. foo]", 1, 1, 1, 1, nil, nil, "CHAT_MSG_CHANNEL")
+check("body left as typed", general:newest().message,
+    "[Tr] |Hplayer:Bob-Realm:7:CHANNEL:2|h[40:Bob]|h: [Party] [1. foo]")
+general:AddMessage("[2. Trade - City] Bob: no link", 1, 1, 1, 1, nil, nil, "CHAT_MSG_CHANNEL")
+check("line without sender link rewritten whole", general:newest().message, "[Tr] Bob: no link")
+
+-- a failing AddMessage during restore must not leave later lines unrewritten
+talk:AddMessage("boom", 1, 1, 1, 1, nil, nil, "CHAT_MSG_SAY")
+talk:AddMessage("fine", 1, 1, 1, 1, nil, nil, "CHAT_MSG_SAY")
+fire("PLAYER_LOGOUT")
+now, clock = now + 10, clock + 10
+local addMessage = talk.AddMessage
+function talk:AddMessage(m, ...)
+    if m == "boom" then error("boom in AddMessage") end
+    return addMessage(self, m, ...)
+end
+fresh()
+check("failed restore line reported", #errors == 1 and errors[1]:find("boom in AddMessage", 1, true) ~= nil, true)
+check("restore goes on after the failure", texts(talk), "fine")
+general:AddMessage("[2. Trade - City] |Hplayer:Bob-Realm:7:CHANNEL:2|h[Bob]|h: wts", 1, 1, 1, 1, nil, nil, "CHAT_MSG_CHANNEL")
+check("line after a failed restore still rewritten", general:newest().message,
+    "[Tr] |Hplayer:Bob-Realm:7:CHANNEL:2|h[40:Bob]|h: wts")
+talk.AddMessage = addMessage
+
+-- a secret result of UnitIsPlayer is not used; a plain one is
+_G.issecretvalue = function(v) return v == "SECRET" end
+fresh()
+_G.UnitName = function() return "Sly" end
+fire("PLAYER_TARGET_CHANGED")
+_G.UnitName = function() return "Tia" end
+_G.UnitIsPlayer = function() return "SECRET" end
+fire("PLAYER_TARGET_CHANGED")
+_G.UnitIsPlayer = function() return true end
+_G.UnitName = function() return "Paula" end
+_G.issecretvalue = nil
+general:AddMessage("|Hplayer:Sly-Realm:1|h[Sly]|h says: a |Hplayer:Tia-Realm:2|h[Tia]|h", 1, 1, 1)
+general:AddMessage("|Hplayer:Tia-Realm:2|h[Tia]|h says: b", 1, 1, 1)
+check("level of a plain unit shown", general.historyBuffer.list[2].message:find("[25:Sly]", 1, true) ~= nil, true)
+check("secret unit not learned", general:newest().message, "|Hplayer:Tia-Realm:2|h[Tia]|h says: b")
+
+-- guild roster events: one loop now, a trailing one after the wait
+local loops, timers = 0, {}
+_G.GetNumGuildMembers = function() loops = loops + 1; return 0 end
+_G.C_Timer = { After = function(d, fn) timers[#timers + 1] = { d = d, fn = fn } end }
+fresh()
+loops, timers = 0, {}
+fire("GUILD_ROSTER_UPDATE")
+check("first roster event runs the loop", loops, 1)
+clock = clock + 3
+fire("GUILD_ROSTER_UPDATE")
+fire("GUILD_ROSTER_UPDATE")
+check("roster events within 10 s wait", loops, 1)
+check("one trailing run for them, after the rest of the 10 s", #timers == 1 and timers[1].d, 7)
+clock = clock + 7
+timers[1].fn()
+check("trailing run loops once", loops, 2)
+fire("GUILD_ROSTER_UPDATE")
+check("then the throttle starts again", loops == 2 and #timers, 2)
+
+-- BasicChatMods loaded: Tea stays off, says so, and drops the saved chat
+local printed
+_G.print = function(m) printed = m end
+_G.C_AddOns.IsAddOnLoaded = function(n) return n == "BasicChatMods" end
+general.font = nil
+TeaChatDB.saved = { at = now, frames = {} }
+fresh()
+general:AddMessage("[2. Trade - City] |Hplayer:Bob-Realm:7:CHANNEL:2|h[Bob]|h: wts", 1, 1, 1, 1, nil, nil, "CHAT_MSG_CHANNEL")
+check("BasicChatMods: font untouched", general.font, nil)
+check("BasicChatMods: lines not rewritten", general:newest().message,
+    "[2. Trade - City] |Hplayer:Bob-Realm:7:CHANNEL:2|h[Bob]|h: wts")
+check("BasicChatMods: says so", printed ~= nil and printed:find("BasicChatMods", 1, true) ~= nil, true)
+check("BasicChatMods: saved chat dropped", TeaChatDB.saved, nil)
 
 finish()

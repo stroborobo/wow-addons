@@ -1,5 +1,4 @@
--- Tea: the chat the way Bo reads it. Takes over what Bo used of
--- BasicChatMods:
+-- Tea: a tidier chat. Takes over what it needs of BasicChatMods:
 --   - font face and outline; each window keeps its own size
 --   - short channel names ([T], [P], [2])
 --   - the level in front of player names (Blizzard colors them by class),
@@ -19,11 +18,13 @@ local SAVE_MAX = 500         -- lines per window
 local MAX_LINES = 1000       -- lines a window keeps (Blizzard: 128)
 local COMBAT_LOG = 2
 local INTRO_WINDOW = 5       -- seconds after PLAYER_LOGIN in which addons greet
+local GUILD_THROTTLE = 10    -- seconds between two walks of the guild roster
 -- Lines that count as intro besides addon prints and the guild MOTD (those
 -- two come without an event): Blizzard's system lines, the welcome among them.
 local INTRO_EVENTS = { CHAT_MSG_SYSTEM = true }
 
--- The message types in Bo's Talk window; old lines of these are noise.
+-- The message types of conversation (say, whispers, group chat), as opposed to
+-- channels, system and loot lines; old lines of these are noise.
 local TALK = {
     CHAT_MSG_SAY = true, CHAT_MSG_EMOTE = true, CHAT_MSG_TEXT_EMOTE = true,
     CHAT_MSG_YELL = true, CHAT_MSG_WHISPER = true, CHAT_MSG_WHISPER_INFORM = true,
@@ -82,7 +83,9 @@ end
 
 -- A star marks who leads (party, raid, instance, the guild's officers), an
 -- exclamation mark the raid warning. Order matters: the leader and warning
--- forms before the plain ones, the numbered catch-all last.
+-- forms before the plain ones, the numbered catch-all last. The patterns match
+-- the English channel names only; on another locale a channel falls through to
+-- the numbered form ([2]).
 local CHANNELS = {
     { "%[%d+%. General[^%]]*%]", "[Gen]" },
     { "%[%d+%. Trade %([^%]]*%]", "[T/S]" },
@@ -122,7 +125,8 @@ local function learn(name, level)
 end
 
 local function learnUnit(unit)
-    if not (UnitIsPlayer(unit) and UnitIsFriend("player", unit)) then return end
+    local isPlayer, isFriend = UnitIsPlayer(unit), UnitIsFriend("player", unit)
+    if issecret(isPlayer) or issecret(isFriend) or not (isPlayer and isFriend) then return end
     local name, realm = UnitName(unit)
     if issecret(name) or issecret(realm) then return end
     if realm and realm ~= "" then name = name .. "-" .. realm end
@@ -140,6 +144,25 @@ local function learnGuild()
     for i = 1, GetNumGuildMembers() do
         local name, _, _, level = GetGuildRosterInfo(i)
         learn(name, level)
+    end
+end
+
+-- The game fires GUILD_ROSTER_UPDATE in bursts and the loop walks the whole
+-- guild: at most one run per GUILD_THROTTLE seconds, and a trailing run so the
+-- last update is not lost.
+local lastGuildRun, guildRunPending = -math.huge, false
+local function learnGuildThrottled()
+    local wait = lastGuildRun + GUILD_THROTTLE - GetTime()
+    if wait <= 0 then
+        lastGuildRun = GetTime()
+        learnGuild()
+    elseif not guildRunPending then
+        guildRunPending = true
+        C_Timer.After(wait, function()
+            guildRunPending = false
+            lastGuildRun = GetTime()
+            learnGuild()
+        end)
     end
 end
 
@@ -177,6 +200,15 @@ end
 
 -- Rewriting each new line -------------------------------------------------------
 
+-- Only what comes before the message body, up to the end of the sender's
+-- link, is rewritten: "[Party]" or "[1. foo]" typed by a player stays as
+-- typed. A line without a sender link has no body to protect.
+local function rewrite(text, newcomer)
+    local _, stop = text:find("|H[BN]*player:[^|]*|h%[[^%]]+%]|h")
+    stop = stop or #text
+    return playerLevels(shortChannels(text:sub(1, stop)), newcomer) .. text:sub(stop + 1)
+end
+
 local restoring -- the time a restored line is from (GetTime() scale), while restoring
 
 local function onPush(_, entry)
@@ -189,7 +221,7 @@ local function onPush(_, entry)
     local text = entry.message
     if type(text) ~= "string" or issecret(text) then return end
     local flag = senderFlag(entry.extraData)
-    entry.message = playerLevels(shortChannels(text), not issecret(flag) and flag == "NEWCOMER")
+    entry.message = rewrite(text, not issecret(flag) and flag == "NEWCOMER")
 end
 
 -- Copy window ---------------------------------------------------------------------
@@ -338,12 +370,15 @@ local function restore()
                 local age = now - l.t
                 if not (TALK[l.e] and age > TALK_MAX_AGE) then
                     restoring = clock - age
-                    cf:AddMessage(l.m, l.r, l.g, l.b, nil, nil, nil, l.e)
+                    -- restoring must not outlive a failing AddMessage, or
+                    -- every later line would skip its rewrite
+                    local ok, err = pcall(cf.AddMessage, cf, l.m, l.r, l.g, l.b, nil, nil, nil, l.e)
+                    restoring = nil
+                    if not ok then geterrorhandler()(err) end
                 end
             end
         end
     end
-    restoring = nil
 end
 
 -- Setup ------------------------------------------------------------------------------
@@ -370,20 +405,6 @@ local function setup(cf)
     end
 end
 
--- Options → AddOns → Bo's stuff: one shared page, a section per addon. The
--- first of Bo's addons to load creates it, the others find it in
--- BoStuffSettings. The same few lines are in each of Bo's addons; they share
--- no library.
-local function settingsSection(name)
-    if not BoStuffSettings then
-        local category, layout = Settings.RegisterVerticalLayoutCategory("Bo's stuff")
-        Settings.RegisterAddOnCategory(category)
-        BoStuffSettings = { category = category, layout = layout }
-    end
-    BoStuffSettings.layout:AddInitializer(CreateSettingsListSectionHeaderInitializer(name))
-    return BoStuffSettings.category, BoStuffSettings.layout
-end
-
 local function dropdown(category, key, label, choices, default, tooltip)
     local setting = Settings.RegisterProxySetting(category, "BoTea_" .. key, Settings.VarType.String,
         label, default,
@@ -400,7 +421,7 @@ local function dropdown(category, key, label, choices, default, tooltip)
 end
 
 local function settings()
-    local category = settingsSection("Tea")
+    local category = BoCore.settingsSection("Tea")
     dropdown(category, "font", "Chat font", FONTS, DEFAULT_FONT,
         "Font of every chat window; each window keeps its own size.")
     dropdown(category, "outline", "Chat outline", OUTLINES, DEFAULT_OUTLINE,
@@ -438,7 +459,7 @@ frame:SetScript("OnEvent", function(_, event, name)
     frame:SetScript("OnEvent", function(_, e)
         if e == "PLAYER_LOGOUT" then save()
         elseif e == "GROUP_ROSTER_UPDATE" then learnGroup()
-        elseif e == "GUILD_ROSTER_UPDATE" then learnGuild()
+        elseif e == "GUILD_ROSTER_UPDATE" then learnGuildThrottled()
         elseif e == "FRIENDLIST_UPDATE" then learnFriends()
         elseif e == "PLAYER_TARGET_CHANGED" then learnUnit("target")
         elseif e == "UPDATE_MOUSEOVER_UNIT" then learnUnit("mouseover")

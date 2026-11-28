@@ -6,6 +6,7 @@
 ## Author: Bo
 ## X-License: ISC
 ## X-Website: https://github.com/stroborobo/wow-addons
+## Dependencies: Bo_Core
 ## SavedVariables: TeaDB
 ## SavedVariablesPerCharacter: TeaChatDB
 Tea.lua
