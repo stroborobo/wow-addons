@@ -6,10 +6,11 @@
 --
 -- The game tells only through a recipe's requirements: a recipe that needs a
 -- station reports `met` while one is in range, also with the window closed
--- and right after login (Probe, 14 Nov). So the addon keeps one recipe per
--- station and checks them once a second. IsNearProfessionSpellFocus would be
--- shorter but flaps at the edge of the range; spell usability, tooltip and
--- soft interact never showed a station (same probe).
+-- and right after login (seen with a probe in the game). So the addon keeps
+-- one recipe per station and checks them once a second.
+-- IsNearProfessionSpellFocus would be shorter but flaps at the edge of the
+-- range; spell usability, tooltip and soft interact never showed a station
+-- (same probe).
 --
 -- The bar can be dragged while unlocked ("/nearby unlock", "/nearby lock");
 -- where it ends up is still being tried out, so it isn't fixed in the code.
@@ -60,48 +61,25 @@ local STATIONS = {
     ["Fermenter"]       = { icon = FERMENTER, label = "Fermenter", use = { "Alchemy" } },
 }
 
--- Options → AddOns → Bo's stuff: one shared page, a section per addon. The
--- first of Bo's addons to load creates it, the others find it in
--- BoStuffSettings. The same few lines are in each of Bo's addons; they share
--- no library. An addon that outgrows its section gets its own subpage.
-local function settingsSection(name)
-    if not BoStuffSettings then
-        local category, layout = Settings.RegisterVerticalLayoutCategory("Bo's stuff")
-        Settings.RegisterAddOnCategory(category)
-        BoStuffSettings = { category = category, layout = layout }
-    end
-    BoStuffSettings.layout:AddInitializer(CreateSettingsListSectionHeaderInitializer(name))
-    return BoStuffSettings.category, BoStuffSettings.layout
-end
-
--- Saves only what differs from the default: an untouched setting stays nil,
--- so a changed default still reaches it. Values equal to the default (which
--- Settings.RegisterAddOnSetting used to write on its own) are dropped.
-local function booleanSetting(category, variable, key, tbl, name, default)
-    if tbl[key] == default then tbl[key] = nil end
-    local function get()
-        if tbl[key] == nil then return default end
-        return tbl[key]
-    end
-    local function set(value)
-        if value == default then tbl[key] = nil else tbl[key] = value end
-    end
-    return Settings.RegisterProxySetting(category, variable, Settings.VarType.Boolean, name, default, get, set)
-end
-
 local TSU = C_TradeSkillUI
-local db          -- BoNearbyDB: { stations = {name -> recipe ID}, point = {...} }
+local db          -- BoNearbyDB: { stations = {name -> recipe ID}, point = {...} or nil: default place }
 local lastSeen = {} -- station name -> GetTime() of the last check that found it in range
+local scanned = {}  -- recipe IDs collect() has read; a recipe's requirements don't change
 local unlocked = false
 
 local function collect()
     local ok, ids = pcall(TSU.GetAllRecipeIDs or TSU.GetFilteredRecipeIDs)
     if not ok or type(ids) ~= "table" then return end
     for _, id in ipairs(ids) do
-        local okR, reqs = pcall(TSU.GetRecipeRequirements, id)
-        for _, r in ipairs(okR and reqs or {}) do
-            if r.type == Enum.RecipeRequirementType.SpellFocus and not db.stations[r.name] then
-                db.stations[r.name] = id
+        if not scanned[id] then
+            local okR, reqs = pcall(TSU.GetRecipeRequirements, id)
+            if okR and type(reqs) == "table" then
+                scanned[id] = true
+                for _, r in ipairs(reqs) do
+                    if r.type == Enum.RecipeRequirementType.SpellFocus and not db.stations[r.name] then
+                        db.stations[r.name] = id
+                    end
+                end
             end
         end
     end
@@ -126,7 +104,8 @@ local function readProfessions()
 end
 
 -- Whether this character has a use for the station. An empty profession
--- list (the call untested on Forever) counts as yes: showing too much
+-- list (GetProfessions is in the UI source for this client but untested
+-- in the game) counts as yes: showing too much
 -- beats an empty bar.
 local function useful(info)
     if not info or next(own) == nil then return true end
@@ -188,7 +167,12 @@ local function check()
     local shown = {}
     if db.enabled == false then return render(shown) end
     local byLabel = {} -- Anvil and Black Anvil in range show one Anvil
-    for name, id in pairs(db.stations) do
+    -- sorted, so of two stations with one label the same one wins every tick
+    local names = {}
+    for name in pairs(db.stations) do names[#names + 1] = name end
+    table.sort(names)
+    for _, name in ipairs(names) do
+        local id = db.stations[name]
         local info = STATIONS[name]
         if useful(info) then
             if met(name, id) then lastSeen[name] = now end
@@ -204,6 +188,20 @@ local function check()
         shown[1] = { name = "Unlocked", icon = 134400 } -- stand-in while unlocked and empty
     end
     render(shown)
+end
+
+local ticker
+local loggedIn = false
+-- The poll runs only while the addon is on.
+local function sync()
+    local on = db.enabled ~= false
+    if on and loggedIn and not ticker then
+        ticker = C_Timer.NewTicker(POLL, check)
+    elseif not on and ticker then
+        ticker:Cancel()
+        ticker = nil
+    end
+    check()
 end
 
 local function setUnlocked(on)
@@ -222,9 +220,9 @@ end
 
 -- Options → AddOns → Nearby: on/off, movable, position reset.
 local function options()
-    local category, layout = settingsSection("Nearby")
-    local enabled = booleanSetting(category, "BoNearby_enabled", "enabled", db, "Enabled", true)
-    enabled:SetValueChangedCallback(function() check() end)
+    local category, layout = BoCore.settingsSection("Nearby")
+    local enabled = BoCore.booleanSetting(category, "BoNearby_enabled", "enabled", db, "Enabled", true)
+    enabled:SetValueChangedCallback(sync)
     Settings.CreateCheckbox(category, enabled, "Shows which crafting stations of your professions are in range.")
     -- not saved: the bar is locked again after every login
     local movable = Settings.RegisterProxySetting(category, "BoNearby_movable", Settings.VarType.Boolean,
@@ -234,7 +232,7 @@ local function options()
         db.point = nil
         place()
     end, "Moves the bar back to its default place at the top right.", true))
-    end
+end
 
 SLASH_BONEARBY1 = "/nearby"
 SlashCmdList.BONEARBY = function(msg)
@@ -266,9 +264,10 @@ frame:SetScript("OnEvent", function(_, event, addon)
     elseif not db then
         return
     elseif event == "PLAYER_LOGIN" then
-        readProfessions()
-        collect()
-        C_Timer.NewTicker(POLL, check)
+        loggedIn = true
+        sync() -- first, so a failing call below can't keep the bar from polling
+        pcall(readProfessions)
+        pcall(collect)
     elseif event == "SKILL_LINES_CHANGED" then
         readProfessions()
     else
