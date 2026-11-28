@@ -284,20 +284,19 @@ local function newRow(content)
     b:SetScript("OnLeave", GameTooltip_Hide)
     b:HookScript("PostClick", postClick)
     b:HookScript("PreClick", notePress)
-    -- The remove button: an ordinary button, one column right of every
-    -- row, in Blizzard's square icon button frame with a gold X.
-    local x = CreateFrame("Button", nil, content)
+    -- The remove button, one column right of every row: Blizzard's square
+    -- icon button (the auction house's favourites button) with the red X
+    -- Blizzard's own frames use. Both are art this client ships; an atlas
+    -- tried before showed no frame in game.
+    local x = CreateFrame("Button", nil, content, "SquareIconButtonTemplate")
     x:SetSize(X_SIZE, X_SIZE)
-    x:SetNormalAtlas("common-button-tertiary-square-normal-c60")
-    x:SetHighlightAtlas("common-button-tertiary-square-hover-c60")
-    x:SetPushedAtlas("common-button-tertiary-square-pressed-c60")
-    x.icon = x:CreateTexture(nil, "OVERLAY")
-    x.icon:SetAtlas("uitools-icon-minus") -- despite its name, an X
-    x.icon:SetSize(12, 12)
-    x.icon:SetPoint("CENTER")
-    x.icon:SetVertexColor(NORMAL_FONT_COLOR:GetRGB())
-    x:SetScript("OnMouseDown", function(self) self.icon:SetPoint("CENTER", 1, -1) end)
-    x:SetScript("OnMouseUp", function(self) self.icon:SetPoint("CENTER") end)
+    x:SetAtlas("common-icon-redx")
+    x.Icon:SetSize(14, 14)
+    -- The template sets the icon one pixel left of centre (for older art)
+    -- and moves it there on every release; this frame art is centred.
+    x.Icon:SetPoint("CENTER")
+    x:SetScript("OnMouseDown", function(self) self.Icon:SetPoint("CENTER", 1, -1) end)
+    x:SetScript("OnMouseUp", function(self) self.Icon:SetPoint("CENTER") end)
     x:SetScript("OnClick", function()
         if b.row and not InCombatLockdown() then ns.forgetDisenchant(b.row.id) end
     end)
@@ -644,12 +643,13 @@ local events = CreateFrame("Frame")
 events:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 events:RegisterEvent("CHAT_MSG_LOOT")
 events:RegisterEvent("SKILL_LINES_CHANGED")
+events:RegisterEvent("UI_ERROR_MESSAGE")
 events:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 events:RegisterUnitEvent("UNIT_SPELLCAST_START", "player")
 events:RegisterUnitEvent("UNIT_SPELLCAST_STOP", "player")
 events:RegisterUnitEvent("UNIT_SPELLCAST_FAILED", "player")
 events:RegisterUnitEvent("UNIT_SPELLCAST_INTERRUPTED", "player")
-events:SetScript("OnEvent", function(_, event, a, _, c)
+events:SetScript("OnEvent", function(_, event, a, b, c)
     if event == "UNIT_SPELLCAST_SUCCEEDED" then
         if c == SPELL then
             castAt = GetTime()
@@ -678,6 +678,14 @@ events:SetScript("OnEvent", function(_, event, a, _, c)
         requestRefresh()
     elseif event == "GET_ITEM_INFO_RECEIVED" then
         requestRefresh()
+    elseif event == "UI_ERROR_MESSAGE" then
+        -- (errorType, message): a refusal right after a press on a row
+        -- belongs to that row's item. A refusal for too low a skill has
+        -- its own text and teaches nothing.
+        local refusal = b == ERR_CANT_BE_DISENCHANTED or b == SPELL_FAILED_CANT_BE_DISENCHANTED
+        if refusal and pressed and pressedAt and GetTime() - pressedAt < 1 then
+            ns.refuseDisenchant(pressed.id)
+        end
     elseif event == "SKILL_LINES_CHANGED" then
         if frame and frame:IsShown() then updateRankBar(frame) end
     end
