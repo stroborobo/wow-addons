@@ -5,7 +5,7 @@
 local THROTTLE = 3        -- seconds between restore attempts
 local ZONING_GRACE = 10   -- seconds after a loading screen in which a lost pet counts as lost, not dismissed
 
-local state             -- BoFluffyDB[characterGUID]: { guid = petGUID|nil, dismissed = bool }
+local state             -- this character's entry: { guid = petGUID|nil, dismissed = bool }
 local current           -- pet GUID out right now, as of the last check
 local dismissIntent     -- set by the dismiss hooks before the pet vanishes
 local restoring         -- our own SummonPetByGUID call is running
@@ -27,35 +27,6 @@ local function canSummon()
         or UnitHasVehicleUI("player") or IsPossessBarVisible()
         or HasVehicleActionBar()
         or UnitCastingInfo("player") or UnitChannelInfo("player"))
-end
-
--- Options → AddOns → Bo's stuff: one shared page, a section per addon. The
--- first of Bo's addons to load creates it, the others find it in
--- BoStuffSettings. The same few lines are in each of Bo's addons; they share
--- no library. An addon that outgrows its section gets its own subpage.
-local function settingsSection(name)
-    if not BoStuffSettings then
-        local category, layout = Settings.RegisterVerticalLayoutCategory("Bo's stuff")
-        Settings.RegisterAddOnCategory(category)
-        BoStuffSettings = { category = category, layout = layout }
-    end
-    BoStuffSettings.layout:AddInitializer(CreateSettingsListSectionHeaderInitializer(name))
-    return BoStuffSettings.category, BoStuffSettings.layout
-end
-
--- Saves only what differs from the default: an untouched setting stays nil,
--- so a changed default still reaches it. Values equal to the default (which
--- Settings.RegisterAddOnSetting used to write on its own) are dropped.
-local function booleanSetting(category, variable, key, tbl, name, default)
-    if tbl[key] == default then tbl[key] = nil end
-    local function get()
-        if tbl[key] == nil then return default end
-        return tbl[key]
-    end
-    local function set(value)
-        if value == default then tbl[key] = nil else tbl[key] = value end
-    end
-    return Settings.RegisterProxySetting(category, variable, Settings.VarType.Boolean, name, default, get, set)
 end
 
 local function check()
@@ -88,25 +59,23 @@ hooksecurefunc(C_PetJournal, "SummonPetByGUID", function(guid)
     if not restoring and guid and guid == current then dismissIntent = true end
 end)
 
--- Keyed by the character's GUID, not name and realm: Forever's UnitName gives
--- only the first name, and GetRealmName is empty early in the login, which
--- split one character into "Gelmni-" and "Gelmni-<realm>". The old entry
--- moves over once, the one with the full realm first. Stays nil until the
--- character has a GUID.
-local function loadState()
-    local guid = UnitGUID("player")
-    if not guid then return end
-    if not BoFluffyDB[guid] then
-        local name = UnitName("player")
-        for _, old in ipairs({ name .. "-" .. GetRealmName(), name .. "-" }) do
-            if old ~= guid and type(BoFluffyDB[old]) == "table" then
-                BoFluffyDB[guid] = BoFluffyDB[guid] or BoFluffyDB[old]
-                BoFluffyDB[old] = nil
-            end
+-- BoFluffyDB: enabled (false when switched off, account-wide) and
+-- characters, one entry per character (BoCore.characterStore). The entries
+-- used to sit at the top level beside enabled, so every table found there
+-- is one and moves over once.
+local function moveCharacters(db)
+    db.characters = type(db.characters) == "table" and db.characters or {}
+    for key, value in pairs(db) do
+        if key ~= "characters" and type(value) == "table" then
+            db.characters[key] = db.characters[key] or value
+            db[key] = nil
         end
     end
-    BoFluffyDB[guid] = BoFluffyDB[guid] or { dismissed = false }
-    state = BoFluffyDB[guid]
+end
+
+-- Stays nil until the character has a GUID.
+local function loadState()
+    state = BoCore.characterStore(BoFluffyDB, "characters")
 end
 
 local f = CreateFrame("Frame")
@@ -118,14 +87,14 @@ f:RegisterEvent("PLAYER_STARTED_MOVING")
 f:SetScript("OnEvent", function(_, event, arg)
     if event == "ADDON_LOADED" then
         if arg ~= "Bo_Fluffy" then return end
-        BoFluffyDB = BoFluffyDB or {}
+        BoFluffyDB = type(BoFluffyDB) == "table" and BoFluffyDB or {}
+        moveCharacters(BoFluffyDB)
         loadState()
-        -- Options → AddOns → Fluffy; account-wide, next to the per-character keys
-        local category = settingsSection("Fluffy")
-        local enabled = booleanSetting(category, "BoFluffy_enabled", "enabled",
+        local category = BoCore.settingsSection("Fluffy")
+        local enabled = BoCore.booleanSetting(category, "BoFluffy_enabled", "enabled",
             BoFluffyDB, "Enabled", true)
         Settings.CreateCheckbox(category, enabled, "Brings back the companion pet you summoned last.")
-            elseif not state and (loadState() or not state) then
+    elseif not state and (loadState() or not state) then
         return
     elseif event == "PLAYER_ENTERING_WORLD" or event == "LOADING_SCREEN_DISABLED" then
         lastLoading = GetTime()

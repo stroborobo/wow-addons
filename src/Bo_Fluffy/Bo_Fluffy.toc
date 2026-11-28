@@ -6,5 +6,6 @@
 ## Author: Bo
 ## X-License: ISC
 ## X-Website: https://github.com/stroborobo/wow-addons
+## Dependencies: Bo_Core
 ## SavedVariables: BoFluffyDB
 Fluffy.lua
