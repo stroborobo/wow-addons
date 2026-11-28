@@ -6,9 +6,11 @@
 ## Author: Bo
 ## X-License: ISC
 ## X-Website: https://github.com/stroborobo/wow-addons
+## SavedVariables: BoCoreDB
 Core.lua
 Panel.lua
 List.lua
 Settings.lua
+Counts.lua
 Store.lua
 Macros.lua

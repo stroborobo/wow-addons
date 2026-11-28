@@ -60,10 +60,12 @@ Test commands run from the repo root in the dev shell (see Setup);
     to the time left.
 - **Core**: shared code for the other addons: windows as UI panels
   (`BoCore.panel`), scroll lists for the controller (`BoCore.scrollList`),
-  the Bo's stuff options page. Kept small: a bug here breaks every addon on
-  it.
+  the Bo's stuff options page, item counts that stay readable on any icon
+  (`BoCore.countText`, used by Zap). Kept small: a bug here breaks every
+  addon on it.
   - Changes on its own: nothing.
-  - Open: nothing to open, a library.
+  - Open: Options → AddOns → Bo's stuff → All addons: larger item counts,
+    a dark plate behind them (on by default).
 - **Diva**: chat by voice and controller. macOS dictation types into the
   chat box; Diva picks the channel from a keyword at the start when the
   message is sent. Keywords and "cancel" apply only to a box opened with
