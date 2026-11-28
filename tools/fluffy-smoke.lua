@@ -30,7 +30,7 @@ _G.C_PetJournal = {
 }
 local GUID = "Player-1-000000AA"
 _G.UnitGUID = function() return GUID end
-_G.UnitName = function() return "Paula" end
+_G.UnitName = function() return "Player" end
 _G.GetRealmName = function() return "Realm" end
 
 for _, f in ipairs({ "Core.lua", "Settings.lua", "Store.lua" }) do
@@ -40,16 +40,16 @@ end
 _G.BoFluffyDB = {
     enabled = true,
     ["Player-1-000000BB"] = { guid = "pet-other", dismissed = true },
-    ["Paula-Realm"] = { guid = "pet-1", dismissed = false },
+    ["Player-Realm"] = { guid = "pet-1", dismissed = false },
 }
 assert(loadfile("src/Bo_Fluffy/Fluffy.lua"))("Bo_Fluffy", {})
 fire("ADDON_LOADED", "Bo_Fluffy")
 
 local db = BoFluffyDB
 check("another character's entry moved into the section", db.characters["Player-1-000000BB"].guid, "pet-other")
-check("nothing but settings left at the top", db["Player-1-000000BB"] == nil and db["Paula-Realm"] == nil, true)
+check("nothing but settings left at the top", db["Player-1-000000BB"] == nil and db["Player-Realm"] == nil, true)
 check("the old name key became this character's entry", db.characters[GUID].guid, "pet-1")
-check("and is gone", db.characters["Paula-Realm"], nil)
+check("and is gone", db.characters["Player-Realm"], nil)
 check("a setting equal to its default is not kept", db.enabled, nil)
 
 local function companionUpdate() fire("COMPANION_UPDATE", "CRITTER"); clock.advance(1) end

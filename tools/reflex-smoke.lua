@@ -13,8 +13,8 @@ C_Minimap={GetNumTrackingTypes=function() return #tracking end, GetTrackingInfo=
   SetTracking=function(i,v) tracking[i].active=v end}
 local guid="Player-1"
 function UnitGUID() return guid end; function UnitIsDeadOrGhost() return dead end
-BoQuartermasterDB={tracking={["Player-1"]={["Find Minerals"]=true,name="Paula"}}}
-function UnitName() return "Paula" end; function GetRealmName() return "Realm" end
+BoQuartermasterDB={tracking={["Player-1"]={["Find Minerals"]=true,name="Player"}}}
+function UnitName() return "Player" end; function GetRealmName() return "Realm" end
 local settings=stubs.settings()
 for _,f in ipairs{"Core.lua","Settings.lua","Store.lua"} do assert(loadfile("src/Bo_Core/"..f))("Bo_Core",{}) end
 local ns={}

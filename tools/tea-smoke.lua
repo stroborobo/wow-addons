@@ -68,7 +68,7 @@ _G.C_CVar = { GetCVar = function() return "%H:%M " end }
 _G.IsInGuild = function() return false end
 _G.GetNumGroupMembers = function() return 1 end
 _G.GetRaidRosterInfo = function() return "Bob-Realm", nil, 1, 40 end
-_G.UnitName = function() return "Paula" end
+_G.UnitName = function() return "Player" end
 _G.UnitIsPlayer = function() return true end
 _G.UnitIsFriend = function() return true end
 _G.GetNumGuildMembers = function() return 0 end
@@ -213,7 +213,7 @@ _G.UnitName = function() return "Tia" end
 _G.UnitIsPlayer = function() return "SECRET" end
 fire("PLAYER_TARGET_CHANGED")
 _G.UnitIsPlayer = function() return true end
-_G.UnitName = function() return "Paula" end
+_G.UnitName = function() return "Player" end
 _G.issecretvalue = nil
 general:AddMessage("|Hplayer:Sly-Realm:1|h[Sly]|h says: a |Hplayer:Tia-Realm:2|h[Tia]|h", 1, 1, 1)
 general:AddMessage("|Hplayer:Tia-Realm:2|h[Tia]|h says: b", 1, 1, 1)
