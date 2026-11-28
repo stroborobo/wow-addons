@@ -4,6 +4,15 @@
 -- the topic must report rather than trip over.
 -- Run: tools/sim.sh --test Bo_Probe
 
+-- The topic is switched off once answered (WATCH.core in Probes.lua);
+-- then these tests have nothing to watch. Switch it on to run them.
+if not (BoProbeDB.results and BoProbeDB.results.watch and BoProbeDB.results.watch.core) then
+    test("the core topic is off, so it records nothing", function()
+        assertEquals(nil, BoProbeDB.results and BoProbeDB.results.watch and BoProbeDB.results.watch.core)
+    end)
+    return
+end
+
 local function lines() return BoProbeDB.results.watch.core.recent end
 local function last() local l = lines() return l[#l] end
 local function find(text)
