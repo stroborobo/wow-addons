@@ -661,6 +661,7 @@ local WATCH = {
     rankbar = false,   -- the disenchant window's skill bar didn't show (answered 27 Nov)
     deskill = true,    -- which disenchants still raise Enchanting, by item level
     craft = false,     -- why 0C Weapon offered no stone to craft: the reagent bag (answered 27 Nov)
+    core = true,       -- Core's shared store, macros and combat answers after the review
 }
 local WATCH_MAX = 200
 local WELL_FED_ICONS = { [136000] = true, [133943] = true }
@@ -704,6 +705,51 @@ local function reflexRemembered()
     for name in pairs(names) do list[#list + 1] = name end
     table.sort(list)
     return table.concat(list, ", ")
+end
+
+-- For the core topic, from before any probe runs (probes start at
+-- PLAYER_LOGIN): how many macros the client reports at each step of the
+-- login, and every Lua error since this file loaded. Probe loads before
+-- Quartermaster, Rally and Zap, so their load errors land here; an error in
+-- Core itself shows as BoCore's functions missing.
+local early = { login = {}, errors = {} }
+do
+    local MAX = 30
+    local function macrosNow(what)
+        if #early.login >= MAX then return end
+        local account, character = GetNumMacros()
+        early.login[#early.login + 1] = string.format("%.2f %s: account %d, character %d, macrosLoaded %s",
+            GetTime(), what, account, character, tostring(BoCore and BoCore.macrosLoaded and BoCore.macrosLoaded()))
+    end
+    local frame = CreateFrame("Frame")
+    for _, event in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "UPDATE_MACROS", "PLAYER_ENTERING_WORLD",
+        "SPELLS_CHANGED" }) do
+        frame:RegisterEvent(event)
+    end
+    local seen = {}
+    frame:SetScript("OnEvent", function(self, event, name)
+        if event == "ADDON_LOADED" then
+            if type(name) == "string" and name:find("^Bo_") then macrosNow(event .. " " .. name) end
+            return
+        end
+        seen[event] = (seen[event] or 0) + 1
+        if seen[event] <= 3 then macrosNow(event) end
+        if event == "PLAYER_ENTERING_WORLD" then
+            self:UnregisterEvent("ADDON_LOADED")
+            for _, delay in ipairs({ 1, 3, 10 }) do
+                C_Timer.After(delay, function() macrosNow("+" .. delay .. " s") end)
+            end
+            C_Timer.After(11, function() self:UnregisterAllEvents() end)
+        end
+    end)
+    -- Passes every error on to the handler that was there, so nothing an
+    -- error does in the game changes.
+    local previous = geterrorhandler()
+    seterrorhandler(function(err, ...)
+        local text = tostring(err):sub(1, 400)
+        if early.sink then early.sink(text) elseif #early.errors < MAX then early.errors[#early.errors + 1] = text end
+        return previous(err, ...)
+    end)
 end
 
 local watching = false
@@ -1027,6 +1073,116 @@ ns.add("watch", function()
         end, "player")
     end
 
+    if WATCH.core then
+        -- Review step 2 moved per-character data and macro writing into
+        -- Core. Logged here so Bo only has to play: what loaded, what the
+        -- login looked like, every macro that appears, changes or exists
+        -- twice, old store keys left behind, and what the windows did in
+        -- combat.
+        local log = topic("core")
+        for _, line in ipairs(early.login) do log("login", line) end
+        for _, text in ipairs(early.errors) do log("error at load", text) end
+        early.errors = {}
+        early.sink = function(text) log("error", text) end
+
+        local loaded = {}
+        for _, addon in ipairs({ "Bo_Core", "Bo_Quartermaster", "Bo_Rally", "Bo_Zap" }) do
+            loaded[#loaded + 1] = addon .. " " .. tostring(C_AddOns.IsAddOnLoaded(addon))
+        end
+        local core = {}
+        for _, name in ipairs({ "panel", "scrollList", "clipRows", "settingsSection", "booleanSetting",
+            "characterStore", "ensureMacro", "macrosLoaded" }) do
+            if type(BoCore) ~= "table" or type(BoCore[name]) ~= "function" then core[#core + 1] = name end
+        end
+        log("loaded", table.concat(loaded, ", "),
+            "BoCore missing: " .. (#core == 0 and "nothing" or table.concat(core, " ")),
+            "slash: /qm " .. tostring(SlashCmdList.BOQUARTERMASTER ~= nil) .. " /zap " .. tostring(SlashCmdList.BOZAP ~= nil))
+
+        -- Per-character sections: this character's GUID key, and keys that
+        -- are no GUID (old name-realm ones that should have moved).
+        local guid = UnitGUID("player")
+        for _, section in ipairs({ "weapons", "lastItem" }) do
+            local entries = type(BoQuartermasterDB) == "table" and BoQuartermasterDB[section]
+            local old = {}
+            if type(entries) == "table" then
+                for key in pairs(entries) do
+                    if type(key) ~= "string" or not key:find("^Player%-") then old[#old + 1] = tostring(key) end
+                end
+            end
+            table.sort(old)
+            log("store", section, "mine " .. tostring(type(entries) == "table" and entries[guid] ~= nil),
+                "old keys: " .. (#old == 0 and "none" or table.concat(old, " ")))
+        end
+
+        -- Every macro by slot: a name twice is a duplicate, whoever made it.
+        local function snapshot()
+            local account, character = GetNumMacros()
+            local macros, count = {}, {}
+            local base = Constants.MacroConsts.MAX_ACCOUNT_MACROS
+            local function add(index)
+                local name, icon, body = GetMacroInfo(index)
+                if name then
+                    macros[index] = { name = name, icon = icon, body = body or "" }
+                    count[name] = (count[name] or 0) + 1
+                end
+            end
+            for index = 1, account do add(index) end
+            for index = base + 1, base + character do add(index) end
+            local twice = {}
+            for name, n in pairs(count) do
+                if n > 1 then twice[#twice + 1] = name .. " x" .. n end
+            end
+            table.sort(twice)
+            return macros, account, character, twice
+        end
+        local function short(body) return (body:gsub("\n", " | "):sub(1, 120)) end
+        local before, account, character, twice = snapshot()
+        log("macros", "account " .. account, "character " .. character,
+            "twice: " .. (#twice == 0 and "none" or table.concat(twice, ", ")))
+        on("UPDATE_MACROS", function()
+            local now, a, c, dup = snapshot()
+            local changes = {}
+            for index, m in pairs(now) do
+                local was = before[index]
+                if not was or was.name ~= m.name then
+                    changes[#changes + 1] = "new " .. index .. " " .. m.name .. " icon " .. tostring(m.icon) .. ": " .. short(m.body)
+                elseif was.body ~= m.body or was.icon ~= m.icon then
+                    changes[#changes + 1] = "changed " .. index .. " " .. m.name
+                        .. (was.icon ~= m.icon and (" icon " .. tostring(was.icon) .. " -> " .. tostring(m.icon)) or " icon kept")
+                        .. (was.body ~= m.body and (": " .. short(m.body)) or ", body kept")
+                end
+            end
+            for index, was in pairs(before) do
+                if not now[index] then changes[#changes + 1] = "gone " .. index .. " " .. was.name end
+            end
+            before = now
+            if #changes == 0 then return end
+            table.sort(changes)
+            log("macros", "account " .. a, "character " .. c, InCombatLockdown() and "combat" or "no combat",
+                "twice: " .. (#dup == 0 and "none" or table.concat(dup, ", ")), table.concat(changes, " ;; "))
+        end)
+
+        -- Combat: Zap's window closes when combat starts, Rally's stays; a
+        -- key pressed in combat only prints "...: not in combat".
+        local function windows()
+            local out = {}
+            for _, name in ipairs({ "BoZapFrame", "BoRallyFrame" }) do
+                local f = _G[name]
+                out[#out + 1] = name .. " " .. (f and (f:IsShown() and "shown" or "hidden") or "not built")
+            end
+            return table.concat(out, ", ")
+        end
+        on("PLAYER_REGEN_DISABLED", function()
+            local at = windows()
+            C_Timer.After(0.2, function() log("combat starts", "at the event: " .. at, "0.2 s later: " .. windows()) end)
+        end)
+        on("PLAYER_REGEN_ENABLED", function() log("combat ended", windows()) end)
+        hooksecurefunc(DEFAULT_CHAT_FRAME, "AddMessage", function(_, text)
+            if type(text) == "string" and text:find("not in combat", 1, true) then
+                log("chat", text, InCombatLockdown() and "combat" or "no combat", windows())
+            end
+        end)
+    end
     if WATCH.rankbar then
         local log = topic("rankbar")
         hooksecurefunc("ShowUIPanel", function(f)

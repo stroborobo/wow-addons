@@ -12,9 +12,14 @@ function CreateFrame()
     return {
         RegisterEvent = function() end,
         UnregisterAllEvents = function() end,
-        SetScript = function(_, _, f) onEvent = f end,
+        UnregisterEvent = function() end,
+        -- the first frame is Probe.lua's own: its handler starts the run
+        SetScript = function(_, _, f) onEvent = onEvent or f end,
     }
 end
+function GetNumMacros() return 0, 0 end
+function geterrorhandler() return function() end end
+function seterrorhandler() end
 C_Timer = {
     After = function(_, f) f() end,
     NewTicker = function() return { Cancel = function() end } end,

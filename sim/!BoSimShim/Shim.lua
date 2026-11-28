@@ -118,3 +118,9 @@ if C_StringUtil and C_StringUtil.CreateNumericRuleFormatter then
         end
     end
 end
+
+-- Engine constants the game has (Blizzard_MacroUI reads them) and the
+-- simulator lacks.
+Constants.MacroConsts = Constants.MacroConsts or {}
+Constants.MacroConsts.MAX_ACCOUNT_MACROS = Constants.MacroConsts.MAX_ACCOUNT_MACROS or 120
+Constants.MacroConsts.MAX_CHARACTER_MACROS = Constants.MacroConsts.MAX_CHARACTER_MACROS or 18
