@@ -270,7 +270,9 @@ local function showCopy(cf)
     for i = 1, cf:GetNumMessages() do
         local line = cf:GetMessageInfo(i)
         if type(line) == "string" and not issecret(line) then
-            lines[#lines + 1] = plain(copyFrame, line)
+            -- Some addons open a colour and never close it; in one shared
+            -- text that colour would run into every later line.
+            lines[#lines + 1] = plain(copyFrame, line) .. "|r"
         end
     end
     copyFrame.box:SetText(table.concat(lines, "\n"))
