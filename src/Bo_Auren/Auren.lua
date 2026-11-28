@@ -490,8 +490,8 @@ end
 
 -- The target's creature type as a round badge at the TargetFrame's top
 -- right corner. Creature type is secret for units that are neither player-
--- controlled nor in the group (SecretWhenUnitIdentityRestricted), so a
--- secret answer keeps the last state.
+-- controlled nor in the group (SecretWhenUnitIdentityRestricted); the badge
+-- hides then, since keeping it would show the previous target's type.
 local CREATURE = { -- English client: UnitCreatureType names
     Beast = { atlas = "WildBattlePet", color = { 1, 0.09, 0 } },
     Demon = { atlas = "DemonInvasion5", color = { 1, 1, 1 }, add = true },
@@ -503,10 +503,10 @@ local CREATURE = { -- English client: UnitCreatureType names
     Undead = { file = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8", color = { 0.83, 0.49, 0.36 } },
 }
 
--- The CREATURE entry of the target; false without one, nil while secret.
+-- The CREATURE entry of the target; false without one or while secret.
 local function creatureKind()
     local name = UnitExists("target") and UnitCreatureType("target")
-    if issecretvalue and issecretvalue(name) then return nil end
+    if issecretvalue and issecretvalue(name) then return false end
     return CREATURE[name or ""] or false
 end
 
@@ -536,7 +536,6 @@ local function creatureBadge()
     icon:SetDesaturated(true)
     local function update()
         local kind = creatureKind()
-        if kind == nil then return end
         badge:SetShown(kind and true or false)
         if not kind then return end
         if kind.atlas then icon:SetAtlas(kind.atlas) else icon:SetTexture(kind.file) end

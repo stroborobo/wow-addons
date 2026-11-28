@@ -1,7 +1,8 @@
 -- Auren outside the game: the missing-buff lists per class (an older rank of
 -- a known spell is not missing), the weapon enchant check (no weapon, fishing
 -- pole, off hand), a check that keeps its last state on an error or a secret
--- answer and asks again when combat ends, and the creature badge's secret guard.
+-- answer and asks again when combat ends, and the creature badge hiding on a
+-- secret type.
 -- Usage: direnv exec . lua tools/auren-smoke.lua   (exit 0 ok, 1 failed)
 local stubs = dofile("tools/stubs.lua")
 local check, finish = stubs.checker()
@@ -141,7 +142,7 @@ answer = false
 fire("PLAYER_REGEN_ENABLED")
 check("the end of combat asks again", holder.shown, false)
 
--- Creature badge: a secret type keeps the badge as it was.
+-- Creature badge: a secret type hides it, like no type.
 local target, kind = true, "Beast"
 _G.UnitExists = function() return target end
 _G.UnitCreatureType = function() return kind end
@@ -149,7 +150,7 @@ check("a creature type with an icon", test.creatureKind().atlas, "WildBattlePet"
 kind = "Critter"
 check("a type without one: hide", test.creatureKind(), false)
 kind = secret
-check("secret type: no answer, keep the state", test.creatureKind(), nil)
+check("secret type: hide", test.creatureKind(), false)
 target = false
 check("no target: hide", test.creatureKind(), false)
 
