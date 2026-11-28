@@ -17,7 +17,7 @@ local RESTORE_WITHIN = 120   -- seconds from saving to loading: a /reload, not a
 local SAVE_MAX = 500         -- lines per window
 local MAX_LINES = 1000       -- lines a window keeps (Blizzard: 128)
 local COMBAT_LOG = 2
-local INTRO_WINDOW = 5       -- seconds after PLAYER_LOGIN in which addons greet
+local INTRO_WINDOW = 20      -- seconds after PLAYER_LOGIN in which addons greet (Spoken: ~12)
 local GUILD_THROTTLE = 10    -- seconds between two walks of the guild roster
 -- Lines that count as intro besides addon prints and the guild MOTD (those
 -- two come without an event): Blizzard's system lines, the welcome among them.

@@ -155,10 +155,14 @@ local function intro(minute, extra)
     general:AddMessage("Hi from an addon", 1, 1, 1)
     general:AddMessage("15:0" .. minute .. " Welcome", 1, 1, 1, 1, nil, nil, "CHAT_MSG_SYSTEM")
     if extra then general:AddMessage(extra, 1, 1, 1) end
+    -- an addon that greets late, like Spoken after about 12 seconds
+    clock = clock + 12
+    general:AddMessage("Late hello", 1, 1, 1)
+    clock = clock - 12
 end
 reload()
 intro(0)
-clock = clock + 20
+clock = clock + 30
 general:AddMessage("a later print", 1, 1, 1)
 reload()
 intro(1, "only this time")
@@ -166,6 +170,7 @@ check("first reload: old intro back once more", count(general, "Hi from an addon
 reload()
 intro(2)
 check("then each intro line once", count(general, "Hi from an addon"), 1)
+check("a late greeting within the window once", count(general, "Late hello"), 1)
 check("system intro once, despite its time", count(general, "Welcome"), 1)
 check("later print kept", count(general, "a later print"), 1)
 check("intro line seen once kept", count(general, "only this time"), 1)
