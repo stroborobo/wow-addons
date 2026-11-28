@@ -696,3 +696,100 @@ ns.add("watch", function()
         end)
     end
 end)
+
+-- Hitches: every frame that takes longer than HITCH_MS, with the addons
+-- that spent more than HITCH_ADDON_MS in it (the profiler's LastTime), what
+-- was open and the bag events just before. The session averages in `perf`
+-- hide a single 800 ms frame; this names it. One profiler call per frame;
+-- the per-addon loop runs only on a hitch. The first HITCH_GRACE seconds
+-- after login are loading and skipped. Newest HITCH_MAX lines in
+-- BoProbeDB.results.hitch.recent, counts per addon in .byAddon.
+local HITCH_MS = 100
+local HITCH_ADDON_MS = 5
+local HITCH_GRACE = 30
+local HITCH_MAX = 300
+-- Windows worth naming when a hitch happens; missing ones are skipped.
+local HITCH_WINDOWS = {
+    "SettingsPanel", "ContainerFrameCombinedBags", "ContainerFrame1", "BankFrame",
+    "Baganator_SingleViewBackpackViewFrame", "Baganator_CategoryViewBackpackViewFrame",
+    "ProfessionsFrame", "MerchantFrame", "AuctionHouseFrame", "WorldMapFrame",
+    "CollectionsJournal", "EncounterJournal", "ChatConfigFrame", "PlayerSpellsFrame",
+}
+local HITCH_EVENTS = { "BAG_UPDATE", "BAG_UPDATE_DELAYED", "LOOT_OPENED", "MERCHANT_SHOW" }
+
+local hitchStarted = false
+ns.add("hitch", function()
+    if hitchStarted then return end
+    hitchStarted = true
+    local store = ns.store("hitch")
+    store.byAddon = type(store.byAddon) == "table" and store.byAddon or {}
+    local profiler = C_AddOnProfiler
+    local lastId = Enum.AddOnProfilerMetric and Enum.AddOnProfilerMetric.LastTime
+    if not (profiler and profiler.GetOverallMetric and lastId) then
+        store.status = date("%Y-%m-%d %H:%M") .. ": no profiler, hitch off"
+        return
+    end
+    store.status = date("%Y-%m-%d %H:%M") .. ": watching frames over " .. HITCH_MS .. " ms"
+
+    local recentEvents = {}
+    local frame = CreateFrame("Frame")
+    for _, event in ipairs(HITCH_EVENTS) do pcall(frame.RegisterEvent, frame, event) end
+    frame:SetScript("OnEvent", function(_, event) recentEvents[event] = GetTime() end)
+
+    local started = GetTime()
+    frame:SetScript("OnUpdate", function(_, elapsed)
+        local ms = elapsed * 1000
+        if ms < HITCH_MS or GetTime() - started < HITCH_GRACE then return end
+        local ok, addonsMs = pcall(profiler.GetOverallMetric, lastId)
+        local culprits = {}
+        for i = 1, C_AddOns.GetNumAddOns() do
+            local name = C_AddOns.GetAddOnInfo(i)
+            if name and C_AddOns.IsAddOnLoaded(i) then
+                local okA, t = pcall(profiler.GetAddOnMetric, name, lastId)
+                if okA and type(t) == "number" and t >= HITCH_ADDON_MS then
+                    culprits[#culprits + 1] = { name = name, t = t }
+                    store.byAddon[name] = (store.byAddon[name] or 0) + 1
+                end
+            end
+        end
+        table.sort(culprits, function(a, b) return a.t > b.t end)
+        local parts = {}
+        for _, c in ipairs(culprits) do parts[#parts + 1] = string.format("%s %.0f", c.name, c.t) end
+        local open = {}
+        for _, name in ipairs(HITCH_WINDOWS) do
+            local w = _G[name]
+            if w and w.IsShown and w:IsShown() then open[#open + 1] = name end
+        end
+        local events = {}
+        local now = GetTime()
+        for event, at in pairs(recentEvents) do
+            if now - at < 1 then events[#events + 1] = event end
+        end
+        table.sort(events)
+        ns.remember(store, HITCH_MAX, string.format("frame %.0f ms, addons %s ms", ms,
+                ok and type(addonsMs) == "number" and string.format("%.0f", addonsMs) or "?"),
+            "| " .. (#parts > 0 and table.concat(parts, ", ") or "no addon over " .. HITCH_ADDON_MS .. " ms"),
+            "| open " .. (#open > 0 and table.concat(open, " ") or "-"),
+            "| events " .. (#events > 0 and table.concat(events, " ") or "-"),
+            InCombatLockdown() and "| combat" or "")
+    end)
+end)
+
+-- Voice and text to speech: why the Voice chat tab stays and the TTS panel
+-- throws errors in Retail. The settings it depends on, once per login.
+ns.add("voice", function()
+    local function cvar(name)
+        local ok, v = pcall(GetCVar, name)
+        return ok and tostring(v) or "?"
+    end
+    local function call(fn)
+        if not fn then return "missing" end
+        local ok, v = pcall(fn)
+        return ok and tostring(v) or "error"
+    end
+    local vc = C_VoiceChat or {}
+    ns.store("voice").state = string.format(
+        "%s: textToSpeech %s, remoteTextToSpeech %s, speechToText %s, IsSpeakForMeActive %s, IsTranscribing %s",
+        date("%Y-%m-%d %H:%M"), cvar("textToSpeech"), cvar("remoteTextToSpeech"), cvar("speechToText"),
+        call(vc.IsSpeakForMeActive), call(vc.IsTranscribing))
+end)
