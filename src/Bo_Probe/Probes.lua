@@ -665,7 +665,7 @@ local WATCH = {
     chat = true,     -- sender flags (newcomer, guide, GM) and whether Tea marks them
     disenchant = true, -- Zap's disenchant macro: which item a cast took, errors
     deskill = true,    -- which disenchants still raise Enchanting, by item level
-    core = true,       -- Core's shared store, macros and combat answers after the review
+    core = false,      -- Core's shared store, macros and combat answers after the review
 }
 local WATCH_MAX = 200
 local WELL_FED_ICONS = { [136000] = true, [133943] = true }
