@@ -45,6 +45,9 @@ function BoCore.panel(spec)
         local f = CreateFrame("Frame", spec.name, UIParent, spec.template or "ButtonFrameTemplate")
         f:Hide() -- before the hooks, so building plays no close sound
         f:SetSize(spec.width, spec.height)
+        -- like Blizzard's windows: clicked or shown, it comes to the front
+        -- of its strata (MEDIUM)
+        f:SetToplevel(true)
         f:EnableMouse(true)
         -- The layout sits on the frame as attributes; Blizzard's
         -- UIPanelWindows table stays untouched, since writing to it would
