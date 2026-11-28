@@ -70,7 +70,8 @@ on("PLAYER_REGEN_ENABLED", function() set("combat", false) end)
 -- dead: from dying until alive again. Releasing the spirit fires
 -- PLAYER_ALIVE while still a ghost, so it ends only once UnitIsDeadOrGhost
 -- says no; that is checked for a few seconds after each sign of life, in
--- case the event comes before the flag clears.
+-- case the event comes before the flag clears. A /reload or a login while
+-- dead or a ghost brings no PLAYER_DEAD, so entering the world asks too.
 local ALIVE_CHECKS, ALIVE_STEP = 5, 1 -- tries, seconds apart
 
 local function checkAlive()
@@ -87,5 +88,8 @@ local function checkAlive()
 end
 
 on("PLAYER_DEAD", function() set("dead", true) end)
+on("PLAYER_ENTERING_WORLD", function()
+    if UnitIsDeadOrGhost("player") then set("dead", true) end
+end)
 on("PLAYER_ALIVE", function() if active.dead then checkAlive() end end)
 on("PLAYER_UNGHOST", function() if active.dead then checkAlive() end end)

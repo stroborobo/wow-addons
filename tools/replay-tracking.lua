@@ -120,6 +120,12 @@ local function replay(login)
     }
     _G.UnitGUID = function() return login[1].guid or "Player-replay" end
     _G.UnitIsDeadOrGhost = function() return dead end
+    _G.UnitName = function() return "Replay" end
+    _G.GetRealmName = function() return "Realm" end
+    _G.BoCore = {}
+    for _, f in ipairs { "Settings", "Store" } do
+        assert(loadfile("src/Bo_Core/" .. f .. ".lua"))("Bo_Core", {})
+    end
     _G.BoQuartermasterDB = nil
     _G.BoReflexDB = { tracking = { [UnitGUID()] = {} } }
     for n in pairs(login[1].reflex) do BoReflexDB.tracking[UnitGUID()][n] = true end

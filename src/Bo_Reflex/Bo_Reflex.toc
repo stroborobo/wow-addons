@@ -6,6 +6,8 @@
 ## Author: Bo
 ## X-License: ISC
 ## X-Website: https://github.com/stroborobo/wow-addons
+## Dependencies: Bo_Core
+## OptionalDeps: Bo_Quartermaster
 ## SavedVariables: BoReflexDB
 
 Situations.lua

@@ -14,7 +14,9 @@ C_Minimap={GetNumTrackingTypes=function() return #tracking end, GetTrackingInfo=
 local guid="Player-1"
 function UnitGUID() return guid end; function UnitIsDeadOrGhost() return dead end
 BoQuartermasterDB={tracking={["Player-1"]={["Find Minerals"]=true,name="Paula"}}}
+function UnitName() return "Paula" end; function GetRealmName() return "Realm" end
 local settings=stubs.settings()
+for _,f in ipairs{"Core.lua","Settings.lua","Store.lua"} do assert(loadfile("src/Bo_Core/"..f))("Bo_Core",{}) end
 local ns={}
 for _,f in ipairs{"Situations","Actions","Tracking","Rules"} do assert(loadfile("src/Bo_Reflex/"..f..".lua"))("Bo_Reflex",ns) end
 fire("ADDON_LOADED","Bo_Reflex")
@@ -34,4 +36,22 @@ assert(BoReflexDB.townsfolk.Mailbox==true and BoReflexDB.tracking["Player-1"].Ma
 guid="Player-2" tracking[3].active=false fire("PLAYER_ENTERING_WORLD",true,false) assert(tracking[3].active,"townsfolk on at login of another character")
 tracking[3].active=false fire("MINIMAP_UPDATE_TRACKING") advance(3) assert(BoReflexDB.townsfolk.Mailbox==false,"off follows too")
 local sh=settings.BoReflex_sharedTownsfolk; sh.set(false) tracking[3].active=true fire("PLAYER_ENTERING_WORLD",false,true) assert(tracking[3].active,"sharing off: left alone")
+-- a death while the restore runs stops it: nothing is switched on for the dead
+sh.set(true) guid="Player-1" dead=false tracking[1].active=true tracking[2].active=true fire("MINIMAP_UPDATE_TRACKING") advance(3)
+dead=true fire("PLAYER_DEAD") tracking[1].active=false tracking[2].active=false
+dead=false fire("PLAYER_UNGHOST") advance(2) assert(tracking[1].active and not tracking[2].active,"first step of the restore")
+dead=true fire("PLAYER_DEAD") tracking[1].active=false fire("MINIMAP_UPDATE_TRACKING") advance(30)
+assert(not tracking[1].active and not tracking[2].active,"died again: restore stopped")
+assert(BoReflexDB.tracking["Player-1"]["Find Minerals"] and BoReflexDB.tracking["Player-1"]["Find Treasure"],"still remembered")
+-- died just after the last step: the pending end of the restore must not let remembering start
+dead=false fire("PLAYER_UNGHOST") advance(5.2) assert(tracking[1].active and tracking[2].active)
+dead=true fire("PLAYER_DEAD") tracking[1].active=false tracking[2].active=false advance(2)
+dead=false fire("PLAYER_UNGHOST") fire("MINIMAP_UPDATE_TRACKING") advance(10)
+assert(tracking[1].active and tracking[2].active,"half-restored tracking was not remembered as off")
+-- a /reload as a ghost brings no PLAYER_DEAD: entering the world starts the situation
+dead=true tracking[1].active=false tracking[2].active=false fire("PLAYER_ENTERING_WORLD",false,true)
+dead=false fire("PLAYER_UNGHOST") advance(10) assert(tracking[1].active and tracking[2].active,"restored after a reload as a ghost")
+-- cvars left changed by a disconnect come back at the next load
+BoReflexDB.saved={combatHighlight={findYourselfAnywhere="0"}} cvars.findYourselfAnywhere="1"
+ns.restoreLeftovers() assert(cvars.findYourselfAnywhere=="0" and next(BoReflexDB.saved)==nil,"leftovers restored")
 print("ok")

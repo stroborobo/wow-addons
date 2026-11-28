@@ -14,9 +14,8 @@
 -- on or off on one character, they follow on the others. Option "Townsfolk
 -- tracking on all characters", on by default.
 --
--- Untested assumption: C_Minimap.SetTracking needs no key press (it has none
--- in Retail, remembered). If it does, the chat line says what it tried and
--- the tracking stays off; the fallback is a button that does it on a press.
+-- C_Minimap.SetTracking runs from a timer here, without a key press. Should
+-- a client refuse that, the chat line says what stayed off.
 local _, ns = ...
 
 local PREFIX = "|cff88ccffReflex:|r "
@@ -35,25 +34,27 @@ local function shared()
     return BoReflexDB.townsfolk
 end
 
--- The character's remembered types, keyed by GUID (see the README: Forever's
--- UnitName gives only the first name, and the realm is empty early in the
--- login). Types Quartermaster remembered before Reflex took this over move
--- over once.
+-- The character's remembered types. Quartermaster remembered them before
+-- Reflex did; its entry moves over once, while Reflex has none.
+-- TODO(refactor): drop the move once no SavedVariables file has
+-- BoQuartermasterDB.tracking any more.
 local function saved()
+    local names = BoCore.characterStore(BoReflexDB, "tracking")
+    if not names then return nil end
+    local old = BoQuartermasterDB and BoQuartermasterDB.tracking
     local guid = UnitGUID("player")
-    if not guid then return nil end
-    local db = BoReflexDB.tracking
-    if not db[guid] then
-        local old = BoQuartermasterDB and BoQuartermasterDB.tracking
-        db[guid] = old and old[guid] or {}
-        if old then old[guid] = nil end
+    if old and old[guid] then
+        if next(names) == nil then
+            for name, on in pairs(old[guid]) do names[name] = on end
+        end
+        old[guid] = nil
     end
-    -- Only type names with true belong here; Quartermaster's old entries
-    -- also carried the character's name, which then showed as a type.
-    for name, on in pairs(db[guid]) do
-        if on ~= true then db[guid][name] = nil end
+    -- Only type names with true belong here; Quartermaster's entries also
+    -- carried the character's name, which then showed as a type.
+    for name, on in pairs(names) do
+        if on ~= true then names[name] = nil end
     end
-    return db[guid]
+    return names
 end
 
 -- name -> index and active state of every tracking type
@@ -112,15 +113,22 @@ local function missing()
     return off
 end
 
-local running = false
+-- The restore under way, or nil. A death meanwhile cancels it: its steps
+-- would switch tracking on for a dead character, and its end would let
+-- remembering start again while the tracking is off.
+local restoring
+
+local function stopRestore()
+    if restoring then restoring:Cancel() end
+    restoring = nil
+end
 
 -- One type per step: the tracking spells trigger the global cooldown, so a
 -- second one switched on in the same moment failed silently, and was then
 -- remembered as off. Each step checks what is still off, so a type that
 -- failed is simply tried again.
 local function restore()
-    if running then return end
-    running = true
+    if restoring then return end
     local wanted = missing()
     local steps = 0
     local ticker
@@ -128,30 +136,35 @@ local function restore()
         steps = steps + 1
         local off = missing()
         if #off == 0 then
-            ticker:Cancel()
-            running = false
             if #wanted > 0 then
                 print(PREFIX .. "tracking back: " .. table.concat(wanted, ", "))
             end
-            -- the last type reports back later; remember from then on
-            C_Timer.After(STEP, function() paused = false end)
+            -- The last type reports back later; remember from then on. The
+            -- restore counts as under way until then, so a death in between
+            -- still cancels it.
+            ticker:Cancel()
+            restoring = C_Timer.NewTimer(STEP, function()
+                restoring = nil
+                paused = false
+            end)
             return
         end
         -- The type shows as on only a moment later, so the same one may be
         -- set on again in the next step; that does no harm.
         C_Minimap.SetTracking(current()[off[1]].index, true)
         if steps >= STEPS then
-            ticker:Cancel()
-            running = false
+            stopRestore()
             paused = false
             print(PREFIX .. "|cffff6666tracking still off|r: " .. table.concat(off, ", "))
         end
     end, STEPS)
+    restoring = ticker
 end
 
 function ns.actions.restoreTracking(on)
     if on then
         paused = true
+        stopRestore()
     else
         restore()
     end

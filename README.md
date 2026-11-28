@@ -136,6 +136,7 @@ Test commands run from the repo root in the dev shell (see Setup);
     afterwards; the minimap tracking after death; the townsfolk tracking
     (Mailbox, trainers, ...), set the same on every character at each login.
   - Open: options only.
+  - Needs: Core.
   - Test: `lua tools/reflex-smoke.lua`, `tools/sim.sh --test Bo_Reflex`
   - Rules today: louder sound effects (also in the background) while
     fishing, self highlight in combat, tracking back after death, shared
