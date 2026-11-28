@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Category-enUS: Bo's stuff
 ## Title: Stay
-## Notes: Windows stay as you left them across /reload: profession recipe (the LFG play style is only remembered for now)
+## Notes: Windows stay as you left them across /reload: the recipe selected in each profession
 ## Version: 0.1
 ## Author: Bo
 ## X-License: ISC

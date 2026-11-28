@@ -36,7 +36,7 @@ local onEvent
 _G.CreateFrame = function()
     return { RegisterEvent = function() end, SetScript = function(_, _, fn) onEvent = fn end }
 end
-_G.BoStayDB = { recipe = { [PROF] = 2 }, tracker = { ObjectiveTrackerFrame = true } }
+_G.BoStayDB = { recipe = { [PROF] = 2 }, tracker = { ObjectiveTrackerFrame = true }, playstyle = 2 }
 
 assert(loadfile("src/Bo_Stay/Stay.lua"))("Bo_Stay", {})
 onEvent(nil, "ADDON_LOADED", "Bo_Stay")
@@ -72,5 +72,6 @@ list.selected = nil
 page:Init({ professionID = PROF })
 check("pick after the macro, back on the base line", 2)
 assert(BoStayDB.tracker == nil, "tracker state not dropped")
+assert(BoStayDB.playstyle == nil, "play style state not dropped")
 if failed then os.exit(1) end
 print("ok")

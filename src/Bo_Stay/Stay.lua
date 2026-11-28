@@ -6,10 +6,11 @@
 -- taints the values they set. So a rule only fits a window whose later
 -- updates never touch protected or secret data. The objective tracker
 -- failed that: its restored collapse state tainted every later tracker
--- update, which then hit secret auras (BugSack 26 Nov, ShouldShowMawBuffs).
+-- update, which then hit secret auras (BugSack 26 Nov, ShouldShowMawBuffs). The
+-- group finder's play style failed it too: the restored value tainted
+-- Blizzard's search after posting (taint.log 24 Nov).
 
 local db
-local RESTORE_PLAYSTYLE = false
 
 -- Professions: the recipe last selected in each profession. Blizzard
 -- forgets it on /reload and on switching professions (it then picks the
@@ -69,28 +70,6 @@ local function hookProfessions()
     end)
 end
 
--- Group finder (Forever's vanilla-style LFG): the required play style of a
--- new listing. Blizzard keeps it only until /reload.
-local function hookGroupFinder()
-    local view = LFGListingFrame and LFGListingFrame.ActivityView
-    if not view or not view.PlayStyleDropdown then return end
-
-    hooksecurefunc("LFGListingActivityView_OnPlayStyleSelectedInternal", function(_, playstyle)
-        db.playstyle = playstyle
-    end)
-
-    -- Off: the value Stay writes taints Blizzard's auto-search after posting
-    -- (Search() blocked, browser hangs; taint.log 24 Nov). Kept for a decision
-    -- once the ConsolePort test shows whether picking by controller taints too.
-    if not RESTORE_PLAYSTYLE then return end
-    -- OnShow is bound by name in the XML, so hook the script, not the global.
-    view:HookScript("OnShow", function(self)
-        if self.generalPlaystyle or not db.playstyle then return end
-        LFGListingActivityView_OnPlayStyleSelectedInternal(self, db.playstyle)
-        self.PlayStyleDropdown:GenerateMenu()
-    end)
-end
-
 local f = CreateFrame("Frame")
 f:RegisterEvent("ADDON_LOADED")
 f:SetScript("OnEvent", function(_, event, name)
@@ -98,14 +77,11 @@ f:SetScript("OnEvent", function(_, event, name)
         if name == "Bo_Stay" then
             BoStayDB = BoStayDB or {}
             db = BoStayDB
-            db.tracker = nil -- the dropped tracker rule's state
+            db.tracker, db.playstyle = nil, nil -- state of the two dropped rules
             db.recipe = db.recipe or {}
             if C_AddOns.IsAddOnLoaded("Blizzard_Professions") then hookProfessions() end
-            if C_AddOns.IsAddOnLoaded("Blizzard_GroupFinder_VanillaStyle") then hookGroupFinder() end
         elseif name == "Blizzard_Professions" and db then
             hookProfessions()
-        elseif name == "Blizzard_GroupFinder_VanillaStyle" and db then
-            hookGroupFinder()
         end
     end
 end)

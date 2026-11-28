@@ -143,9 +143,9 @@ Test commands run from the repo root in the dev shell (see Setup);
 - **Stay**: Blizzard windows keep their state across `/reload`, per
   character.
   - Changes on its own: puts back the recipe last selected in each
-    profession (a recipe a toast or link opens wins). The group finder's
-    play style is recorded but not put back: restoring it tainted
-    Blizzard's search. No objective tracker, for the same reason.
+    profession (a recipe a toast or link opens wins). No group finder
+    play style and no objective tracker: putting those back tainted
+    Blizzard's own code.
   - Open: nothing to open.
   - Test: `lua tools/stay-smoke.lua`
 - **Tea**: the chat: font, short channel names, the chat back after
