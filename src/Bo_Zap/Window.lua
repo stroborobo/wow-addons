@@ -617,16 +617,6 @@ function ns.toggleDisenchantWindow()
 end
 
 -- Results: the loot lines right after a disenchant.
-local function lootPattern(fmt)
-    local p = fmt:gsub("[%(%)%.%+%-%*%?%[%]%^%$]", "%%%0")
-    p = p:gsub("%%s", "(.-)"):gsub("%%d", "(%%d+)")
-    -- The game's strings end with or without a full stop (Forever's
-    -- LOOT_ITEM_SELF_MULTIPLE has none); accept either.
-    p = p:gsub("%%%.$", "")
-    return "^" .. p .. "%.?$"
-end
-local LOOT_MULTI = lootPattern(LOOT_ITEM_SELF_MULTIPLE or "You receive loot: %sx%d.")
-local LOOT_ONE = lootPattern(LOOT_ITEM_SELF or "You receive loot: %s.")
 local LOOT_WINDOW = 5 -- seconds after the cast that count as its loot
 
 local castAt
@@ -672,10 +662,9 @@ events:SetScript("OnEvent", function(_, event, a, _, c)
         end
     elseif event == "CHAT_MSG_LOOT" then
         if not castAt or GetTime() - castAt > LOOT_WINDOW then return end
-        local link, count = a:match(LOOT_MULTI)
-        if not link then link, count = a:match(LOOT_ONE), 1 end
+        local link, count = BoCore.ownLoot(a)
         if not link then return end
-        addLoot(link, tonumber(count) or 1)
+        addLoot(link, count)
         requestRefresh()
     elseif event == "GET_ITEM_INFO_RECEIVED" then
         requestRefresh()

@@ -12,5 +12,6 @@ Panel.lua
 List.lua
 Settings.lua
 Counts.lua
+Loot.lua
 Store.lua
 Macros.lua

@@ -9,7 +9,7 @@ local check, finish = stubs.checker()
 -- the simulator test (sim/tests/Bo_Core).
 local settings = stubs.settings()
 local fire = stubs.frames()
-for _, f in ipairs({ "Core.lua", "List.lua", "Settings.lua", "Store.lua", "Macros.lua" }) do
+for _, f in ipairs({ "Core.lua", "List.lua", "Settings.lua", "Loot.lua", "Store.lua", "Macros.lua" }) do
     assert(loadfile("src/Bo_Core/" .. f))("Bo_Core", {})
 end
 
@@ -206,6 +206,16 @@ do
     check("a bad scope fails loudly", pcall(BoCore.ensureMacro, { name = "A", body = "/a", icon = 7, scope = "x" }),
         false)
     check("a missing icon fails loudly", pcall(BoCore.ensureMacro, { name = "A", body = "/a" }), false)
+end
+
+-- ownLoot: only the player's own lines count, with or without a count
+do
+    local link, n = BoCore.ownLoot("You receive loot: |cff|Hitem:10940::|h[Strange Dust]|h|rx2.")
+    check("own line with a count", tostring(link) .. " " .. tostring(n),
+        "|cff|Hitem:10940::|h[Strange Dust]|h|r 2")
+    link, n = BoCore.ownLoot("You receive loot: |Hitem:10978::|h[Shard]|h|r.")
+    check("own line without a count", n, 1)
+    check("someone else's line", BoCore.ownLoot("Mate receives loot: |Hitem:10978::|h[Shard]|h|r."), nil)
 end
 
 finish()

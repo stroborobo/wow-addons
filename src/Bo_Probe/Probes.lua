@@ -963,12 +963,23 @@ ns.add("watch", function()
             skillLine, loot = nil, {}
         end, "player")
         on("CHAT_MSG_SKILL", function(_, message) skillLine = message end)
+        -- Own lines only, told apart by their wording: the sender argument
+        -- does not match UnitName("player") in game. Probe keeps no
+        -- dependency, so this is a copy of BoCore.ownLoot's patterns.
+        local function lootPattern(fmt)
+            local p = fmt:gsub("[%(%)%.%+%-%*%?%[%]%^%$]", "%%%0")
+            p = p:gsub("%%s", "(.-)"):gsub("%%d", "(%%d+)"):gsub("%%%.$", "")
+            return "^" .. p .. "%.?$"
+        end
+        local MULTI = lootPattern(LOOT_ITEM_SELF_MULTIPLE or "You receive loot: %sx%d.")
+        local ONE = lootPattern(LOOT_ITEM_SELF or "You receive loot: %s.")
         -- "You receive loot: |c..|h[Strange Dust]|h|rx2" -> "Strange Dust x2"
-        on("CHAT_MSG_LOOT", function(_, message, who)
-            if not loot or issecretvalue(message) or issecretvalue(who) then return end
-            if (who or ""):gsub("%-.*$", "") ~= UnitName("player") then return end
-            local name, count = message:match("|h%[(.-)%]|h|rx?(%d*)")
-            if name then loot[#loot + 1] = name .. " x" .. (count ~= "" and count or "1") end
+        on("CHAT_MSG_LOOT", function(_, message)
+            if not loot or issecretvalue(message) then return end
+            local link, count = message:match(MULTI)
+            if not link then link, count = message:match(ONE), "1" end
+            local name = link and link:match("%[(.-)%]")
+            if name then loot[#loot + 1] = name .. " x" .. count end
         end)
         on("UNIT_SPELLCAST_SUCCEEDED", function(_, _, _, spellID)
             if spellID ~= SPELL then return end
