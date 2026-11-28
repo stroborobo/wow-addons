@@ -227,6 +227,32 @@ do
         shape(), "13:ok@4 12:ok@3 11:ok@2 10:ok@1 14:ok@8")
 end
 
+-- A successful cast: the copy counts one less at once, before the bag
+-- catches up; once the slot changes, the bags count again.
+do
+    local timers = {}
+    _G.C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
+    bags[0] = {}
+    BoZapDB.list = { [11] = true, [12] = true }
+    bags[0][1] = { itemID = 11, isBound = false, stackCount = 3 }
+    bags[0][2] = { itemID = 12, isBound = false }
+    local function first() return ns.disenchantRows()[1] end
+    ns.noteSpent(first())
+    check("spent: one less at once", first().id .. "x" .. first().count, "11x2")
+    bags[0][1].stackCount = 2
+    check("bag caught up: not taken twice", first().count, 2)
+    bags[0][1] = { itemID = 11, isBound = false }
+    ns.noteSpent(first())
+    check("last copy spent: the next item comes up", shape(), "12:ok@2 11:absent")
+    timers[#timers]()
+    check("after the wait the bags count as they are", shape(), "11:ok@1 12:ok@2")
+    ns.noteSpent(first())
+    bags[0][1] = nil
+    shape()
+    bags[0][1] = { itemID = 11, isBound = false }
+    check("a copy landing in the emptied slot counts in full", shape(), "11:ok@1 12:ok@2")
+end
+
 -- Options.lua: the list Quartermaster kept moves over once; its copy stays.
 _G.CopyTable = function(t) local c = {} for k, v in pairs(t) do c[k] = v end return c end
 _G.BoQuartermasterDB = { disenchant = { [7] = true } }

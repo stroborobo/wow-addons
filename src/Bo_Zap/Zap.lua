@@ -124,6 +124,37 @@ local function soulboundFirst(a, b)
     return a.slot < b.slot
 end
 
+-- The copy a successful Disenchant took. Forever takes the item out of
+-- the bag a moment after the cast succeeds, and the window would show it
+-- once more meanwhile; until the slot changes, it counts one less. A slot
+-- that changed shows the bags as they are, so a wrong guess heals itself.
+local spent -- { bag, slot, id, count = the stack at the cast }
+local SPENT_FOR = 5 -- seconds; the bag has caught up long before
+
+function ns.noteSpent(row)
+    local info = row and row.bag and C_Container.GetContainerItemInfo(row.bag, row.slot)
+    if not info or info.itemID ~= row.id then return end
+    local mark = { bag = row.bag, slot = row.slot, id = row.id, count = info.stackCount or 1 }
+    spent = mark
+    C_Timer.After(SPENT_FOR, function()
+        if spent ~= mark then return end
+        spent = nil
+        if ns.refreshDisenchantWindow then ns.refreshDisenchantWindow() end
+    end)
+end
+
+-- The slot's stack as the window counts it: one less while it is spent.
+-- Once the slot shows the change, the mark goes: a copy that lands there
+-- later counts in full.
+local function stackOf(bag, slot, info)
+    local n = info.stackCount or 1
+    if spent and spent.bag == bag and spent.slot == slot then
+        if spent.id == info.itemID and spent.count == n then return n - 1 end
+        spent = nil
+    end
+    return n
+end
+
 local function newRow(id, state, copies, learned, name)
     local first = copies[1]
     local count = 0
@@ -149,15 +180,17 @@ local function rows()
     local equipIds, equipNames = equipLines()
     local wearing = worn()
     local copiesOf, bagNames = {}, {}
+    if spent and not C_Container.GetContainerItemInfo(spent.bag, spent.slot) then spent = nil end
     eachSlot(function(bag, slot, info)
         local id = info.itemID
-        if wanted[id] or copiesOf[id] or disenchantable(info) then
+        local stack = stackOf(bag, slot, info)
+        if stack > 0 and (wanted[id] or copiesOf[id] or disenchantable(info)) then
             copiesOf[id] = copiesOf[id] or {}
             -- the bag knows the name even where the item cache doesn't yet
             bagNames[id] = bagNames[id] or info.itemName or (info.hyperlink or ""):match("%[(.-)%]")
             table.insert(copiesOf[id], {
                 bag = bag, slot = slot, bound = info.isBound == true,
-                count = info.stackCount or 1, inSet = inSet[bag .. ":" .. slot],
+                count = stack, inSet = inSet[bag .. ":" .. slot],
             })
         end
     end)

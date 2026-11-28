@@ -80,7 +80,7 @@ end
 local function nameText(row, withCount)
     local name = row.name or ("item " .. row.id)
     -- the card's glow covers the icon's count, so it goes behind the name
-    if withCount and row.count > 1 then name = name .. " ×" .. row.count end
+    if withCount and row.count > 1 then name = name .. " x" .. row.count end
     if row.state == "absent" then return GRAY_FONT_COLOR:WrapTextInColorCode(name) end
     local color = quality(row.id)
     return color and color:WrapTextInColorCode(name) or name
@@ -641,6 +641,7 @@ events:SetScript("OnEvent", function(_, event, a, _, c)
     if event == "UNIT_SPELLCAST_SUCCEEDED" then
         if c == SPELL then
             castAt = GetTime()
+            if casting then ns.noteSpent(casting.row) end
             casting = nil
             requestRefresh()
         end

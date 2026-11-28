@@ -113,6 +113,13 @@ test("a press on a row shows that item on the card while it casts", function()
     A_Admin.FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 13262)
     flush()
     local done = { label = f.card.label:GetText(), cast = f.card.cast:IsShown() }
+    -- the game takes the copy out a moment later; here it comes back, so
+    -- later tests find the bags as before
+    local copy = bags[0][3]
+    bags[0][3] = nil
+    A_Admin.FireEvent("BAG_UPDATE_DELAYED")
+    flush()
+    bags[0][3] = copy
     -- restored before the asserts, so a failed one leaves later tests the real API
     UnitCastingInfo = realCasting
     assertEquals("DISENCHANTING", casting.label)
