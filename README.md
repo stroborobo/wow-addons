@@ -340,6 +340,7 @@ After a client patch:
 
 ```sh
 nix flake update wow-ui-source wow-resources
+python3 tools/no-disenchant.py --build <new build>   # Zap's no-disenchant list
 ```
 
 Per-character data in SavedVariables is keyed by `UnitGUID("player")`, not

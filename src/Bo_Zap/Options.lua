@@ -1,6 +1,7 @@
 -- Zap's saved data and its section on Bo's stuff. BoZapDB:
 --   enabled  false when switched off (nil = on)
 --   list     itemID -> true, every item this account disenchanted
+--   never    itemID -> true, items the game refused to disenchant
 -- The list moves over once from Quartermaster (BoQuartermasterDB.
 -- disenchant). Quartermaster's copy stays as it was, so going back loses
 -- nothing.

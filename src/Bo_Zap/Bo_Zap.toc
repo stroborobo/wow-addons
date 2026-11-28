@@ -11,5 +11,6 @@
 ## OptionalDeps: Bo_Quartermaster, Bo_Glam
 ## SavedVariables: BoZapDB
 Options.lua
+NoDisenchant.lua
 Zap.lua
 Window.lua

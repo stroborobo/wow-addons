@@ -49,6 +49,7 @@ _G.SlashCmdList = {}
 local enabled = true
 local ns = { enabled = function() return enabled end, db = function() return BoZapDB end }
 for _, f in ipairs({ "Core.lua", "Macros.lua" }) do assert(loadfile("src/Bo_Core/" .. f))("Bo_Core", {}) end
+assert(loadfile("src/Bo_Zap/NoDisenchant.lua"))("Bo_Zap", ns)
 assert(loadfile("src/Bo_Zap/Zap.lua"))("Bo_Zap", ns)
 local function fire(event, ...) onEvent(nil, event, ...) end
 local function macro() return macros[GetMacroIndexByName("0P Disenchant")].body end
@@ -251,6 +252,18 @@ do
     shape()
     bags[0][1] = { itemID = 11, isBound = false }
     check("a copy landing in the emptied slot counts in full", shape(), "11:ok@1 12:ok@2")
+end
+
+-- An item the game refused stays out of the window.
+do
+    bags[0] = { { itemID = 600, quality = 2 } }
+    BoZapDB.list = {}
+    check("green armour offered", shape(), "600:other@1")
+    ns.refuseDisenchant(600)
+    check("refused: no longer offered", shape(), "")
+    classes[11288] = 2
+    bags[0] = { { itemID = 11288, quality = 2 } } -- Greater Magic Wand
+    check("flagged in the client's tables: never offered", shape(), "")
 end
 
 -- Options.lua: the list Quartermaster kept moves over once; its copy stays.

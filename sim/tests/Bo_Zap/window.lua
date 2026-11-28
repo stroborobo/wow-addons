@@ -303,9 +303,22 @@ test("without Enchanting the window stays shut", function()
 end)
 
 test("the remove button's art exists in this client", function()
-    for _, name in ipairs({ "common-button-tertiary-square-normal-c60", "common-button-tertiary-square-hover-c60",
-        "common-button-tertiary-square-pressed-c60", "uitools-icon-minus" }) do
-        assertTrue(C_Texture.GetAtlasInfo(name) ~= nil, name)
-    end
+    assertTrue(C_Texture.GetAtlasInfo("common-icon-redx") ~= nil)
     assertTrue(C_Texture.GetAtlasInfo("no-such-atlas-bo") == nil)
+end)
+
+test("a refusal right after a press hides that item", function()
+    local f = frame()
+    local b = f.rowPool[2]
+    local id = b.row.id
+    b:GetScript("PreClick")(b)
+    A_Admin.FireEvent("UI_ERROR_MESSAGE", 0, "Your Enchanting skill is not high enough to disenchant that")
+    flush()
+    local afterSkill = BoZapDB.never and BoZapDB.never[id]
+    A_Admin.FireEvent("UI_ERROR_MESSAGE", 0, ERR_CANT_BE_DISENCHANTED)
+    flush()
+    local refused = BoZapDB.never and BoZapDB.never[id]
+    BoZapDB.never = nil
+    assertEquals(nil, afterSkill)
+    assertEquals(true, refused)
 end)

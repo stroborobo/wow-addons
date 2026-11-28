@@ -110,7 +110,18 @@ end
 -- (remembered; the game still refuses some, and items above the
 -- enchanting skill, with an error).
 local DISENCHANTABLE_CLASS = { [2] = true, [4] = true } -- Weapon, Armor
+-- Items the game won't disenchant carry a flag no API shows; the tooltip
+-- names it only while Disenchant waits for a target. NoDisenchant.lua
+-- lists them from the client's tables; what it misses (a patch's new
+-- items) is learnt when the game refuses one.
+local function refused()
+    local db = ns.db()
+    if type(db.never) ~= "table" then db.never = {} end
+    return db.never
+end
+
 local function disenchantable(info)
+    if ns.NO_DISENCHANT[info.itemID] or refused()[info.itemID] then return false end
     local quality = info.quality
     if not quality or quality < 2 or quality > 4 then return false end
     local classID = select(6, C_Item.GetItemInfoInstant(info.itemID))
@@ -362,6 +373,13 @@ end
 
 ns.disenchantRows = rows
 ns.updateDisenchant = update
+function ns.refuseDisenchant(id)
+    if refused()[id] then return end
+    refused()[id] = true
+    print(PREFIX .. "can't be disenchanted, no longer offered: " .. (C_Item.GetItemNameByID(id) or id))
+    update()
+end
+
 function ns.forgetDisenchant(id)
     list()[id] = nil
     print(PREFIX .. "disenchant list: - " .. (C_Item.GetItemNameByID(id) or id))
