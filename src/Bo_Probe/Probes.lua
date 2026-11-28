@@ -926,9 +926,10 @@ ns.add("watch", function()
     end
 
     if WATCH.deskill then
-        -- One line per finished Disenchant: the item (found locked in the
-        -- bags while the cast runs), Enchanting before, and after a short
-        -- wait for the skill-up; the chat line too, if one came.
+        -- One line per finished Disenchant: the item, Enchanting before,
+        -- and after a short wait for the skill-up; the chat line too, if
+        -- one came. Forever doesn't lock the item while the cast runs, so
+        -- the item is the one whose bag count fell by the end of the wait.
         local log = topic("deskill")
         local SPELL, ENCHANTING, WAIT = 13262, 333, 2
         local function enchanting()
@@ -940,27 +941,37 @@ ns.add("watch", function()
                 end
             end
         end
-        local function lockedItem()
+        local function bagCounts()
+            local counts, links = {}, {}
             for bag = 0, NUM_BAG_SLOTS do
                 for slot = 1, C_Container.GetContainerNumSlots(bag) do
                     local info = C_Container.GetContainerItemInfo(bag, slot)
-                    if info and info.isLocked then return info.itemID, info.hyperlink end
+                    if info then
+                        counts[info.itemID] = (counts[info.itemID] or 0) + info.stackCount
+                        links[info.itemID] = info.hyperlink
+                    end
                 end
             end
+            return counts, links
         end
-        local item, link, before, skillLine
+        local counts, links, before, skillLine
         on("UNIT_SPELLCAST_START", function(_, _, _, spellID)
             if spellID ~= SPELL then return end
-            item, link = lockedItem()
+            counts, links = bagCounts()
             before = enchanting()
             skillLine = nil
         end, "player")
         on("CHAT_MSG_SKILL", function(_, message) skillLine = message end)
         on("UNIT_SPELLCAST_SUCCEEDED", function(_, _, _, spellID)
             if spellID ~= SPELL then return end
-            local id, l, from = item, link, before
+            local was, wasLinks, from = counts, links, before
             C_Timer.After(WAIT, function()
                 local after, max = enchanting()
+                local id, l
+                local now = bagCounts()
+                for itemID, n in pairs(was or {}) do
+                    if (now[itemID] or 0) < n then id, l = itemID, wasLinks[itemID] break end
+                end
                 local _, _, quality, ilvl, reqLevel = C_Item.GetItemInfo(id or 0)
                 log("disenchant",
                     "item " .. tostring(id) .. " " .. tostring(l),
