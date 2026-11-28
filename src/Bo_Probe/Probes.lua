@@ -480,15 +480,16 @@ end)
 -- writes on exit (tested 24 Nov: a block was missing until the client
 -- closed); each session's first entry starts the file anew, and level 2
 -- writes entries at login, so a /reload loses the session before. Read it
--- after quitting, before the next start.
-local TAINT_LOG_LEVEL = "2"
+-- after quitting, before the next start. In Retail it stays off (0): nothing
+-- there needs it, and level 2 wrote 25,000 lines a minute.
+local TAINT_LOG_LEVEL = ns.isRetail and "0" or "2"
 ns.add("taintlog", function(log)
     if GetCVar("taintLog") ~= TAINT_LOG_LEVEL then SetCVar("taintLog", TAINT_LOG_LEVEL) end
     local store = ns.store("taintlog")
     store.value = GetCVar("taintLog")
     store.checked = date("%Y-%m-%d %H:%M:%S")
     log("taintLog", store.value)
-end)
+end, { retail = true })
 
 -- What lies on every action slot, per character, kept across runs: the data
 -- for default action bar layouts (global, per class, per level range). Read

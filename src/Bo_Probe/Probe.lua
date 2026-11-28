@@ -46,6 +46,7 @@ function ns.add(name, fn, opts)
 end
 
 local isRetail = WOW_PROJECT_ID ~= nil and WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
+ns.isRetail = isRetail
 local function runsHere(probe)
     return probe.retail or not isRetail
 end
