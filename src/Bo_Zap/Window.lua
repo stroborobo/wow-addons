@@ -350,8 +350,10 @@ local function foldHeader(f)
     h:SetHeight(FOLD_H)
     local bg = h:CreateTexture(nil, "BACKGROUND")
     bg:SetAtlas("common-button-list-collapseExpand")
-    bg:SetPoint("TOPLEFT", 3, -8)
-    bg:SetPoint("BOTTOMRIGHT", -3, 0)
+    -- flush with the rows below; Blizzard's 3 px inset matches its own
+    -- entries, not Zap's
+    bg:SetPoint("TOPLEFT", 0, -8)
+    bg:SetPoint("BOTTOMRIGHT", 0, 0)
     h.label = h:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     h.label:SetPoint("LEFT", 12, -4)
     h.label:SetJustifyH("LEFT")
@@ -364,8 +366,8 @@ local function foldHeader(f)
     local hl = h:CreateTexture(nil, "HIGHLIGHT")
     hl:SetAtlas("common-button-list-collapseExpand")
     hl:SetBlendMode("ADD")
-    hl:SetPoint("TOPLEFT", 3, -7)
-    hl:SetPoint("BOTTOMRIGHT", -3, -1)
+    hl:SetPoint("TOPLEFT", 0, -7)
+    hl:SetPoint("BOTTOMRIGHT", 0, -1)
     h:SetScript("OnClick", function()
         f.unfolded = not f.unfolded
         ns.refreshDisenchantWindow()
@@ -515,7 +517,8 @@ function refresh()
         end
         if #members > 0 and g.foldable then
             local h = foldHeader(f)
-            h.label:SetText(g.color:WrapTextInColorCode(g.title .. " (" .. #members .. ")"))
+            -- gold as in the group finder; the rows below stay gray
+            h.label:SetText(g.title .. " (" .. #members .. ")")
             h.expand:SetShown(not f.unfolded)
             h.collapse:SetShown(f.unfolded and true or false)
             h:SetPoint("TOPLEFT", 0, -y)
