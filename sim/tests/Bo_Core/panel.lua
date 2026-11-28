@@ -49,3 +49,50 @@ test("a failed build stays loud and is never shown", function()
     assertEquals(1, builds)
     assertTrue(not _G.BoCoreTestBroken:IsShown())
 end)
+
+-- In combat a window answers the key with one chat line and stays as it is.
+test("in combat a toggle only prints, shown or hidden", function()
+    local panel = BoCore.panel({ name = "BoCoreTestCombat", title = "Combat test", width = 300, height = 200,
+        build = function() end })
+    panel:show()
+    local f = panel.frame
+    local lines = {}
+    local realPrint, realLockdown = print, InCombatLockdown
+    print = function(s) lines[#lines + 1] = s end
+    InCombatLockdown = function() return true end
+    local ok, err = pcall(function()
+        panel:toggle()
+        assertTrue(f:IsShown())
+        panel:hide()
+        assertTrue(f:IsShown())
+        assertEquals(2, #lines)
+        assertEquals("Combat test: not in combat", lines[1])
+        InCombatLockdown = realLockdown
+        panel:hide()
+        InCombatLockdown = function() return true end
+        panel:hide() -- already hidden: nothing to say
+        assertEquals(2, #lines)
+        panel:toggle()
+        assertTrue(not f:IsShown())
+        assertEquals(3, #lines)
+    end)
+    print, InCombatLockdown = realPrint, realLockdown
+    if not ok then error(err, 0) end
+end)
+
+test("combat closes a secure window and leaves the others open", function()
+    local secure = BoCore.panel({ name = "BoCoreTestSecureOpen", width = 300, height = 200, secure = true,
+        build = function() end })
+    local plain = BoCore.panel({ name = "BoCoreTestPlainOpen", width = 300, height = 200, build = function() end })
+    secure:show()
+    plain:show()
+    assertTrue(secure.frame:IsShown() and plain.frame:IsShown())
+    A_Admin.FireEvent("PLAYER_REGEN_DISABLED")
+    assertTrue(not secure.frame:IsShown())
+    assertTrue(plain.frame:IsShown())
+    plain:hide()
+    A_Admin.FireEvent("PLAYER_REGEN_DISABLED") -- closed by hand before: no longer tracked
+    secure:show()
+    assertTrue(secure.frame:IsShown())
+    secure:hide()
+end)

@@ -47,7 +47,7 @@ GetNumMacros=function() return 50,0 end
 GetMacroIndexByName=function(n) return macros[n] and 1 or 0 end
 local icons = {}
 CreateMacro=function(n,i,b) macros[n]=b; icons[n]=i end
-Constants={MacroConsts={MAX_ACCOUNT_MACROS=120}}
+Constants={MacroConsts={MAX_ACCOUNT_MACROS=120,MAX_CHARACTER_MACROS=18}}
 print=function() end
 C_Timer={After=function() end}
 CreateFrame=function() return setmetatable({}, {__index=function() return function() end end}) end

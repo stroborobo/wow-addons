@@ -25,7 +25,7 @@ _G.C_EquipmentSet = {
 _G.EquipmentManager_GetLocationData = function(l) return { isBags = true, bag = 0, slot = l } end
 local macros = { { name = "Weapons", body = "/equip [combat] Rusty Sword" },
     { name = "0P Disenchant", body = "#showtooltip item:100\n/cast Disenchant\n/use 0 2" } }
-_G.Constants = { MacroConsts = { MAX_ACCOUNT_MACROS = 120 } }
+_G.Constants = { MacroConsts = { MAX_ACCOUNT_MACROS = 120, MAX_CHARACTER_MACROS = 18 } }
 _G.GetNumMacros = function() return #macros, 0 end
 _G.GetMacroBody = function(i) return macros[i] and macros[i].body end
 _G.GetMacroIndexByName = function(n) for i, m in ipairs(macros) do if m.name == n then return i end end return 0 end
@@ -112,6 +112,22 @@ bags[0][8], bags[0][3] = nil, nil
 
 SlashCmdList.BOZAP("forget 1")
 check("forget the first entry", BoZapDB.list[100], nil)
+
+-- The macro is gone: Zap waits out combat, and without a free slot it gives
+-- up without an error and tries again at the next update.
+local function hasMacro() return GetMacroIndexByName("0P Disenchant") > 0 end
+table.remove(macros, GetMacroIndexByName("0P Disenchant"))
+_G.InCombatLockdown = function() return true end
+fire("BAG_UPDATE_DELAYED")
+check("no macro written in combat", hasMacro(), false)
+_G.InCombatLockdown = function() return false end
+local realNum = GetNumMacros
+_G.GetNumMacros = function() return 120, 0 end
+fire("PLAYER_REGEN_ENABLED")
+check("no macro without a free slot", hasMacro(), false)
+_G.GetNumMacros = realNum
+fire("BAG_UPDATE_DELAYED")
+check("created once a slot is free", hasMacro() and macro(), "#showtooltip Disenchant\n/zap")
 
 -- Options.lua: the list Quartermaster kept moves over once; its copy stays.
 _G.CopyTable = function(t) local c = {} for k, v in pairs(t) do c[k] = v end return c end

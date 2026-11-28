@@ -8,7 +8,7 @@ local check, finish = stubs.checker()
 -- The pieces need no frames at load time; Panel.lua does and is left to
 -- the simulator test (sim/tests/Bo_Core).
 local settings = stubs.settings()
-stubs.frames()
+local fire = stubs.frames()
 for _, f in ipairs({ "Core.lua", "List.lua", "Settings.lua", "Store.lua", "Macros.lua" }) do
     assert(loadfile("src/Bo_Core/" .. f))("Bo_Core", {})
 end
@@ -140,6 +140,13 @@ do
     reset({}, {})
     check("refuses before the macros are loaded", status({ name = "B", body = "/b", icon = 7 }),
         "false macros not loaded")
+    check("and created nothing", #calls, 0)
+    reset({}, { { name = "C", body = "/c" } })
+    check("a character macro alone shows they are loaded", BoCore.macrosLoaded(), true)
+    reset({}, {})
+    fire("UPDATE_MACROS")
+    check("an account without macros gets its first once the client announced them",
+        status({ name = "B", body = "/b", icon = 7 }), "created")
 
     reset({ { name = "1" }, { name = "2" }, { name = "3" }, { name = "4" } }, {})
     check("reports no free account slot", status({ name = "B", body = "/b", icon = 7 }), "false no free slot")
@@ -161,6 +168,41 @@ do
         "updated")
     check("written to the character macro", characterMacros[2].body .. " " .. accountMacros[1].body, "/mine2 /new")
 
+    reset({ { name = "Other", body = "x" } }, { { name = "C", body = "/c", icon = 1 } })
+    check("character scope finds a macro among the character's",
+        status({ name = "C", body = "/c2", icon = 7, scope = "character" }), "updated")
+    check("and writes it in place", characterMacros[1].body .. " " .. #accountMacros .. " " .. #characterMacros,
+        "/c2 1 1")
+    check("character scope creates among the character's while the account has room",
+        status({ name = "N", body = "/n", icon = 7, scope = "character" }), "created")
+    check("not in the account", #accountMacros .. " " .. characterMacros[2].name, "1 N")
+    check("character scope reports a full character", status({ name = "M", body = "/m", icon = 7, scope = "character" }),
+        "false no free slot")
+    check("a macro that exists is still updated when all slots are full",
+        status({ name = "N", body = "/n2", icon = 7, scope = "character" }), "updated")
+    reset({ { name = "S", body = "/account" } }, { { name = "S", body = "/character" } })
+    check("the same name in both: character scope takes the account's, as the client does",
+        status({ name = "S", body = "/new", icon = 7, scope = "character" }) .. " " .. accountMacros[1].body
+            .. " " .. characterMacros[1].body, "updated /new /character")
+    check("a stored body with trailing space equals a clean one", (function()
+        accountMacros[1].body = "/new \n"
+        return status({ name = "S", body = "/new", icon = 7 })
+    end)(), "ok")
+
+    -- Each rejected input must reach ensureMacro's own error, not crash
+    -- somewhere on the way.
+    for what, spec in pairs({
+        ["no table"] = "x",
+        ["a missing name"] = { body = "/a", icon = 7 },
+        ["an empty name"] = { name = "", body = "/a", icon = 7 },
+        ["a body that is no string"] = { name = "A", body = 1, icon = 7 },
+        ["a missing icon"] = { name = "A", body = "/a" },
+        ["a bad scope"] = { name = "A", body = "/a", icon = 7, scope = "x" },
+    }) do
+        local ok, err = pcall(BoCore.ensureMacro, spec)
+        check(what .. " fails with ensureMacro's message", not ok and tostring(err):find("needs a name", 1, true) ~= nil,
+            true)
+    end
     check("a bad scope fails loudly", pcall(BoCore.ensureMacro, { name = "A", body = "/a", icon = 7, scope = "x" }),
         false)
     check("a missing icon fails loudly", pcall(BoCore.ensureMacro, { name = "A", body = "/a" }), false)
