@@ -94,6 +94,8 @@ Test commands run from the repo root in the dev shell (see Setup);
   own professions show; no sound, no message.
   - Changes on its own: nothing.
   - Open: `/nearby unlock` to drag the bar, `/nearby lock`.
+  - Needs: Core.
+  - Test: `lua tools/nearby-smoke.lua`
 - **Probe**: runs the snippets in `src/Bo_Probe/Probes.lua` for an agent and
   saves what they log in its SavedVariables, which the client writes on
   `/reload` or logout.
@@ -153,11 +155,15 @@ Test commands run from the repo root in the dev shell (see Setup);
   `/reload`. Replaces BasicChatMods.
   - Changes on its own: the chat's font face and outline, short channel
     names, the level before player names, an icon for newcomers, no minimize
-    button on undocked windows; it saves the chat per character and replays
-    it after `/reload`, leaving out talk older than 15 minutes and the intro
-    lines every load prints.
-  - Open: shift-click a chat tab to copy its text.
-  - Needs: no BasicChatMods; Tea stays off while it is loaded.
+    button on undocked windows; it saves the chat per character, whispers
+    included, in its SavedVariables (`TeaChatDB`) from logout until the next
+    login, and replays it after `/reload`, leaving out talk older than 15
+    minutes and the intro lines every load prints. The short channel names
+    (`[T]`, `[P]`) need the English client; other languages get the
+    numbered form (`[2]`).
+  - Open: Options → AddOns → Bo's stuff → Tea (font and outline);
+    shift-click a chat tab to copy its text.
+  - Needs: Core; no BasicChatMods (Tea stays off while it is loaded).
   - Test: `lua tools/tea-smoke.lua`
 - **Zap**: disenchanting by controller. Learns every item you disenchant; a
   glowing button disenchants the next bag copy (soulbound first). A tray
