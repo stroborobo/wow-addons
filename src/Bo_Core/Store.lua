@@ -2,7 +2,7 @@
 -- GUID. Not by name and realm: Forever's UnitName gives only the first name,
 -- so two characters with the same first name would share an entry, and
 -- early in the login GetRealmName is still empty, which split one character
--- into "Gelmni-" and "Gelmni-<realm>".
+-- into "Name-" and "Name-<realm>".
 
 -- The character's table in db[section], created on first use; nil before
 -- the character exists (no GUID yet). db is the addon's SavedVariables

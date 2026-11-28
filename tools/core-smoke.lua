@@ -62,11 +62,11 @@ end
 do
     local guid
     _G.UnitGUID = function() return guid end
-    _G.UnitName = function() return "Gelmni" end
+    _G.UnitName = function() return "Paula" end
     _G.GetRealmName = function() return "Realm" end
     local db = { weapons = {
-        ["Gelmni-"] = { a = "empty realm", b = "only here" },
-        ["Gelmni-Realm"] = { a = "full realm" },
+        ["Paula-"] = { a = "empty realm", b = "only here" },
+        ["Paula-Realm"] = { a = "full realm" },
         ["Other-Realm"] = { a = "someone else" },
     } }
     check("nil before the character has a GUID", BoCore.characterStore(db, "weapons"), nil)
@@ -76,7 +76,7 @@ do
     check("created under the GUID", db.weapons["Player-1"], store)
     check("the full realm wins over the empty one", store.a, "full realm")
     check("entries of the empty realm move too", store.b, "only here")
-    check("the old keys are gone", db.weapons["Gelmni-"] == nil and db.weapons["Gelmni-Realm"] == nil, true)
+    check("the old keys are gone", db.weapons["Paula-"] == nil and db.weapons["Paula-Realm"] == nil, true)
     check("other characters stay", db.weapons["Other-Realm"].a, "someone else")
     store.c = 1
     check("created once, then the same table", BoCore.characterStore(db, "weapons"), store)

@@ -44,11 +44,16 @@ Test commands run from the repo root in the dev shell (see Setup);
 `tools/test.sh` runs them all.
 
 - **Auren**: buff displays that work in combat (prototype): my TBC WeakAuras
-  for the Paladin, rebuilt for Forever. In combat Forever hides aura data
-  from addons, so Auren hands its widgets to Blizzard's aura containers,
-  which fill them.
-  - Changes on its own: nothing; it only adds its own displays on the
-    player frame.
+  for the Paladin, rebuilt for Forever, and missing-buff reminders for the
+  other classes. In combat Forever hides aura data from addons, so Auren
+  hands its widgets to Blizzard's aura containers, which fill them.
+  - Changes on its own: nothing; it only adds its own displays: on the
+    player frame, a glow at the stance bar and a creature type badge on the
+    target frame.
+  - Needs: the English client (it knows spells, zones and creature types by
+    name). A spell learned later gets its display after `/reload`; new
+    ranks of known spells count at once.
+  - Test: `lua tools/auren-smoke.lua`
   - Open: shows at login.
   - Other classes get missing-buff reminders, Warlocks soul shards under the
     portrait, every class a creature type badge on the target. Nothing keyed
@@ -64,12 +69,16 @@ Test commands run from the repo root in the dev shell (see Setup);
   message is sent.
   - Changes on its own: the chat box's channel, which follows your group and
     comes back after login and `/reload`; it logs your last 500 sent
-    messages in its SavedVariables.
+    messages, whispers included, in its SavedVariables (`BoDivaDB.log`).
+    Every message you send is rewritten: the final period goes, joined
+    words ("HelloWhat") are split, zone and quest names are corrected.
+    Text with links or colour codes is left as it is.
   - Open: one key binding of your own opens or sends the chat (category
     "Diva", no default key).
   - Test: `lua tools/test-diva.lua`
   - Keywords, English and German: say, yell, party, raid, instance, guild,
-    general, "whisper Kaal ...", "reply ...".
+    general, "whisper Dako ...", "whisper target ...", "reply ...". "cancel"
+    as the last word sends nothing and prints what was said.
 - **Fluffy**: brings back the character's companion pet. A pet you dismiss
   stays away until you summon one.
   - Changes on its own: summons the last companion pet again whenever the
