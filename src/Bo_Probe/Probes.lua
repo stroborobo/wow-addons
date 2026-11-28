@@ -664,7 +664,7 @@ local WATCH = {
     lfg = true,      -- blocked LFG searches and the input right before
     chat = true,     -- sender flags (newcomer, guide, GM) and whether Tea marks them
     disenchant = true, -- Zap's disenchant macro: which item a cast took, errors
-    deskill = true,    -- which disenchants still raise Enchanting, by item level
+    deskill = false,   -- which disenchants still raise Enchanting, by item level
     core = false,      -- Core's shared store, macros and combat answers after the review
 }
 local WATCH_MAX = 200
