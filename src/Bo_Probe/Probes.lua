@@ -928,8 +928,9 @@ ns.add("watch", function()
     if WATCH.deskill then
         -- One line per finished Disenchant: the item, Enchanting before,
         -- and after a short wait for the skill-up; the chat line too, if
-        -- one came. Forever doesn't lock the item while the cast runs, so
-        -- the item is the one whose bag count fell by the end of the wait.
+        -- one came, and what it gave (my loot lines from the cast's start
+        -- to the end of the wait). Forever doesn't lock the item while the
+        -- cast runs, so the item is the one whose bag count fell by then.
         local log = topic("deskill")
         local SPELL, ENCHANTING, WAIT = 13262, 333, 2
         local function enchanting()
@@ -954,17 +955,24 @@ ns.add("watch", function()
             end
             return counts, links
         end
-        local counts, links, before, skillLine
+        local counts, links, before, skillLine, loot
         on("UNIT_SPELLCAST_START", function(_, _, _, spellID)
             if spellID ~= SPELL then return end
             counts, links = bagCounts()
             before = enchanting()
-            skillLine = nil
+            skillLine, loot = nil, {}
         end, "player")
         on("CHAT_MSG_SKILL", function(_, message) skillLine = message end)
+        -- "You receive loot: |c..|h[Strange Dust]|h|rx2" -> "Strange Dust x2"
+        on("CHAT_MSG_LOOT", function(_, message, who)
+            if not loot or issecretvalue(message) or issecretvalue(who) then return end
+            if (who or ""):gsub("%-.*$", "") ~= UnitName("player") then return end
+            local name, count = message:match("|h%[(.-)%]|h|rx?(%d*)")
+            if name then loot[#loot + 1] = name .. " x" .. (count ~= "" and count or "1") end
+        end)
         on("UNIT_SPELLCAST_SUCCEEDED", function(_, _, _, spellID)
             if spellID ~= SPELL then return end
-            local was, wasLinks, from = counts, links, before
+            local was, wasLinks, from, gave = counts, links, before, loot
             C_Timer.After(WAIT, function()
                 local after, max = enchanting()
                 local id, l
@@ -978,7 +986,9 @@ ns.add("watch", function()
                     "quality " .. tostring(quality) .. " ilvl " .. tostring(ilvl) .. " req " .. tostring(reqLevel),
                     "skill " .. tostring(from) .. " -> " .. tostring(after) .. "/" .. tostring(max),
                     (after and from and after > from) and "GAINED" or "no gain",
-                    "chat " .. tostring(skillLine))
+                    "chat " .. tostring(skillLine),
+                    "loot " .. (gave and #gave > 0 and table.concat(gave, ", ") or "none"))
+                if loot == gave then loot = nil end
             end)
         end, "player")
     end
