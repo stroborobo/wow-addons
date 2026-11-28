@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Category-enUS: Bo's stuff
 ## Title: Auren
-## Notes: Buff displays that work in combat, through Blizzard's aura containers (prototype: variants side by side)
+## Notes: Buff displays that work in combat, through Blizzard's aura containers (English client only)
 ## Version: 0.1
 ## Author: Bo
 ## X-License: ISC

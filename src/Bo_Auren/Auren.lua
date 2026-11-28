@@ -1,6 +1,7 @@
--- Auren: my TBC WeakAuras for the Paladin, rebuilt for Forever. In combat
--- Forever hides aura data from addons (secret values), so nothing here
--- reads a buff. Blizzard's CustomAuraContainer does: the addon names buffs
+-- Auren: TBC WeakAuras rebuilt for Forever: the Paladin's displays, the
+-- missing-buff reminders of the other classes, a creature badge for all. In
+-- combat Forever hides aura data from addons (secret values), so nothing
+-- here reads a buff. Blizzard's CustomAuraContainer does: the addon names buffs
 -- by spell ID and hands over its own widgets, Blizzard's secure code fills
 -- them and shows the button only while the buff is there. Idea from Musca
 -- Auras (GPL-2); no code taken from it.
@@ -10,6 +11,8 @@
 -- pandemic window, no thresholds of ours.
 --
 -- Containers are built out of combat only, once at login.
+
+local _, ns = ...
 
 local PREFIX = "|cff88ccffAuren:|r "
 local REDOUBT = 20128 -- the buff; the talent is 20127
@@ -71,6 +74,23 @@ local ALL_RANKS = {
     ["Seal of Light"] = { 20165, 20167, 20333, 20334, 20340, 20347, 20348, 20349 },
     ["Seal of Wisdom"] = { 1105, 3713, 7327, 20166, 20168, 20350, 20351, 20356, 20357 },
     ["Seal of Command"] = { 20375, 20424, 20915, 20918, 20919, 20920 },
+    ["Greater Blessing of Kings"] = { 25898 },
+    ["Inner Fire"] = { 588, 602, 624, 1006, 1254, 7128, 10951, 10952 },
+    ["Frost Armor"] = { 168, 1200, 7300, 7301, 12544, 12556, 15784, 18100, 1283419 },
+    ["Ice Armor"] = { 506, 7302, 7320, 10219, 10220 },
+    ["Mage Armor"] = { 6117, 22782, 22783 },
+    ["Molten Armor"] = { 428741, 428743, 429307, 456403 },
+    ["Demon Skin"] = { 687, 696, 20798 },
+    ["Demon Armor"] = { 706, 1086, 11733, 11734, 11735, 12956, 13787 },
+    ["Fel Armor"] = { 403619 },
+    ["Aspect of the Monkey"] = { 13163 },
+    ["Aspect of the Hawk"] = { 13165, 14318, 14319, 14320, 14321, 14322, 25296, 25406 },
+    ["Aspect of the Cheetah"] = { 5118 },
+    ["Aspect of the Beast"] = { 13161, 1299445, 1299446, 1299447 },
+    ["Aspect of the Pack"] = { 13159 },
+    ["Aspect of the Wild"] = { 20043, 20190 },
+    ["Aspect of the Viper"] = { 34074, 415423, 415424, 415718 },
+    ["Aspect of the Falcon"] = { 469145 },
 }
 
 -- Spell IDs of the spells this character knows, by name, widened to all
@@ -243,9 +263,6 @@ local function timerBar(parent, x, ids, colors, stacks)
     end)
 end
 
--- Tracked buffs: the old group of bars, at the spot the prototype tested.
--- Everything hangs on the PlayerFrame, so it follows its scale, place and
--- visibility. Offsets are measured on the health bar from a TBC screenshot.
 local function healthBars()
     local content = PlayerFrame.PlayerFrameContent
     local main = content and content.PlayerFrameContentMain
@@ -253,6 +270,8 @@ local function healthBars()
 end
 
 -- Tracked buffs: the old group of bars, up right of the health bar.
+-- Everything hangs on the PlayerFrame, so it follows its scale, place and
+-- visibility. Offsets are measured on the health bar from a TBC screenshot.
 local function trackedBuffs(seals, holyShield)
     local group = CreateFrame("Frame", "BoAurenTracked", PlayerFrame)
     group:SetScale(SCALE)
@@ -374,7 +393,8 @@ end
 
 -- What isn't a buff (items, pet, weapon enchant) is plain addon state:
 -- the cell shows while missing() says so. A secret answer keeps the last
--- state, so the icon never flickers on what can't be known in combat.
+-- state, so the icon never flickers on what can't be known in combat; the
+-- end of combat asks again.
 local function whenTrue(cell, entry, show)
     local holder = CreateFrame("Frame", nil, cell)
     holder:SetAllPoints(cell)
@@ -393,6 +413,7 @@ local function whenTrue(cell, entry, show)
         end
     end
     events:RegisterEvent("PLAYER_ENTERING_WORLD")
+    events:RegisterEvent("PLAYER_REGEN_ENABLED")
     events:SetScript("OnEvent", update)
     update()
 end
@@ -468,7 +489,9 @@ local function auraMissing(auraIds)
 end
 
 -- The target's creature type as a round badge at the TargetFrame's top
--- right corner. Creature type is not secret, so this is plain addon code.
+-- right corner. Creature type is secret for units that are neither player-
+-- controlled nor in the group (SecretWhenUnitIdentityRestricted), so a
+-- secret answer keeps the last state.
 local CREATURE = { -- English client: UnitCreatureType names
     Beast = { atlas = "WildBattlePet", color = { 1, 0.09, 0 } },
     Demon = { atlas = "DemonInvasion5", color = { 1, 1, 1 }, add = true },
@@ -479,6 +502,13 @@ local CREATURE = { -- English client: UnitCreatureType names
     Mechanical = { atlas = "Mobile-Enginnering", color = { 0.83, 0.68, 0.67 }, add = true },
     Undead = { file = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8", color = { 0.83, 0.49, 0.36 } },
 }
+
+-- The CREATURE entry of the target; false without one, nil while secret.
+local function creatureKind()
+    local name = UnitExists("target") and UnitCreatureType("target")
+    if issecretvalue and issecretvalue(name) then return nil end
+    return CREATURE[name or ""] or false
+end
 
 local function creatureBadge()
     local badge = CreateFrame("Frame", "BoAurenCreature", TargetFrame)
@@ -505,7 +535,8 @@ local function creatureBadge()
     icon:SetPoint("CENTER")
     icon:SetDesaturated(true)
     local function update()
-        local kind = UnitExists("target") and CREATURE[UnitCreatureType("target") or ""]
+        local kind = creatureKind()
+        if kind == nil then return end
         badge:SetShown(kind and true or false)
         if not kind then return end
         if kind.atlas then icon:SetAtlas(kind.atlas) else icon:SetTexture(kind.file) end
@@ -518,8 +549,6 @@ local function creatureBadge()
     update()
 end
 
--- Each part on its own: one that the client refuses must not take the
--- others down, and must say so.
 -- Group buffs come from other players too, in ranks I may not know: the
 -- spellbook gives my own ranks, these add the rest (Classic and TBC spell
 -- IDs, from memory; an ID Forever lacks only never matches).
@@ -566,7 +595,7 @@ end
 
 local function offHandWeapon()
     local id = GetInventoryItemID("player", INVSLOT_OFFHAND)
-    local loc = id and select(9, C_Item.GetItemInfo(id))
+    local loc = id and select(4, C_Item.GetItemInfoInstant(id))
     return loc == "INVTYPE_WEAPON" or loc == "INVTYPE_WEAPONOFFHAND"
 end
 
@@ -595,8 +624,7 @@ local function noEnchant(icon, withOffHand)
     }
 end
 
--- Missing buffs per class: what the old WeakAuras had, plus what Bo picked
--- on 23 November. Only what this character knows gets a place.
+-- Missing buffs per class. Only what this character knows gets a place.
 local function classMissing(class)
     local known = knownSpells(function() return true end)
     local function texture(name) return known[name] and C_Spell.GetSpellTexture(known[name][1]) end
@@ -711,6 +739,8 @@ local function soulShards()
     update()
 end
 
+-- Each part on its own: one that the client refuses must not take the
+-- others down, and must say so.
 local function run(name, fn)
     local ok, err = pcall(fn)
     if not ok then print(PREFIX .. "|cffff6666" .. name .. " failed|r: " .. tostring(err)) end
@@ -754,3 +784,7 @@ frame:SetScript("OnEvent", function(self)
     self:UnregisterAllEvents()
     build()
 end)
+
+-- the pure parts, for tools/auren-smoke.lua
+ns.test = { classMissing = classMissing, noEnchant = noEnchant, whenTrue = whenTrue,
+    creatureKind = creatureKind }
