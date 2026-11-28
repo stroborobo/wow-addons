@@ -66,7 +66,8 @@ Test commands run from the repo root in the dev shell (see Setup);
   - Open: nothing to open, a library.
 - **Diva**: chat by voice and controller. macOS dictation types into the
   chat box; Diva picks the channel from a keyword at the start when the
-  message is sent.
+  message is sent. Keywords and "cancel" apply only to a box opened with
+  Diva's key binding; a message typed by hand goes where the box points.
   - Changes on its own: the chat box's channel, which follows your group and
     comes back after login and `/reload`; it logs your last 500 sent
     messages, whispers included, in its SavedVariables (`BoDivaDB.log`).

@@ -70,16 +70,26 @@ BINDING_NAME_BODIVA_CHAT = "Open or send chat"
 -- the combo to this do-nothing action stops that.
 BINDING_NAME_BODIVA_BLOCK = "Block button (does nothing)"
 -- When the binding last opened the box: the log keeps it next to the send
--- time, so a session recording can be cut into one clip per sentence.
+-- time, so a session recording can be cut into one clip per sentence. It
+-- also marks the text as dictated: keywords and "cancel" apply only then,
+-- so a message typed by hand ("party at 8?") goes where the box points.
 local openedAt
 function BoDiva_Chat()
     local box = ChatFrameUtil.GetActiveWindow()
     if box and box:HasFocus() then
         box:SendMessage()
     else
-        openedAt = time()
+        -- after opening: activating a box closes the one active before,
+        -- which clears the mark (below)
         ChatFrameUtil.OpenChat("")
+        openedAt = time()
     end
+end
+-- A box closed without sending (Escape, a click elsewhere) is over: the
+-- next message typed by hand must not count as dictated. A send reads the
+-- mark first, WoW closes the box after it.
+if ChatFrameUtil.DeactivateChat then
+    hooksecurefunc(ChatFrameUtil, "DeactivateChat", function() openedAt = nil end)
 end
 
 -- Names to whisper, most relevant first: who I whispered with lately, my
@@ -235,7 +245,9 @@ local function beforeSend(_, box)
         return
     end
     local text = ns.repairJoins(original)
-    local kind, rest = ns.parse(text)
+    local dictated = entry.opened ~= nil
+    local kind, rest
+    if dictated then kind, rest = ns.parse(text) end
     local function correct(message)
         return ns.correctNames(ns.correctTerms(message, terms), worldNames())
     end
@@ -245,7 +257,7 @@ local function beforeSend(_, box)
         entry.refused = why
     end
     entry.keyword = kind
-    if ns.cancelled(text) then
+    if dictated and ns.cancelled(text) then
         say("Cancelled. Not sent: " .. original)
         box:SetText("")
         entry.refused = "cancelled"
@@ -261,14 +273,18 @@ local function beforeSend(_, box)
         box:SetChannelTarget(id)
         box:SetText(correct(rest))
     elseif kind == "WHISPER" then
-        local target, message
+        local target, message, tiedA, tiedB
         local toTarget = ns.targetMessage(rest)
         if toTarget then
             if not UnitIsPlayer("target") then return refuse("Your target is no player.") end
             target, message = fullUnitName("target"), toTarget
         else
             local known = candidates()
-            target, message = ns.resolveName(rest, known)
+            target, message, tiedA, tiedB = ns.resolveName(rest, known)
+            if tiedA then
+                entry.candidates = #known
+                return refuse("Two names fit: " .. tiedA .. " and " .. tiedB .. ".")
+            end
             if not target then
                 -- for the log: was the name unknown, or known but too far off?
                 entry.candidates = #known

@@ -124,9 +124,18 @@ end
 
 ns.distance = distance -- exposed for tools/test-diva.lua
 
--- How far a dictated name may be off: dictation turns Kaal into Cal.
+-- How far a dictated name may be off: dictation turns Kaal into Cal. Short
+-- names get one letter only: with two, a three-letter name fits almost any
+-- short word.
 local function tolerance(name)
+    if #name <= 5 then return 1 end
     return math.max(2, math.floor(#name * 0.3))
+end
+
+-- For comparing names, c counts as k: dictation swaps them freely (Cal for
+-- Kaal, Nike for Nic), and short names have no letter to spare for it.
+local function hard(folded)
+    return (folded:gsub("c", "k"))
 end
 
 -- "First Surname-Realm" -> folded "first", folded "firstsurname" (nil
@@ -134,18 +143,30 @@ end
 local function nameKeys(full)
     local name = full:gsub("%-.*$", "")
     local first, surname = name:match("^(%S+)%s+(.+)$")
-    first = ns.fold(first or name)
-    return first, surname and (first .. ns.fold(surname))
+    first = hard(ns.fold(first or name))
+    return first, surname and (first .. hard(ns.fold(surname)))
+end
+
+-- The lists the game gives name one person with and without the realm
+-- ("Nic" as a friend, "Nic-Realm" in the guild); two realms are two people.
+local function samePerson(a, b)
+    if a == b then return true end
+    local nameA, realmA = a:match("^([^-]*)%-?(.*)$")
+    local nameB, realmB = b:match("^([^-]*)%-?(.*)$")
+    return nameA == nameB and (realmA == "" or realmB == "")
 end
 
 local MAX_NAME_WORDS = 4 -- dictation splits a surname into a few words at most
 
 -- rest: the words after the keyword; candidates: full names as the game gives
--- them, most relevant first (ties go to the earlier one). The first one to
+-- them. The first one to
 -- MAX_NAME_WORDS dictated words, joined and folded, are compared with each
 -- full name and each first name; a full-name match beats the start of a
--- full name, which beats any first-name-only match. Returns the candidate and the message, or nil when nobody is close
--- enough or nothing is left to send.
+-- full name, which beats any first-name-only match. Returns the candidate
+-- and the message, or nil when nobody is close enough or nothing is left to
+-- send. When two different candidates fit equally well, nobody is picked:
+-- nil, nil and the two names, as a whisper to the wrong one can't be taken
+-- back.
 -- TODO(perf): candidates x MAX_NAME_WORDS bounded edit distances per send,
 -- measured in tools/test-diva.lua; prefilter by first letter if candidate
 -- lists ever reach thousands.
@@ -155,12 +176,16 @@ function ns.resolveName(rest, candidates)
     if #words == 0 then return nil end
     local spoken, joined = {}, ""
     for k = 1, math.min(MAX_NAME_WORDS, #words) do
-        joined = joined .. ns.fold(words[k])
+        joined = joined .. hard(ns.fold(words[k]))
         spoken[k] = joined
     end
-    local best, bestScore, bestWords
+    local best, bestScore, bestWords, rival
     local function consider(full, score, k)
-        if not bestScore or score < bestScore then best, bestScore, bestWords = full, score, k end
+        if not bestScore or score < bestScore then
+            best, bestScore, bestWords, rival = full, score, k, nil
+        elseif score == bestScore and not samePerson(full, best) then
+            rival = rival or full
+        end
     end
     for _, full in ipairs(candidates) do
         local first, whole = nameKeys(full)
@@ -187,6 +212,7 @@ function ns.resolveName(rest, candidates)
         end
     end
     if not best then return nil end
+    if rival then return nil, nil, best, rival end
     local message = table.concat(words, " ", bestWords + 1):gsub("^[%p%s]+", "")
     if message == "" then return nil end
     return best, message
@@ -202,7 +228,7 @@ function ns.nearestName(rest, candidates)
     for word in rest:gmatch("%S+") do
         k = k + 1
         if k > MAX_NAME_WORDS then break end
-        joined = joined .. ns.fold(word)
+        joined = joined .. hard(ns.fold(word))
         for _, full in ipairs(candidates) do
             local first, whole = nameKeys(full)
             for _, key in ipairs({ first, whole }) do

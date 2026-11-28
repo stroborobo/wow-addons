@@ -95,6 +95,22 @@ check("realm stripped", resolved("Nike, see you"), "Nic Ironbrew-Realm|see you")
 check("nobody", resolved("Bartholomew hi"), "nil|nil")
 check("name only", resolved("Kaal"), "nil|nil")
 
+-- short names: one letter off at most, c and k count as the same
+check("short name, two letters off", resolved("Dino hi"), "nil|nil")
+check("short name, one letter off", resolved("Dako hi") , "Dako Mistwind|hi")
+check("short word is no three-letter name", ns.resolveName("the plan is", { "Nic Ironbrew" }), nil)
+check("c for k", resolved("Daco hi"), "Dako Mistwind|hi")
+-- two different people fit equally well: nobody is picked, both are named
+do
+    local target, message, a, b = ns.resolveName("Mira hi", { "Mara Oakfield", "Mika Redfern" })
+    check("tie picks nobody", tostring(target) .. "|" .. tostring(message), "nil|nil")
+    check("tie names both", tostring(a) .. "|" .. tostring(b), "Mara Oakfield|Mika Redfern")
+    check("the closer one wins, no tie", (ns.resolveName("Mara hi", { "Mara Oakfield", "Mika Redfern" })), "Mara Oakfield")
+    check("with and without realm is one person", (ns.resolveName("Mira hi", { "Mara", "Mara-Realm" })), "Mara")
+    check("two realms are two people", (ns.resolveName("Mira hi", { "Mara-East", "Mara-West" })), nil)
+    check("the same name twice is no tie", (ns.resolveName("Mira hi", { "Mara Oakfield", "Mara Oakfield" })), "Mara Oakfield")
+end
+
 check("split surname", resolved("Mordek Stone Rose hi"), "Mordek Stonerose|hi")
 check("three-word surname", resolved("Dako Mist Wind, hallo"), "Dako Mistwind|hallo")
 check("accent folded", resolved("Darvok hi"), "Dàrvök|hi")
