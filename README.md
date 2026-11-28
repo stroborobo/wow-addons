@@ -191,7 +191,7 @@ Test commands run from the repo root in the dev shell (see Setup);
   - Test: `lua tools/tea-smoke.lua`
 - **Zap**: disenchanting by controller. Learns every item you disenchant; a
   glowing button disenchants the next bag copy (soulbound first). A tray
-  shows what disenchanting gave since login.
+  shows what disenchanting gave since login and is still in the bags.
   - Changes on its own: keeps a macro named `0P Disenchant`. A macro of
     that name you made yourself gets its text rewritten; its icon stays.
     The Enabled setting switches only this off.

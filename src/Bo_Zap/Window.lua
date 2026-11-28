@@ -47,6 +47,8 @@ local ARM_TIME = 4 -- seconds a red row stays armed
 local frame
 -- Every item disenchanting gave since login, in the order it first came,
 -- so tiles never swap places; a tile shows how many are in the bags now.
+-- One with none left in the bags (banked, sold, used) is left out until
+-- some come back.
 local results = {} -- { {id, link}, ... }
 local gained = {}  -- itemID -> amount not yet shown as "+N"
 
@@ -420,21 +422,26 @@ end
 local function showResults(f)
     local foot = f.foot
     for _, t in ipairs(foot.tiles) do t:Hide() end
-    for i, r in ipairs(results) do
-        if i > tileCount(foot) then break end
-        local t = foot.tiles[i] or newTile(foot)
-        foot.tiles[i] = t
-        t:SetPoint("BOTTOMLEFT", tileX(i), TRAY_PAD)
-        t.item = r.link
+    local i = 0
+    for _, r in ipairs(results) do
         local n = itemCount(r.id)
-        showItem(t.icon, r.id, n == 0)
-        t.count:SetText(n > 1 and tostring(n) or "")
-        t:Show()
-        if gained[r.id] then
-            t.plus:SetText("+" .. gained[r.id])
-            gained[r.id] = nil
-            t.flashAnim:Stop() t.flashAnim:Play()
-            t.floatAnim:Stop() t.floatAnim:Play()
+        if n == 0 then
+            gained[r.id] = nil -- its "+N" is old news once it comes back
+        elseif i < tileCount(foot) then
+            i = i + 1
+            local t = foot.tiles[i] or newTile(foot)
+            foot.tiles[i] = t
+            t:SetPoint("BOTTOMLEFT", tileX(i), TRAY_PAD)
+            t.item = r.link
+            showItem(t.icon, r.id, false)
+            t.count:SetText(n > 1 and tostring(n) or "")
+            t:Show()
+            if gained[r.id] then
+                t.plus:SetText("+" .. gained[r.id])
+                gained[r.id] = nil
+                t.flashAnim:Stop() t.flashAnim:Play()
+                t.floatAnim:Stop() t.floatAnim:Play()
+            end
         end
     end
 end

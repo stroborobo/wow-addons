@@ -80,6 +80,17 @@ test("the tray shows what is in the bags of each result, and the gain", function
     assertTrue(not (f.foot.tiles[2] and f.foot.tiles[2]:IsShown()))
 end)
 
+test("a result with none left in the bags has no tile until some come back", function()
+    local f = frame()
+    dustInBags = 0 -- all of it went to the bank
+    A_Admin.FireEvent("BAG_UPDATE_DELAYED")
+    flush()
+    assertTrue(not f.foot.tiles[1]:IsShown())
+    disenchant(1)
+    assertTrue(f.foot.tiles[1]:IsShown())
+    assertEquals("+1", f.foot.tiles[1].plus:GetText())
+end)
+
 test("the tray has its section art; Zap adds nothing to the Bo's stuff menu", function()
     assertTrue(frame().foot.art:IsShown())
     -- only Bo_Zap and Bo_Core load here: an entry would have created the table
