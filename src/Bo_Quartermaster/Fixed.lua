@@ -3,8 +3,8 @@
 -- character has the class and knows every spell in `needs`, rewritten
 -- whenever the body in the game differs (the source here wins). Left out on
 -- purpose: other addons' macros (RXPTargeting, SilverDragon), 0S Autorun,
--- ZZ Probe. Rules and the four patterns: the Quartermaster project note,
--- "Meine übrigen Makros".
+-- ZZ Probe, ZZ Reload. Rules and the four patterns: the Quartermaster
+-- project note, "Meine übrigen Makros".
 --   class  nil: every character; else the class prefix ("WA")
 --   needs  spells the character must know first (all of them)
 --   icon   for a new macro only; one set by hand stays
@@ -20,7 +20,6 @@ ns.fixedMacros = {
     { name = "0B Pet Attack", icon = 132152, body = "/click PetActionButton9\n/petattack" },
     { name = "0B Pet Defend", icon = 524348, body = "/petfollow\n/click PetActionButton9" },
     { name = "0B Pet Follow", icon = 132328, body = "/petpassive\n/petfollow" },
-    { name = "ZZ Reload", icon = 612099, body = "/reload" },
     { name = "2Q Chicken", icon = 132172, body = "/target Chicken\n/chicken" },
 
     -- Kombi: several actions on one button. Charge and stances are off the
