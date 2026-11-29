@@ -39,6 +39,9 @@
 --     the ranged slot, if the character knows it (Forever has one spell
 --     per kind, "Shoot" is the wand's); else melee auto attack. Written
 --     out of combat, so a ranged swap in combat waits for its end.
+--   Trinkets ("0B Trinkets", every character): only the worn trinkets with
+--     a use effect, so the button shows the first of them; with none, both
+--     slots. Trinkets can't be swapped in combat, so it never lags behind.
 -- Conjurable kinds: when the bags hold nothing for the macro, a character
 -- who knows the spell gets it instead of the greyed item (Mage water and
 -- food). The healthstone is emergency preparation, so a Warlock without
@@ -67,6 +70,7 @@ local MACROS = {
     { name = "0P Fishy", kind = "fishing" },
     { name = "0P Fishy Buff", kind = "lure", default = 6529 },  -- Shiny Bauble
     { name = "0B Shootaz", kind = "ranged" },
+    { name = "0B Trinkets", kind = "trinkets" },
 }
 
 -- Weapon subclass in the ranged slot -> its shot (Wowhead Forever spells
@@ -471,6 +475,20 @@ local function rangedBody(known)
     return "#show 16\n#showtooltip\n/startattack" -- the main hand's icon
 end
 
+local function trinketsBody()
+    local lines = { "#showtooltip" }
+    for _, slot in ipairs({ 13, 14 }) do
+        local link = GetInventoryItemLink("player", slot)
+        if link then
+            -- no item data yet: GetItemSpell would call it passive
+            if C_Item.GetItemInfo(link) == nil then uncached = true end
+            if C_Item.GetItemSpell(link) then lines[#lines + 1] = "/use " .. slot end
+        end
+    end
+    if #lines == 1 then return "#showtooltip\n/use 13\n/use 14" end
+    return table.concat(lines, "\n")
+end
+
 local function fishingBody(ids, counts)
     local lines = { "#showtooltip Fishing" }
     if ids[1] and ids[1] ~= GetInventoryItemID("player", 16) then
@@ -487,6 +505,7 @@ end
 local function body(m, ids, counts, last, known)
     if m.kind == "fishing" then return fishingBody(ids, counts), ICON end
     if m.kind == "ranged" then return rangedBody(known), ICON end
+    if m.kind == "trinkets" then return trinketsBody(), ICON end
     local conjure = CONJURE[m.kind]
     if conjure and known[conjure.spell] then
         if conjure.always and not ids.stone then

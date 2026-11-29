@@ -3,7 +3,8 @@
 -- character has the class and knows every spell in `needs`, rewritten
 -- whenever the body in the game differs (the source here wins). Left out on
 -- purpose: other addons' macros (RXPTargeting, SilverDragon), 0S Autorun,
--- ZZ Probe, ZZ Reload. 0B Shootaz follows the weapon: Consumables.lua.
+-- ZZ Probe, ZZ Reload. 0B Shootaz and 0B Trinkets follow the gear:
+-- Consumables.lua.
 -- Rules and the four patterns: the Quartermaster project note, "Meine
 -- übrigen Makros".
 --   class  nil: every character; else the class prefix ("WA")
@@ -14,7 +15,6 @@ local _, ns = ...
 ns.fixedMacros = {
     -- Basis: every character
     { name = "0B Attack", icon = 132143, body = "#show Attack\n/startattack" },
-    { name = "0B Trinkets", icon = 134400, body = "#show\n#showtooltip\n/use 13\n/use 14" },
     -- PetActionButton9 is whatever sits in that pet bar slot
     { name = "0B Pet Attack", icon = 132152, body = "/click PetActionButton9\n/petattack" },
     { name = "0B Pet Defend", icon = 524348, body = "/petfollow\n/click PetActionButton9" },

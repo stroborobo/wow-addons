@@ -277,6 +277,18 @@ ranged = nil; macros = {}; ns.updateConsumables()
 check("0B Shootaz", "#show 16\n#showtooltip\n/startattack") -- nothing in the ranged slot
 GetInventoryItemLink, C_Item.GetItemInfoInstant, known = linkBefore, infoBefore, {}
 
+-- 0B Trinkets: only the worn trinkets with a use effect
+local trinkets = {}
+GetInventoryItemLink=function(_, slot) return trinkets[slot] or linkBefore(_, slot) end
+C_Item.GetItemSpell=function(link) if link == "onuse" then return "Some Effect", 1 end end
+trinkets = { [13] = "passive", [14] = "onuse" }; macros = {}; ns.updateConsumables()
+check("0B Trinkets", "#showtooltip\n/use 14")               -- the passive one left out
+trinkets = { [13] = "onuse", [14] = "onuse" }; macros = {}; ns.updateConsumables()
+check("0B Trinkets", "#showtooltip\n/use 13\n/use 14")
+trinkets = { [13] = "passive" }; macros = {}; ns.updateConsumables()
+check("0B Trinkets", "#showtooltip\n/use 13\n/use 14")      -- none with use: both slots
+GetInventoryItemLink = linkBefore
+
 -- Q6: macros not loaded yet: the pass is pending, not dropped
 local loaded = true
 local realMacrosLoaded = BoCore.macrosLoaded
