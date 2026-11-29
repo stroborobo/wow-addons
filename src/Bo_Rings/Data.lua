@@ -206,7 +206,7 @@ ns.data = {
             { id = "/rxp toggle", label = "RXP Guide", icon = "Interface\\AddOns\\RXPGuides\\Textures\\rxp_logo-64",
                 addon = "RXPGuides" },
             { id = "/opie", label = "OPie Settings", icon = 134063 },
-            { "ring", "BoStuff" },
+            { "ring", "BoStuff", icon = 4644002 },   -- inv_10_jewelcrafting3_rainbowprism_color2
         },
         -- Entries come from the game, not from here: one per action in the
         -- "Bo's stuff" menu (see Rings.lua).
