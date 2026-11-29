@@ -343,10 +343,6 @@ local function showLeftOut()
     end
 end
 
--- In the Bo's stuff minimap menu (Quartermaster), so it needs no typing.
-BoStuffMenu = BoStuffMenu or {}
-table.insert(BoStuffMenu, { text = "Rings: what is left out", func = showLeftOut })
-
 SLASH_BORINGS1 = "/rings"
 SlashCmdList.BORINGS = function(msg)
     if msg and msg:lower():match("^%s*left") then

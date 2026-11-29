@@ -190,8 +190,7 @@ Test commands run from the repo root in the dev shell (see Setup);
     ("Rings: ...", names `BoRings...`) to OPie at login. The root is bound
     to Ctrl-Shift-Right Shoulder for now; it moves to the left shoulder once
     the old saved rings are removed.
-  - Open: hold the binding. The right-click menu of the Bo's stuff minimap
-    button has "Rings: what is left out" (or `/rings left`); `/rings` sets
+  - Open: hold the binding. `/rings left` reports what is left out; `/rings` sets
     the rings again. The left-out report lists the entries the addon's own
     rules dropped, and the spell IDs in the data this client does not know
     at all.

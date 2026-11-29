@@ -2,8 +2,8 @@
 -- login as ring descriptions (inner rings first, the root bound to the
 -- transition key, tokens OPie accepts and keeps unique), the addon's own
 -- rules (`addon`, `client`) leave entries out and say so, everything else is
--- passed through unchanged; /rings sets the rings again and the menu and
--- /rings left report what is left out and which spells the client lacks; an OPie without
+-- passed through unchanged; /rings sets the rings again and
+-- /rings left reports what is left out and which spells the client lacks; an OPie without
 -- the API, one that refuses and broken data are reported, not ignored.
 -- Usage: direnv exec . lua tools/rings-smoke.lua   (exit 0 ok, 1 failed)
 local stubs = dofile("tools/stubs.lua")
@@ -188,8 +188,7 @@ check("exactly those", table.concat(ns.unknownSpells({ root = "A", rings = { { k
     { id = "/cast {{spell:1/2}}" }, { id = 3 } } } }, function(id) return id == 2 end), ","), "1,3")
 
 -- menu and slash command
-check("one entry in the Bo's stuff menu", #BoStuffMenu, 1)
-check("it reports what is left out", BoStuffMenu[1].text, "Rings: what is left out")
+check("no entry in the Bo's stuff menu", BoStuffMenu, nil)
 SlashCmdList.BORINGS("")
 check("/rings sets every ring again", #calls, 38)
 check("the root last again", calls[#calls].name, "BoRingsRoot")
@@ -202,7 +201,7 @@ combat = false
 
 printed = {}
 loaded, unknownSpell = {}, { [13262] = true, [31252] = true }
-BoStuffMenu[1].func()
+SlashCmdList.BORINGS("left")
 check("left out: the heading counts", printed[1], "Rings: left out by the addon's own rules (1)")
 check("left out: the ATT ring", printed[2], "  Panels #1 ring AllTheThings: addon AllTheThings is not loaded")
 check("left out: spells the client lacks", printed[3], "Rings: spell IDs this client does not know: 13262, 31252")

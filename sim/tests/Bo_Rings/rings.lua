@@ -1,8 +1,8 @@
 -- Rings in wow-ui-sim, against the real OPie.
 --
 -- What the simulator can do: OPie takes the first ring of the real data at
--- login (so it accepts that ring's description and tokens), the menu
--- entry exists and the left-out report runs against the simulator's client
+-- login (so it accepts that ring's description and tokens), the menu has no
+-- entry and /rings left runs against the simulator's client
 -- (interface 16001, only OPie loaded, so AllTheThings counts as
 -- missing).
 --
@@ -13,13 +13,11 @@
 -- tools/rings-smoke.lua against a fake OPie, and in the game.
 -- Run: tools/sim.sh --test Bo_Rings
 
--- The menu entry with that text, called with print captured.
-local function runMenu(text)
+-- The slash command with that argument, called with print captured.
+local function runRings(arg)
     local lines, real = {}, print
     print = function(...) lines[#lines + 1] = table.concat({ ... }, " ") end
-    for _, item in ipairs(BoStuffMenu) do
-        if item.text == text then item.func() end
-    end
+    SlashCmdList.BORINGS(arg)
     print = real
     return lines
 end
@@ -28,10 +26,10 @@ test("OPie knows the first ring after login", function()
     assertTrue(OPie:IsKnownRingName("BoRingsSystem"))
 end)
 
-test("the menu has the left-out entry", function()
-    local texts = {}
-    for _, item in ipairs(BoStuffMenu) do texts[item.text] = true end
-    assertTrue(texts["Rings: what is left out"])
+test("the menu has no Rings entry", function()
+    for _, item in ipairs(BoStuffMenu or {}) do
+        assertTrue(not item.text:find("^Rings"))
+    end
 end)
 
 test("/rings either works or names the ring OPie refused", function()
@@ -44,7 +42,7 @@ test("/rings either works or names the ring OPie refused", function()
 end)
 
 test("the left-out report names the missing addons and checks the spells", function()
-    local lines = runMenu("Rings: what is left out")
+    local lines = runRings("left")
     assertEquals(lines[1], "Rings: left out by the addon's own rules (1)")
     assertTrue(lines[2]:find("addon AllTheThings is not loaded", 1, true) ~= nil)
     assertTrue(lines[3]:find("^Rings: spell IDs this client does not know: ") ~= nil
