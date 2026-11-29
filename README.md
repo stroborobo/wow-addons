@@ -177,6 +177,15 @@ Test commands run from the repo root in the dev shell (see Setup);
   - Rules today: louder sound effects (also in the background) while
     fishing, self highlight in combat, tracking back after death, shared
     townsfolk tracking; all on by default.
+- **Rings** (spike): sets up my OPie rings from this repo instead of by
+  hand, through OPie's API for rings that belong to another addon. For now
+  one test ring with a panel and an emote.
+  - Changes on its own: adds the ring "Rings: Spike" to OPie at login, bound
+    to Ctrl-Shift-Right Shoulder.
+  - Open: hold the binding; `/rings` sets the ring again with one entry more
+    or less.
+  - Needs: OPie.
+  - Test: `lua tools/rings-smoke.lua`, `tools/sim.sh --test Bo_Rings`
 - **Stay**: Blizzard windows keep their state across `/reload`, per
   character.
   - Changes on its own: puts back the recipe last selected in each
