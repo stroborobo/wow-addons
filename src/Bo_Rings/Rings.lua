@@ -14,9 +14,8 @@
 -- side (login, menu, slash command) is at the end.
 local _, ns = ...
 
--- Transition key: the old saved rings still own the left shoulder. The root
--- moves there once they are removed.
-local ROOT_HOTKEY = "CTRL-SHIFT-PADRSHOULDER"
+-- The key the old saved ring tree had.
+local ROOT_HOTKEY = "CTRL-SHIFT-PADLSHOULDER"
 local NAME_PREFIX = "BoRings"
 local TOKEN_PREFIX = "Bo"
 -- Fields of an entry that are the addon's own; OPie never sees them.

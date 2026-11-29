@@ -65,7 +65,7 @@ local good = dataFile([[
 
 local text, err, code = run("--data " .. quote(good) .. " --all-addons")
 check("valid data exits 0", code == 0, "exit " .. tostring(code) .. " " .. err)
-has(text, "the root with its binding", '[root] CTRL-SHIFT-PADRSHOULDER opens:')
+has(text, "the root with its binding", '[root] CTRL-SHIFT-PADLSHOULDER opens:')
 has(text, "a ring by its OPie name and title", 'ring BoRingsMain "Main ring", 5 entries')
 has(text, "a sub-ring nested", 'nested ring "BoRingsSub"')
 has(text, "embed false explained", "embed: false (opens as a sub-ring)")

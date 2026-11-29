@@ -1,6 +1,6 @@
 -- Rings outside the game: the data in src/Bo_Rings/Data.lua goes to OPie at
 -- login as ring descriptions (inner rings first, the root bound to the
--- transition key, tokens OPie accepts and keeps unique), the addon's own
+-- left shoulder, tokens OPie accepts and keeps unique), the addon's own
 -- rules (`addon`, `client`) leave entries out and say so, everything else is
 -- passed through unchanged; /rings sets the rings again and
 -- /rings left reports what is left out and which spells the client lacks; an OPie without
@@ -47,7 +47,7 @@ local byName, index = {}, {}
 for i, c in ipairs(calls) do byName[c.name], index[c.name] = c.desc, i end
 local root = byName.BoRingsRoot
 check("the root is the last ring set", calls[#calls].name, "BoRingsRoot")
-check("the root has the transition binding", root.hotkey, "CTRL-SHIFT-PADRSHOULDER")
+check("the root has its binding", root.hotkey, "CTRL-SHIFT-PADLSHOULDER")
 local hotkeys = 0
 for _, c in ipairs(calls) do if c.desc.hotkey then hotkeys = hotkeys + 1 end end
 check("only the root is bound", hotkeys, 1)

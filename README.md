@@ -188,8 +188,7 @@ Test commands run from the repo root in the dev shell (see Setup);
   listed.
   - Changes on its own: adds the ring "Rings: Root" and its sub-rings
     ("Rings: ...", names `BoRings...`) to OPie at login. The root is bound
-    to Ctrl-Shift-Right Shoulder for now; it moves to the left shoulder once
-    the old saved rings are removed.
+    to Ctrl-Shift-Left Shoulder.
   - Open: hold the binding. `/rings left` reports what is left out; `/rings` sets
     the rings again. The left-out report lists the entries the addon's own
     rules dropped, and the spell IDs in the data this client does not know
