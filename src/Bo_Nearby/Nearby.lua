@@ -27,7 +27,8 @@ local KNOWN = {
     ["Anvil"] = 11454, ["Black Anvil"] = 460460, ["Black Forge"] = 14891,
     ["Cooking Fire"] = 20626, ["Forge"] = 1213638, ["Icebellow Anvil"] = 28242,
     ["Iron Oven"] = 1250158, ["Master Forge"] = 1252346,
-    ["Molten Foundry"] = 1306126, ["Radiant Forge"] = 1224633,
+    ["Molten Foundry"] = 1306126, ["Moonwell"] = 18560,
+    ["Radiant Forge"] = 1224633,
 }
 
 -- How each station shows, and which professions use it. A station serves
@@ -59,6 +60,8 @@ local STATIONS = {
     ["Alchemy Lab"]     = { icon = LAB,   label = "Lab",     use = { "Alchemy" } },
     -- Forever's Ghost Dye (an Alchemy recipe, 11473) asks for it
     ["Fermenter"]       = { icon = FERMENTER, label = "Fermenter", use = { "Alchemy" } },
+    -- Mooncloth (18560) asks for it; no moonwell icon exists, Bo picked Mana Gain
+    ["Moonwell"]        = { icon = 237551, label = "Moonwell", use = { "Tailoring" } },
 }
 
 local TSU = C_TradeSkillUI
