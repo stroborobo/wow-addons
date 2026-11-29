@@ -48,6 +48,8 @@ ns.data = {
             { "ring", "ClassWarlock", embed = true },
             { "ring", "ClassPaladin", embed = true },
             { "ring", "ClassMage", embed = true },
+            { "ring", "ClassShaman", embed = true },
+            { "ring", "ClassPriest", embed = true },
         },
         { key = "ClassWarlock", name = "Rings: Class: Warlock", limit = "WARLOCK",
             { "ring", "ClassWarlockDemons", embed = false },
@@ -101,6 +103,56 @@ ns.data = {
             { id = 11417 },   -- Portal: Orgrimmar
             { id = 11418 },   -- Portal: Undercity
             { id = 11420 },   -- Portal: Thunder Bluff
+        },
+        { key = "ClassShaman", name = "Rings: Class: Shaman", limit = "SHAMAN",
+            { "ring", "ClassShamanEarth", embed = false },
+            { "ring", "ClassShamanFire", embed = false },
+            { "ring", "ClassShamanWater", embed = false },
+            { "ring", "ClassShamanAir", embed = false },
+            { "ring", "ClassShamanImbues", embed = false },
+            { id = 546 },   -- Water Walking
+        },
+        -- Totems and imbues are rank-1 IDs: OPie hides unknown spells and
+        -- uses the highest known rank.
+        { key = "ClassShamanEarth", name = "Rings: Class: Shaman: Earth",
+            { id = 8071 },   -- Stoneskin Totem
+            { id = 2484 },   -- Earthbind Totem
+            { id = 5730 },   -- Stoneclaw Totem
+            { id = 8075 },   -- Strength of Earth Totem
+            { id = 8143 },   -- Tremor Totem
+        },
+        { key = "ClassShamanFire", name = "Rings: Class: Shaman: Fire",
+            { id = 3599 },   -- Searing Totem
+            { id = 1535 },   -- Fire Nova Totem
+            { id = 8190 },   -- Magma Totem
+            { id = 8227 },   -- Flametongue Totem
+            { id = 8181 },   -- Frost Resistance Totem
+        },
+        { key = "ClassShamanWater", name = "Rings: Class: Shaman: Water",
+            { id = 5394 },    -- Healing Stream Totem
+            { id = 5675 },    -- Mana Spring Totem
+            { id = 8166 },    -- Poison Cleansing Totem
+            { id = 8170 },    -- Disease Cleansing Totem
+            { id = 8184 },    -- Fire Resistance Totem
+            { id = 16190 },   -- Mana Tide Totem
+        },
+        { key = "ClassShamanAir", name = "Rings: Class: Shaman: Air",
+            { id = 8177 },    -- Grounding Totem
+            { id = 8512 },    -- Windfury Totem
+            { id = 8835 },    -- Grace of Air Totem
+            { id = 10595 },   -- Nature Resistance Totem
+            { id = 15107 },   -- Windwall Totem
+            { id = 6495 },    -- Sentry Totem
+            { id = 25908 },   -- Tranquil Air Totem
+        },
+        { key = "ClassShamanImbues", name = "Rings: Class: Shaman: Imbues",
+            { id = 8017 },   -- Rockbiter Weapon
+            { id = 8024 },   -- Flametongue Weapon
+            { id = 8033 },   -- Frostbrand Weapon
+            { id = 8232 },   -- Windfury Weapon
+        },
+        { key = "ClassPriest", name = "Rings: Class: Priest", limit = "PRIEST",
+            { id = 15473 },   -- Shadowform
         },
         { key = "Util", name = "Rings: Util",
             { id = 1231411 },
