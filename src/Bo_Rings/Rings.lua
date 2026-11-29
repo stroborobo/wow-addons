@@ -384,6 +384,11 @@ local function runMenu(arg)
     item.func()
 end
 
+-- In the Bo's stuff menu, and so in the "Rings: Bo's stuff" ring: the check
+-- of a class ring's spell IDs is done per character and needs no typing.
+BoStuffMenu = BoStuffMenu or {}
+table.insert(BoStuffMenu, { text = "Rings: what is left out", func = showLeftOut })
+
 SLASH_BORINGS1 = "/rings"
 SlashCmdList.BORINGS = function(msg)
     local menuArg = msg and msg:lower():match("^%s*menu%s*(%S*)")

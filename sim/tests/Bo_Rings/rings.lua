@@ -1,8 +1,8 @@
 -- Rings in wow-ui-sim, against the real OPie.
 --
 -- What the simulator can do: OPie takes the first ring of the real data at
--- login (so it accepts that ring's description and tokens), the menu has no
--- entry and /rings left runs against the simulator's client
+-- login (so it accepts that ring's description and tokens), the menu has the
+-- left-out entry and /rings left runs against the simulator's client
 -- (interface 16001, only OPie loaded, so AllTheThings counts as
 -- missing).
 --
@@ -26,10 +26,10 @@ test("OPie knows the first ring after login", function()
     assertTrue(OPie:IsKnownRingName("BoRingsSystem"))
 end)
 
-test("the menu has no Rings entry", function()
-    for _, item in ipairs(BoStuffMenu or {}) do
-        assertTrue(not item.text:find("^Rings"))
-    end
+test("the menu has the left-out entry", function()
+    local texts = {}
+    for _, item in ipairs(BoStuffMenu) do texts[item.text] = true end
+    assertTrue(texts["Rings: what is left out"])
 end)
 
 test("/rings either works or names the ring OPie refused", function()

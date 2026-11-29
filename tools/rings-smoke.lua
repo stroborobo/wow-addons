@@ -40,9 +40,14 @@ assert(loadfile("src/Bo_Rings/Data.lua"))("Bo_Rings", ns)
 assert(loadfile("src/Bo_Rings/Rings.lua"))("Bo_Rings", ns)
 check("nothing is set before login", #calls, 0)
 fire("PLAYER_LOGIN")
-check("login sets every ring but the empty menu ring", #calls, 33)
+check("login sets every ring, the menu ring with its one entry", #calls, 34)
 check("through OPie's keeper", calls[1].self, OPie.CustomRings)
 check("a quiet login", #printed, 0)
+local stuffAtLogin
+for _, c in ipairs(calls) do if c.name == "BoRingsBoStuff" then stuffAtLogin = c.desc end end
+check("the menu ring is set at login with one entry", stuffAtLogin and #stuffAtLogin, 1)
+check("whose macro runs the Rings menu entry", stuffAtLogin and stuffAtLogin[1].id, "/rings menu 1")
+check("labelled with the entry's text", stuffAtLogin and stuffAtLogin[1].label, "Rings: what is left out")
 
 local byName, index = {}, {}
 for i, c in ipairs(calls) do byName[c.name], index[c.name] = c.desc, i end
@@ -262,33 +267,33 @@ check("exactly those", table.concat(ns.unknownSpells({ rings = { { key = "A", na
     { id = "/cast {{spell:1/2}}" }, { id = 3 } } } }, function(id) return id == 2 end), ","), "1,3")
 
 -- menu and slash command
-check("no entry in the Bo's stuff menu", BoStuffMenu, nil)
+check("one entry in the Bo's stuff menu", #BoStuffMenu, 1)
+check("it reports what is left out", BoStuffMenu[1].text, "Rings: what is left out")
 SlashCmdList.BORINGS("")
-check("/rings sets every ring again", #calls, 66)
+check("/rings sets every ring again", #calls, 68)
 check("the class ring last again", calls[#calls].name, "BoRingsClass")
 check("and says so", printed[#printed], "Rings: rings set again")
 
 combat = true
 SlashCmdList.BORINGS()
-check("not in combat", #calls, 66)
+check("not in combat", #calls, 68)
 combat = false
 
 printed = {}
 loaded, unknownSpell = {}, { [31252] = true, [818] = true }
 SlashCmdList.BORINGS("left")
-check("left out: the heading counts", printed[1], "Rings: left out by the addon's own rules (6)")
+check("left out: the heading counts", printed[1], "Rings: left out by the addon's own rules (5)")
 check("left out: Fluffy", printed[2], '  Util #3 macro /fluffy pet "Fluffy: pet": addon Bo_Fluffy is not loaded')
 check("left out: Zap", printed[3], '  TradeSkills #8 macro /zap "Zap": addon Bo_Zap is not loaded')
 check("left out: the ATT ring", printed[4], "  Panels #1 ring AllTheThings: addon AllTheThings is not loaded")
 check("left out: the RXP entry", printed[6], '  Panels #3 macro /rxp toggle "RXP Guide": addon RXPGuides is not loaded')
-check("left out: the menu ring", printed[7], "  Panels #5 ring BoStuff: ring BoStuff has no entries left")
-check("left out: spells the client lacks", printed[8], "Rings: spell IDs this client does not know: 818, 31252")
+check("left out: the menu ring is not among them", printed[7], "Rings: spell IDs this client does not know: 818, 31252")
+check("left out: spells the client lacks", printed[7], "Rings: spell IDs this client does not know: 818, 31252")
 printed = {}
 loaded, unknownSpell = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true, Bo_Fluffy = true }, {}
 SlashCmdList.BORINGS("left")
-check("/rings left reports too", printed[1], "Rings: left out by the addon's own rules (1)")
-check("with only the empty menu ring", printed[2], "  Panels #5 ring BoStuff: ring BoStuff has no entries left")
-check("and finds every spell", printed[3], "Rings: this client knows every spell ID in the data")
+check("/rings left reports too: nothing left out with the menu entry", printed[1], "Rings: nothing left out by the addon's own rules")
+check("and finds every spell", printed[2], "Rings: this client knows every spell ID in the data")
 
 -- the Bo's stuff menu: the rings take its texts when they are set
 local ran = {}

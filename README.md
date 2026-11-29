@@ -197,8 +197,9 @@ Test commands run from the repo root in the dev shell (see Setup);
     its class, so only the played class's spells show; its spell IDs are
     Classic IDs, unverified for this client (`/rings left` lists unknown
     ones).
-  - Open: hold the binding. `/rings left` reports what is left out; `/rings` sets
-    the rings again. The left-out report lists the entries the addon's own
+  - Open: hold the binding. `/rings left` reports what is left out, also as
+    "Rings: what is left out" in the Bo's stuff menu; `/rings` sets the
+    rings again. The left-out report lists the entries the addon's own
     rules dropped, and the spell IDs in the data this client does not know
     at all.
   - "Rings: Bo's stuff" (in Panels) lists the actions in `BoStuffMenu`, one
@@ -390,6 +391,17 @@ in the login `GetRealmName` is still empty. `BoCore.characterStore`
 (`src/Bo_Core/Store.lua`) is the pattern, including moving entries from old
 name-realm keys. Macros are written through `BoCore.ensureMacro`
 (`src/Bo_Core/Macros.lua`).
+
+Before an agent calls or hooks a function of the game (`C_*`, a global, a
+Blizzard frame or its script), it looks the function up in Blizzard's UI
+source for that client: `.wow-ui-source` (Forever) and
+`.wow-ui-source-retail`. The generated documentation
+(`Interface/AddOns/Blizzard_APIDocumentationGenerated`) gives arguments and
+return values, Blizzard's own callers show the use. Clients differ, and
+what is remembered from another client was wrong more than once (a
+required argument, a window that does not exist here). The stub a test
+uses for such a function takes and refuses what the documentation says.
+Not found there: say so and treat the call as unverified.
 
 Before an agent reads a format another addon saves (OPie's rings, a
 WeakAuras export), a tool renders it into text made for reading, and the
