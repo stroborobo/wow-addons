@@ -177,16 +177,31 @@ Test commands run from the repo root in the dev shell (see Setup);
   - Rules today: louder sound effects (also in the background) while
     fishing, self highlight in combat, tracking back after death, shared
     townsfolk tracking; all on by default.
-- **Rings** (spike): sets up my OPie rings from this repo instead of by
-  hand, through OPie's API for rings that belong to another addon. For now
-  one test ring with a panel and an emote.
-  - Changes on its own: adds the ring "Rings: Spike" to OPie at login, bound
-    to Ctrl-Shift-Right Shoulder.
-  - Open: hold the binding; "Rings: set the spike ring again" in the
-    right-click menu of the Bo's stuff minimap button (or `/rings`) sets
-    the ring again with one entry more or less.
+- **Rings**: sets up my OPie rings from this repo instead of by hand, through
+  OPie's API for rings that belong to another addon. The rings are data in
+  `src/Bo_Rings/Data.lua`, written the way OPie reads an entry; OPie decides
+  everything it can (conditions such as `[known:ID]` or `[race:...]`, the
+  `{{spell:ID}}` placeholder that picks the highest known rank and hides
+  what the character does not know). Two rules are the addon's own, decided
+  once at login: an entry with `addon = "Name"` stays out when that addon is
+  not loaded, one with `client = { "forever" }` when the game client is not
+  listed.
+  - Changes on its own: adds the ring "0 Root" and its sub-rings (names
+    `BoRings...`) to OPie at login. The root is bound to Ctrl-Shift-Right
+    Shoulder for now; it moves to the left shoulder once the old saved rings
+    are removed.
+  - Open: hold the binding. The right-click menu of the Bo's stuff minimap
+    button has "Rings: set the rings again" (or `/rings`) and "Rings: what
+    is left out" (or `/rings left`): the entries the addon's own rules
+    dropped, and the spell IDs in the data this client does not know at all.
   - Needs: OPie.
-  - Test: `lua tools/rings-smoke.lua`, `tools/sim.sh --test Bo_Rings`
+  - Test: `lua tools/rings-smoke.lua`, `lua tools/test-rings-describe.lua`,
+    `tools/sim.sh --test Bo_Rings`
+  - `lua tools/rings-describe.lua --all-addons` prints the data as a tree in
+    the layout of `opie-describe`, for a client and loaded addons (options in
+    its header), and lists what the addon's own rules leave out. It exits 1
+    on broken data (duplicate token, a nested ring that does not exist, a
+    cycle).
 - **Stay**: Blizzard windows keep their state across `/reload`, per
   character.
   - Changes on its own: puts back the recipe last selected in each
@@ -298,6 +313,7 @@ lua tools/api-check.lua            # calls Forever doesn't have
 lua tools/api-check.lua --retail   # calls Retail doesn't have
 lua-language-server --check="$PWD" --checklevel=Warning
 lua tools/opie-describe.lua PATH/OPie.lua   # OPie's saved rings as a readable tree
+lua tools/rings-describe.lua --all-addons   # the rings in src/Bo_Rings/Data.lua as a tree
 lua tools/replay-tracking.lua data/traces/reflex-tracking-login.txt
                                    # Reflex against a trace Probe recorded
 ```
