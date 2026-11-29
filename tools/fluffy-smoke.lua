@@ -90,11 +90,45 @@ clock.advance(60)
 out = nil; companionUpdate()
 check("an unexplained vanish counts as a dismiss", db.characters[GUID].dismissed, true)
 
+-- /fluffy pet: by hand, both directions and the two refusals.
+local say = {}
+_G.print = function(text) say[#say + 1] = text end
+local pet = SlashCmdList.BOFLUFFY
+db.characters[GUID].dismissed = true
+out = nil; companionUpdate()
+local before = #summons
+busy.IsMounted = true
+pet("pet")
+check("no pet out, cannot summon: nothing summoned", #summons, before)
+check("and one line says why", say[#say], "Fluffy: cannot summon the pet right now")
+check("the mark stays", db.characters[GUID].dismissed, true)
+busy.IsMounted = nil
+pet("pet")
+check("no pet out: the remembered pet is summoned", summons[before + 1], "pet-2")
+check("and the dismissed mark is cleared", db.characters[GUID].dismissed, false)
+out = "pet-2"; companionUpdate()
+check("the manual summon is no dismiss", db.characters[GUID].dismissed, false)
+pet("pet")
+out = nil; companionUpdate()
+check("a pet out is dismissed by the same command", db.characters[GUID].dismissed, true)
+fire("PLAYER_STARTED_MOVING")
+check("and stays away", #summons, before + 1)
+pet("pet")
+check("a pet summoned again by hand comes back for good", summons[before + 2], "pet-2")
+db.characters[GUID].guid, db.characters[GUID].dismissed = nil, false
+out = nil; companionUpdate()
+local n = #summons
+pet("pet")
+check("no pet remembered: nothing summoned", #summons, n)
+check("and one line says so", say[#say], "Fluffy: no pet remembered")
+db.characters[GUID].guid = "pet-2"
+
 -- Switched off: remembered, but not summoned.
 db.characters[GUID].dismissed = false
 db.enabled = false
 clock.advance(60)
+local count = #summons
 fire("PLAYER_STARTED_MOVING")
-check("off on the options page: no summon", #summons, 2)
+check("off on the options page: no summon", #summons, count)
 
 finish()

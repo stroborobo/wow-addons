@@ -86,7 +86,9 @@ Test commands run from the repo root in the dev shell (see Setup);
   stays away until you summon one.
   - Changes on its own: summons the last companion pet again whenever the
     game took it (after login, zoning, death, taxi, stealth, mount).
-  - Open: `/fluffy` shows the remembered pet.
+  - Open: `/fluffy` shows the remembered pet. `/fluffy pet` summons the
+    remembered pet and makes Fluffy restore it again, or dismisses the pet
+    that is out so it stays away.
   - Needs: Core.
   - Test: `lua tools/fluffy-smoke.lua`
 - **Glam**: readable text on the profession skill bars: Blizzard's standard
