@@ -29,6 +29,14 @@
 local _, ns = ...
 
 ns.data = {
+    -- OPie's own settings, as its slash command takes them (`/opie ...`),
+    -- given again at every login. "always": a ring hides the mouse cursor
+    -- the moment it opens. With OPie's default it waited for the game to
+    -- hide it, and until then the mouse position picked the entry, not the
+    -- stick.
+    opie = {
+        "set-gamepad-switch always",
+    },
     rings = {
         { key = "Root", name = "Rings: Root", hotkey = "CTRL-SHIFT-PADLSHOULDER",
             { "ring", "Util" },

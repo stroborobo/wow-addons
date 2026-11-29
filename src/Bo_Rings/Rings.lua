@@ -409,4 +409,13 @@ local frame = CreateFrame("Frame")
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:SetScript("OnEvent", function()
     report(ns.apply())
+    -- OPie's public API sets no options; its slash command does.
+    local opie = SlashCmdList.OPIE
+    for _, command in ipairs(ns.data.opie or {}) do
+        if opie then
+            opie(command)
+        else
+            print("|cffff4040Rings: OPie has no slash command, not set: " .. command .. "|r")
+        end
+    end
 end)

@@ -12,6 +12,9 @@ local check, finish = stubs.checker()
 
 local fire = stubs.frames()
 _G.SlashCmdList = {}
+-- OPie's slash command, as the game has it once OPie is loaded
+local opieCommands = {}
+SlashCmdList.OPIE = function(args) opieCommands[#opieCommands + 1] = args end
 local combat = false
 _G.InCombatLockdown = function() return combat end
 _G.date = function() return "2026-01-01 12:00" end
@@ -44,6 +47,7 @@ fire("PLAYER_LOGIN")
 check("login sets every ring, the menu ring with its one entry", #calls, 34)
 check("through OPie's keeper", calls[1].self, OPie.CustomRings)
 check("a quiet login", #printed, 0)
+check("login gives OPie its settings through its slash command", table.concat(opieCommands, "; "), "set-gamepad-switch always")
 local stuffAtLogin
 for _, c in ipairs(calls) do if c.name == "BoRingsBoStuff" then stuffAtLogin = c.desc end end
 check("the menu ring is set at login with one entry", stuffAtLogin and #stuffAtLogin, 1)
