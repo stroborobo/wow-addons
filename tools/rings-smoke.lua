@@ -14,6 +14,7 @@ local fire = stubs.frames()
 _G.SlashCmdList = {}
 local combat = false
 _G.InCombatLockdown = function() return combat end
+_G.date = function() return "2026-01-01 12:00" end
 local printed = {}
 _G.print = function(s) printed[#printed + 1] = s end
 
@@ -289,6 +290,8 @@ check("left out: the ATT ring", printed[4], "  Panels #1 ring AllTheThings: addo
 check("left out: the RXP entry", printed[6], '  Panels #3 macro /rxp toggle "RXP Guide": addon RXPGuides is not loaded')
 check("left out: the menu ring is not among them", printed[7], "Rings: spell IDs this client does not know: 818, 31252")
 check("left out: spells the client lacks", printed[7], "Rings: spell IDs this client does not know: 818, 31252")
+check("the report is kept for the SavedVariables, with its time", BoRingsDB.leftOut.at, "2026-01-01 12:00")
+check("line for line as printed", BoRingsDB.leftOut.lines[7], printed[7])
 printed = {}
 loaded, unknownSpell = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true, Bo_Fluffy = true }, {}
 SlashCmdList.BORINGS("left")

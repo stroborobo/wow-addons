@@ -366,9 +366,13 @@ local function showLeftOut()
         print("|cffff4040Rings: the ring data is broken: " .. table.concat(errors or {}, "; ") .. "|r")
         return
     end
-    for _, line in ipairs(ns.leftOutLines(plan, ns.unknownSpells(ns.data, knowsSpell))) do
+    local lines = ns.leftOutLines(plan, ns.unknownSpells(ns.data, knowsSpell))
+    for _, line in ipairs(lines) do
         print(line)
     end
+    -- Kept in the SavedVariables too, so the report can be read from the
+    -- file after a reload instead of from the chat.
+    BoRingsDB = { leftOut = { at = date("%Y-%m-%d %H:%M"), lines = lines } }
 end
 
 -- Runs the N-th action of the "Bo's stuff" menu, the ones the rings list by
