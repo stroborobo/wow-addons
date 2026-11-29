@@ -258,6 +258,25 @@ macroWindow.shown = true; ns.updateConsumables(); macroWindow.shown = false; mac
 check_("by hand while off: runs after the window", macros["0C Food"] ~= nil, true)
 enabled = true
 
+-- 0B Shootaz: the shot for the weapon in the ranged slot, if known
+local linkBefore, infoBefore = GetInventoryItemLink, C_Item.GetItemInfoInstant
+local ranged
+GetInventoryItemLink=function(_, slot) if slot == 18 then return ranged end return linkBefore(_, slot) end
+C_Item.GetItemInfoInstant=function(link)
+  local sub = ({ gun = 3, wand = 19, thrown = 16 })[link]
+  if sub then return 0,nil,nil,nil,nil,2,sub end
+  return infoBefore(link)
+end
+ranged = "gun"; known = { ["Shoot Gun"] = 1, ["Shoot"] = 1 }; macros = {}; ns.updateConsumables()
+check("0B Shootaz", "#showtooltip\n/cast !Shoot Gun")       -- the gun's own spell, not the wand's
+ranged = "wand"; macros = {}; ns.updateConsumables()
+check("0B Shootaz", "#showtooltip\n/cast !Shoot")
+ranged = "thrown"; macros = {}; ns.updateConsumables()
+check("0B Shootaz", "#show 16\n#showtooltip\n/startattack") -- Throw not known: melee
+ranged = nil; macros = {}; ns.updateConsumables()
+check("0B Shootaz", "#show 16\n#showtooltip\n/startattack") -- nothing in the ranged slot
+GetInventoryItemLink, C_Item.GetItemInfoInstant, known = linkBefore, infoBefore, {}
+
 -- Q6: macros not loaded yet: the pass is pending, not dropped
 local loaded = true
 local realMacrosLoaded = BoCore.macrosLoaded

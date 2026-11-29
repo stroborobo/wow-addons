@@ -35,6 +35,10 @@
 --     the best lure the skill allows, onto the main hand (the pole). The
 --     lure shows with one already on too; a press then brings the game's
 --     "replace enchant" popup, and the player decides.
+--   Ranged ("0B Shootaz", every character): the shot that fits the weapon in
+--     the ranged slot, if the character knows it (Forever has one spell
+--     per kind, "Shoot" is the wand's); else melee auto attack. Written
+--     out of combat, so a ranged swap in combat waits for its end.
 -- Conjurable kinds: when the bags hold nothing for the macro, a character
 -- who knows the spell gets it instead of the greyed item (Mage water and
 -- food). The healthstone is emergency preparation, so a Warlock without
@@ -62,7 +66,13 @@ local MACROS = {
     { name = "0B Open", kind = "open", default = 7973 },        -- Big-mouth Clam
     { name = "0P Fishy", kind = "fishing" },
     { name = "0P Fishy Buff", kind = "lure", default = 6529 },  -- Shiny Bauble
+    { name = "0B Shootaz", kind = "ranged" },
 }
+
+-- Weapon subclass in the ranged slot -> its shot (Wowhead Forever spells
+-- 2480, 7918, 7919, 2764, 5019)
+local SHOTS = { [2] = "Shoot Bow", [3] = "Shoot Gun", [18] = "Shoot Crossbow",
+    [16] = "Throw", [19] = "Shoot" }
 
 -- kind -> spell that makes its item; a Warlock's healthstone counts as
 -- missing even with potions in the bags (see the header)
@@ -452,6 +462,15 @@ local function itemBody(m, ids, counts, last)
     return table.concat(lines, "\n")
 end
 
+local function rangedBody(known)
+    local link = GetInventoryItemLink("player", INVSLOT_RANGED or 18)
+    local shot = link and SHOTS[select(7, C_Item.GetItemInfoInstant(link))]
+    if shot and known[shot] then
+        return "#showtooltip\n/cast !" .. shot
+    end
+    return "#show 16\n#showtooltip\n/startattack" -- the main hand's icon
+end
+
 local function fishingBody(ids, counts)
     local lines = { "#showtooltip Fishing" }
     if ids[1] and ids[1] ~= GetInventoryItemID("player", 16) then
@@ -467,6 +486,7 @@ end
 -- Macro text and icon for one macro; `known` holds the spellbook's names.
 local function body(m, ids, counts, last, known)
     if m.kind == "fishing" then return fishingBody(ids, counts), ICON end
+    if m.kind == "ranged" then return rangedBody(known), ICON end
     local conjure = CONJURE[m.kind]
     if conjure and known[conjure.spell] then
         if conjure.always and not ids.stone then
