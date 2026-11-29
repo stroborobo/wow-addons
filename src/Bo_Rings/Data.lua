@@ -175,7 +175,7 @@ ns.data = {
             -- entry only for modern clients, so this clicks the micro button, or
             -- opens the book if that global is the one Forever has.
             { id = "/run local b=ProfessionMicroButton if b then b:Click() elseif ToggleProfessionsBook then ToggleProfessionsBook() end",
-                label = "Professions", icon = "Interface\\Icons\\INV_Pick_02" },
+                label = "Professions", icon = "Interface\\Spellbook\\Spellbook-Icon" },
             { id = "/cast {{spell:3908/51309}}", icon = "Interface\\Icons\\Trade_Tailoring" },
             { id = "/cast {{spell:2108/51302}}", icon = "Interface\\Icons\\Trade_LeatherWorking" },
             { id = "/cast {{spell:2018/51300}}", icon = 136241 },
