@@ -75,6 +75,8 @@ ns.data = {
             { "ring", "AllTheThings", addon = "AllTheThings" },
             { id = "/dj", label = "Dungeon Journal", icon = "Interface\\Icons\\INV_Misc_Book_09",
                 addon = "ForeverDungeonJournal" },
+            { id = "/rxp toggle", label = "RXP Guide", icon = "Interface\\AddOns\\RXPGuides\\Textures\\rxp_logo-64",
+                addon = "RXPGuides" },
             { id = "/opie", label = "OPie Settings", icon = 134063 },
         },
         { key = "AllTheThings", name = "Rings: All The Things",

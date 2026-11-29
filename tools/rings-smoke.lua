@@ -16,11 +16,11 @@ _G.InCombatLockdown = function() return combat end
 local printed = {}
 _G.print = function(s) printed[#printed + 1] = s end
 
-local loaded, interface = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true }, 16001
+local loaded, interface = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true }, 16001
 _G.C_AddOns = {
-    GetNumAddOns = function() return 4 end,
-    GetAddOnInfo = function(i) return ({ "OPie", "AllTheThings", "ForeverDungeonJournal", "Bo_Zap" })[i] end,
-    IsAddOnLoaded = function(i) return loaded[({ "OPie", "AllTheThings", "ForeverDungeonJournal", "Bo_Zap" })[i]] or i == 1 end,
+    GetNumAddOns = function() return 5 end,
+    GetAddOnInfo = function(i) return ({ "OPie", "AllTheThings", "ForeverDungeonJournal", "Bo_Zap", "RXPGuides" })[i] end,
+    IsAddOnLoaded = function(i) return loaded[({ "OPie", "AllTheThings", "ForeverDungeonJournal", "Bo_Zap", "RXPGuides" })[i]] or i == 1 end,
 }
 _G.GetBuildInfo = function() return "1.60.1", "1", "Jan 1 2026", interface end
 local unknownSpell = {}
@@ -102,15 +102,15 @@ local panels = byName.BoRingsPanels
 check("the addon rule is the addon's own: OPie never sees it", panels[1].addon, nil)
 check("nor the token source", panels[1].u, nil)
 check("nor the OPie flag", root[6].opie, nil)
-check("the typo is fixed", panels[3].label, "OPie Settings")
+check("the typo is fixed", panels[4].label, "OPie Settings")
 
 -- plan: pure, rules by context
 local data = ns.data
-local plan = ns.plan(data, { client = "forever", addons = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true } })
+local plan = ns.plan(data, { client = "forever", addons = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true } })
 check("all addons: nothing left out", #plan.leftOut, 0)
 check("all addons: 19 rings", #plan.rings, 19)
 plan = ns.plan(data, { client = "forever", addons = {} })
-check("no addons: three entries left out", #plan.leftOut, 3)
+check("no addons: four entries left out", #plan.leftOut, 4)
 check("the ATT ring says why", plan.leftOut[2].why, "addon AllTheThings is not loaded")
 check("no addons: the ATT sub-ring is not set", #plan.rings, 18)
 local panelsDesc
@@ -202,12 +202,13 @@ combat = false
 printed = {}
 loaded, unknownSpell = {}, { [31252] = true, [818] = true }
 SlashCmdList.BORINGS("left")
-check("left out: the heading counts", printed[1], "Rings: left out by the addon's own rules (3)")
+check("left out: the heading counts", printed[1], "Rings: left out by the addon's own rules (4)")
 check("left out: Zap", printed[2], '  TradeSkills #11 macro /zap "Zap": addon Bo_Zap is not loaded')
 check("left out: the ATT ring", printed[3], "  Panels #1 ring AllTheThings: addon AllTheThings is not loaded")
-check("left out: spells the client lacks", printed[5], "Rings: spell IDs this client does not know: 818, 31252")
+check("left out: the RXP entry", printed[5], '  Panels #3 macro /rxp toggle "RXP Guide": addon RXPGuides is not loaded')
+check("left out: spells the client lacks", printed[6], "Rings: spell IDs this client does not know: 818, 31252")
 printed = {}
-loaded, unknownSpell = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true }, {}
+loaded, unknownSpell = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true }, {}
 SlashCmdList.BORINGS("left")
 check("/rings left reports too", printed[1], "Rings: nothing left out by the addon's own rules")
 check("and finds every spell", printed[2], "Rings: this client knows every spell ID in the data")
