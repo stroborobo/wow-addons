@@ -26,7 +26,8 @@ _G.C_PetJournal = {
     GetSummonedPetGUID = function() return out end,
     PetIsSummonable = function() return true end,
     SummonPetByGUID = function(guid) summons[#summons + 1] = guid end,
-    DismissSummonedPet = function() end,
+    -- as the game: the pet's GUID is required
+    DismissSummonedPet = function(guid) assert(type(guid) == "string", "Usage: C_PetJournal.DismissSummonedPet(petID)") end,
 }
 local GUID = "Player-1-000000AA"
 _G.UnitGUID = function() return GUID end
@@ -77,7 +78,7 @@ check("one attempt per throttle", #summons, 2)
 -- Dismissed by hand: stays away.
 out = "pet-2"; companionUpdate()
 clock.advance(60)
-C_PetJournal.DismissSummonedPet()
+C_PetJournal.DismissSummonedPet("pet-2")
 out = nil; companionUpdate()
 check("a dismissed pet is marked", db.characters[GUID].dismissed, true)
 fire("PLAYER_STARTED_MOVING")

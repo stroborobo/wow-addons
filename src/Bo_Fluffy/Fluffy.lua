@@ -119,8 +119,9 @@ end
 -- summons the remembered one and lets restore() keep it; a pet out is
 -- dismissed through the journal, so the hooks record the intent.
 local function togglePet()
-    if C_PetJournal.GetSummonedPetGUID() then
-        C_PetJournal.DismissSummonedPet()
+    local out = C_PetJournal.GetSummonedPetGUID()
+    if out then
+        C_PetJournal.DismissSummonedPet(out) -- the pet's GUID is required
     elseif not state.guid then
         print("Fluffy: no pet remembered")
     elseif not (canSummon() and C_PetJournal.PetIsSummonable(state.guid)) then
