@@ -19,6 +19,8 @@
 --   addon = "Name"           that addon is loaded
 --   client = { "forever" }   the game client is one of these (only
 --                            "forever" exists for now)
+-- A ring with `menu = true` has no entries here; the plan makes one macro
+-- entry per action of the "Bo's stuff" menu (BoStuffMenu), as the game has it.
 -- `u` names an entry's token by hand. Without it the token comes from the
 -- entry (spell ID, macro text, kind and argument) and has to stay unique
 -- within the ring; Rings.lua refuses data where it does not.
@@ -78,7 +80,11 @@ ns.data = {
             { id = "/rxp toggle", label = "RXP Guide", icon = "Interface\\AddOns\\RXPGuides\\Textures\\rxp_logo-64",
                 addon = "RXPGuides" },
             { id = "/opie", label = "OPie Settings", icon = 134063 },
+            { "ring", "BoStuff" },
         },
+        -- Entries come from the game, not from here: one per action in the
+        -- "Bo's stuff" menu (see Rings.lua).
+        { key = "BoStuff", name = "Rings: Bo's stuff", menu = true },
         { key = "AllTheThings", name = "Rings: All The Things",
             { id = "/att", label = "Main List", icon = 4549127 },
             { id = "/attmini", label = "Mini List", icon = 237052 },

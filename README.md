@@ -193,6 +193,10 @@ Test commands run from the repo root in the dev shell (see Setup);
     the rings again. The left-out report lists the entries the addon's own
     rules dropped, and the spell IDs in the data this client does not know
     at all.
+  - "Rings: Bo's stuff" (in Panels) lists the actions in `BoStuffMenu`, one
+    entry each, so the controller reaches them; `/rings menu N` runs the
+    N-th. The list is read when the rings are set (login, `/rings`): actions
+    added to `BoStuffMenu` later appear after `/rings`.
   - Needs: OPie.
   - Test: `lua tools/rings-smoke.lua`, `lua tools/test-rings-describe.lua`,
     `tools/sim.sh --test Bo_Rings`

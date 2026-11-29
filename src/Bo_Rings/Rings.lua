@@ -8,6 +8,9 @@
 -- own, decided once at login: an entry with `addon = "Name"` stays out when
 -- that addon is not loaded, one with `client = { ... }` when the game client
 -- is not listed.
+-- A ring with `menu = true` has no entries of its own: the plan makes one
+-- macro entry per text of the context's `menu` (the "Bo's stuff" menu), and
+-- `/rings menu N` runs the N-th action.
 --
 -- The first part is pure (data and context in, rings out) so that
 -- tools/rings-describe.lua and the tests run it outside the game; the game's
@@ -176,7 +179,8 @@ end
 -- call: OPie keeps and changes what it is given. OPie joins a ring's `_u`
 -- and an entry's `_u` into the entry's token, so the ring part ends in "_"
 -- and the keys have none: tokens are unique across all rings.
--- context = { client = "forever", addons = { [addonName] = true, ... } }
+-- context = { client = "forever", addons = { [addonName] = true, ... },
+--             menu = { text, ... } }   (menu: nil or empty = no menu)
 function ns.plan(data, context)
     local errors = validate(data)
     if #errors > 0 then return nil, errors end
@@ -198,7 +202,15 @@ function ns.plan(data, context)
         local ring = byKey[key]
         local desc = { name = ring.name, _u = TOKEN_PREFIX .. key .. "_" }
         if key == data.root then desc.hotkey = ROOT_HOTKEY end
-        for i, entry in ipairs(ring) do
+        local entries = ring
+        if ring.menu then
+            -- the token comes from the index: the text may change or repeat
+            entries = {}
+            for n, text in ipairs(context.menu or {}) do
+                entries[n] = { id = "/rings menu " .. n, label = tostring(text), u = "m" .. n }
+            end
+        end
+        for i, entry in ipairs(entries) do
             local why = whyLeftOut(entry, context, built)
             if why then
                 leftOut[#leftOut + 1] = { ring = key, index = i, entry = ns.entryText(entry), why = why }
@@ -282,15 +294,17 @@ end
 
 ------------------------------------------------------------------- the game
 
--- What the plan needs to know about this game: the client and the loaded
--- addons.
+-- What the plan needs to know about this game: the client, the loaded
+-- addons and the texts of the "Bo's stuff" menu as it is now.
 function ns.context()
     local addons = {}
     for i = 1, C_AddOns.GetNumAddOns() do
         local name = C_AddOns.GetAddOnInfo(i)
         if name and C_AddOns.IsAddOnLoaded(i) then addons[name] = true end
     end
-    return { client = ns.clientOf((select(4, GetBuildInfo()))), addons = addons }
+    local menu = {}
+    for _, item in ipairs(BoStuffMenu or {}) do menu[#menu + 1] = item.text end
+    return { client = ns.clientOf((select(4, GetBuildInfo()))), addons = addons, menu = menu }
 end
 
 local function knowsSpell(id)
@@ -342,9 +356,25 @@ local function showLeftOut()
     end
 end
 
+-- Runs the N-th action of the "Bo's stuff" menu, the ones the rings list by
+-- number.
+local function runMenu(arg)
+    local n = tonumber(arg)
+    local item = n and BoStuffMenu and BoStuffMenu[n]
+    if not (item and item.func) then
+        print(arg == "" and "Rings: /rings menu needs the number of a Bo's stuff entry"
+            or ("Rings: no entry " .. arg .. " in the Bo's stuff menu"))
+        return
+    end
+    item.func()
+end
+
 SLASH_BORINGS1 = "/rings"
 SlashCmdList.BORINGS = function(msg)
-    if msg and msg:lower():match("^%s*left") then
+    local menuArg = msg and msg:lower():match("^%s*menu%s*(%S*)")
+    if menuArg then
+        runMenu(menuArg)
+    elseif msg and msg:lower():match("^%s*left") then
         showLeftOut()
     else
         again()

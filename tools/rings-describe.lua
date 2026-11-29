@@ -3,10 +3,13 @@
 -- opie-describe.lua so the two outputs can be compared line by line.
 --
 -- Usage: lua tools/rings-describe.lua [--client NAME] [--addon NAME]...
---                                     [--all-addons] [--data FILE]
+--                                     [--all-addons] [--menu TEXT]...
+--                                     [--data FILE]
 --   --client NAME   game client, default "forever" (the only one so far)
 --   --addon NAME    an addon that counts as loaded; repeatable
 --   --all-addons    every addon the data names counts as loaded
+--   --menu TEXT     an action in the "Bo's stuff" menu; repeatable, in order.
+--                   Without any the menu is empty and its ring is left out
 --   --data FILE     another data file than src/Bo_Rings/Data.lua
 -- Run from anywhere; paths of the addon resolve from this file.
 --
@@ -20,11 +23,11 @@ local here = arg[0]:match("^(.*)/") or "."
 local root = here .. "/.."
 
 local function usage()
-    io.stderr:write("Usage: lua tools/rings-describe.lua [--client NAME] [--addon NAME]... [--all-addons] [--data FILE]\n")
+    io.stderr:write("Usage: lua tools/rings-describe.lua [--client NAME] [--addon NAME]... [--all-addons] [--menu TEXT]... [--data FILE]\n")
     os.exit(2)
 end
 
-local client, addons, allAddons, dataPath = "forever", {}, false, root .. "/src/Bo_Rings/Data.lua"
+local client, addons, allAddons, menu, dataPath = "forever", {}, false, {}, root .. "/src/Bo_Rings/Data.lua"
 do
     local i = 1
     local function value()
@@ -37,6 +40,7 @@ do
         if a == "--client" then client = value()
         elseif a == "--addon" then addons[value()] = true
         elseif a == "--all-addons" then allAddons = true
+        elseif a == "--menu" then menu[#menu + 1] = value()
         elseif a == "--data" then dataPath = value()
         else usage() end
         i = i + 1
@@ -70,7 +74,7 @@ if allAddons then
     end
 end
 
-local plan, errors = ns.plan(ns.data, { client = client, addons = addons })
+local plan, errors = ns.plan(ns.data, { client = client, addons = addons, menu = menu })
 if not plan then
     for _, e in ipairs(errors) do io.stderr:write("rings-describe: " .. e .. "\n") end
     os.exit(1)

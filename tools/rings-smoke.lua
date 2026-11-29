@@ -2,7 +2,8 @@
 -- login as ring descriptions (inner rings first, the root bound to the
 -- left shoulder, tokens OPie accepts and keeps unique), the addon's own
 -- rules (`addon`, `client`) leave entries out and say so, everything else is
--- passed through unchanged; /rings sets the rings again and
+-- passed through unchanged; a `menu` ring has one macro entry per action of
+-- the Bo's stuff menu, /rings menu N runs that action; /rings sets the rings again and
 -- /rings left reports what is left out and which spells the client lacks; an OPie without
 -- the API, one that refuses and broken data are reported, not ignored.
 -- Usage: direnv exec . lua tools/rings-smoke.lua   (exit 0 ok, 1 failed)
@@ -39,7 +40,7 @@ assert(loadfile("src/Bo_Rings/Data.lua"))("Bo_Rings", ns)
 assert(loadfile("src/Bo_Rings/Rings.lua"))("Bo_Rings", ns)
 check("nothing is set before login", #calls, 0)
 fire("PLAYER_LOGIN")
-check("login sets every ring of the data", #calls, 19)
+check("login sets every ring but the empty menu ring", #calls, 19)
 check("through OPie's keeper", calls[1].self, OPie.CustomRings)
 check("a quiet login", #printed, 0)
 
@@ -107,11 +108,23 @@ check("the typo is fixed", panels[4].label, "OPie Settings")
 -- plan: pure, rules by context
 local data = ns.data
 local plan = ns.plan(data, { client = "forever", addons = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true } })
-check("all addons: nothing left out", #plan.leftOut, 0)
-check("all addons: 19 rings", #plan.rings, 19)
+check("all addons, no menu: only the empty menu ring's entry is left out", #plan.leftOut, 1)
+check("all addons, no menu: 19 rings", #plan.rings, 19)
+local menuPlan = ns.plan(data, { client = "forever", addons = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true },
+    menu = { "Probe: one", "Probe: two" } })
+check("a menu of two: nothing left out", #menuPlan.leftOut, 0)
+check("a menu of two: 20 rings", #menuPlan.rings, 20)
+local stuff
+for _, r in ipairs(menuPlan.rings) do if r.key == "BoStuff" then stuff = r.desc end end
+check("the menu ring has one entry per text", #stuff, 2)
+check("each entry is a macro for its index", stuff[1].id .. "|" .. stuff[2].id, "/rings menu 1|/rings menu 2")
+check("labelled with the text", stuff[1].label .. "|" .. stuff[2].label, "Probe: one|Probe: two")
+check("tokens come from the index", stuff[1]._u .. "|" .. stuff[2]._u, "m1|m2")
+check("the addon's own menu field is not passed on", stuff.menu, nil)
 plan = ns.plan(data, { client = "forever", addons = {} })
-check("no addons: four entries left out", #plan.leftOut, 4)
+check("no addons: five entries left out", #plan.leftOut, 5)
 check("the ATT ring says why", plan.leftOut[2].why, "addon AllTheThings is not loaded")
+check("no menu: the nesting entry is left out, with the reason", plan.leftOut[5].entry .. ": " .. plan.leftOut[5].why, "ring BoStuff: ring BoStuff has no entries left")
 check("no addons: the ATT sub-ring is not set", #plan.rings, 18)
 local panelsDesc
 for _, r in ipairs(plan.rings) do if r.key == "Panels" then panelsDesc = r.desc end end
@@ -202,16 +215,42 @@ combat = false
 printed = {}
 loaded, unknownSpell = {}, { [31252] = true, [818] = true }
 SlashCmdList.BORINGS("left")
-check("left out: the heading counts", printed[1], "Rings: left out by the addon's own rules (4)")
+check("left out: the heading counts", printed[1], "Rings: left out by the addon's own rules (5)")
 check("left out: Zap", printed[2], '  TradeSkills #11 macro /zap "Zap": addon Bo_Zap is not loaded')
 check("left out: the ATT ring", printed[3], "  Panels #1 ring AllTheThings: addon AllTheThings is not loaded")
 check("left out: the RXP entry", printed[5], '  Panels #3 macro /rxp toggle "RXP Guide": addon RXPGuides is not loaded')
-check("left out: spells the client lacks", printed[6], "Rings: spell IDs this client does not know: 818, 31252")
+check("left out: the menu ring", printed[6], "  Panels #5 ring BoStuff: ring BoStuff has no entries left")
+check("left out: spells the client lacks", printed[7], "Rings: spell IDs this client does not know: 818, 31252")
 printed = {}
 loaded, unknownSpell = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true }, {}
 SlashCmdList.BORINGS("left")
-check("/rings left reports too", printed[1], "Rings: nothing left out by the addon's own rules")
-check("and finds every spell", printed[2], "Rings: this client knows every spell ID in the data")
+check("/rings left reports too", printed[1], "Rings: left out by the addon's own rules (1)")
+check("with only the empty menu ring", printed[2], "  Panels #5 ring BoStuff: ring BoStuff has no entries left")
+check("and finds every spell", printed[3], "Rings: this client knows every spell ID in the data")
+
+-- the Bo's stuff menu: the rings take its texts when they are set
+local ran = {}
+_G.BoStuffMenu = {
+    { text = "Probe: one", func = function() ran[#ran + 1] = 1 end },
+    { text = "Probe: two", func = function() ran[#ran + 1] = 2 end },
+}
+local before = #calls
+printed = {}
+SlashCmdList.BORINGS("")
+check("with a menu /rings sets 20 rings", #calls - before, 20)
+local setStuff
+for i = before + 1, #calls do if calls[i].name == "BoRingsBoStuff" then setStuff = calls[i].desc end end
+check("the menu ring is set with both entries", setStuff and #setStuff, 2)
+SlashCmdList.BORINGS("menu 2")
+check("/rings menu 2 runs the second action", table.concat(ran, ","), "2")
+printed = {}
+SlashCmdList.BORINGS("menu 9")
+check("/rings menu 9 reports", printed[1], "Rings: no entry 9 in the Bo's stuff menu")
+SlashCmdList.BORINGS("menu")
+check("/rings menu without a number reports", printed[2], "Rings: /rings menu needs the number of a Bo's stuff entry")
+check("and nothing ran", table.concat(ran, ","), "2")
+_G.BoStuffMenu = nil
+calls = {}
 
 -- failures are reported
 printed = {}
@@ -227,7 +266,7 @@ local saved = ns.data
 ns.data = { root = "A", rings = { { key = "A", name = "A", { "ring", "Nope" } } } }
 local ok, reason = ns.apply()
 check("broken data is not handed to OPie", tostring(ok) .. " " .. tostring(reason):sub(1, 25), "false the ring data is broken: ")
-check("and nothing was set", #calls, 38)
+check("and nothing was set", #calls, 0)
 ns.data = saved
 
 OPie.CustomRings = {}
