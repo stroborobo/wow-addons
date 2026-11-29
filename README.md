@@ -297,6 +297,7 @@ Checks:
 lua tools/api-check.lua            # calls Forever doesn't have
 lua tools/api-check.lua --retail   # calls Retail doesn't have
 lua-language-server --check="$PWD" --checklevel=Warning
+lua tools/opie-describe.lua PATH/OPie.lua   # OPie's saved rings as a readable tree
 lua tools/replay-tracking.lua data/traces/reflex-tracking-login.txt
                                    # Reflex against a trace Probe recorded
 ```
@@ -362,6 +363,12 @@ in the login `GetRealmName` is still empty. `BoCore.characterStore`
 (`src/Bo_Core/Store.lua`) is the pattern, including moving entries from old
 name-realm keys. Macros are written through `BoCore.ensureMacro`
 (`src/Bo_Core/Macros.lua`).
+
+Before an agent reads a format another addon saves (OPie's rings, a
+WeakAuras export), a tool renders it into text made for reading, and the
+agent works from that text: `tools/opie-describe.lua`,
+`tools/wa-describe.lua`. Read raw, such formats were misread again and
+again.
 
 Whatever Bo triggers by hand in the game (a test step, a debug action, a
 command) gets an entry in the right-click menu of the Bo's stuff minimap
