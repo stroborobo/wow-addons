@@ -278,7 +278,7 @@ loaded, unknownSpell = {}, { [31252] = true, [818] = true }
 SlashCmdList.BORINGS("left")
 check("left out: the heading counts", printed[1], "Rings: left out by the addon's own rules (6)")
 check("left out: Fluffy", printed[2], '  Util #3 macro /fluffy pet "Fluffy: pet": addon Bo_Fluffy is not loaded')
-check("left out: Zap", printed[3], '  TradeSkills #11 macro /zap "Zap": addon Bo_Zap is not loaded')
+check("left out: Zap", printed[3], '  TradeSkills #8 macro /zap "Zap": addon Bo_Zap is not loaded')
 check("left out: the ATT ring", printed[4], "  Panels #1 ring AllTheThings: addon AllTheThings is not loaded")
 check("left out: the RXP entry", printed[6], '  Panels #3 macro /rxp toggle "RXP Guide": addon RXPGuides is not loaded')
 check("left out: the menu ring", printed[7], "  Panels #5 ring BoStuff: ring BoStuff has no entries left")

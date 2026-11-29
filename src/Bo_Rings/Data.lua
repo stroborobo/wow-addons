@@ -171,21 +171,22 @@ ns.data = {
             { id = 265225 },
         },
         { key = "TradeSkills", name = "Rings: Trade Skills",
-            -- A guess, untested in Forever: OPie registers its own `profs` panel
-            -- entry only for modern clients, so this clicks the micro button, or
-            -- opens the book if that global is the one Forever has.
+            -- OPie registers its own `profs` panel entry only for modern clients.
+            -- In Forever the micro button toggles ProfessionsFrame (Blizzard's
+            -- source); the book function is for clients that have the book.
+            -- The icon is the one that window shows.
             { id = "/run local b=ProfessionMicroButton if b then b:Click() elseif ToggleProfessionsBook then ToggleProfessionsBook() end",
-                label = "Professions", icon = "Interface\\Spellbook\\Spellbook-Icon" },
+                label = "Professions", icon = "Interface\\Icons\\INV_SideTab_Professions_c60" },
             { id = "/cast {{spell:3908/51309}}", icon = "Interface\\Icons\\Trade_Tailoring" },
             { id = "/cast {{spell:2108/51302}}", icon = "Interface\\Icons\\Trade_LeatherWorking" },
             { id = "/cast {{spell:2018/51300}}", icon = 136241 },
             { id = "/cast {{spell:4036/51306}}", icon = "Interface\\Icons\\Trade_Engineering" },
             { id = 2656, icon = "Interface\\Icons\\Trade_Mining" },
             { id = "/cast {{spell:7411/51313}}", icon = "Interface\\Icons\\Trade_Engraving" },
+            { id = "/zap", label = "Zap", icon = "Interface\\Icons\\INV_Enchant_Disenchant", addon = "Bo_Zap" },
             { id = "/cast {{spell:2259/51304}}", icon = 136240 },
             { id = "/cast {{spell:3273}}", icon = "Interface\\Icons\\Spell_Holy_SealOfSacrifice" },
             { id = "/cast {{spell:2550/51296}}", icon = 4620671 },
-            { id = "/zap", label = "Zap", icon = "Interface\\Icons\\INV_Enchant_Disenchant", addon = "Bo_Zap" },
             -- Own entries, shown only when the character knows the spell. The
             -- other clients hide these behind [mod], which a pad cannot press.
             { id = "/cast {{spell:31252}}", icon = "Interface\\Icons\\INV_Misc_Gem_BloodGem_01" },   -- Prospecting
