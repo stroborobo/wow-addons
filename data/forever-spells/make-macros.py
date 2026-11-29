@@ -18,8 +18,8 @@ HERE = Path(__file__).resolve().parent
 OUT = HERE.parent.parent / "src" / "Bo_Quartermaster" / "Data.lua"
 SPELL_CHARS = 13  # 16 (macro name limit) minus "CL "
 
-# Hand-made macros cover these; the addon must not create or touch a macro
-# of the same name. Demon Skin/Armor: "WL Demon Armor" upgrades by [known:].
+# Other macros cover these; no class macro of their own. Demon Skin/Armor:
+# "WL Demon Armor" in src/Bo_Quartermaster/Fixed.lua upgrades by [known:].
 EXCLUDE = {("WL", "Demon Skin"), ("WL", "Demon Armor")}
 
 # Names Bo already uses that the scheme would cut worse.

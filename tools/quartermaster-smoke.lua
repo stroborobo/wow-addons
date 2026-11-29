@@ -1,7 +1,8 @@
 -- Quartermaster outside the game: the weapons macro body for one-hand and
 -- two-hand sets, the class macros split between account and character macros
--- at level 10, and no macro written while the macro window is open (written
--- once it hides).
+-- at level 10, Bo's other macros (Fixed.lua) by class and known spells and
+-- restored when edited, and no macro written while the macro window is open
+-- (written once it hides).
 -- Usage: direnv exec . lua tools/quartermaster-smoke.lua   (exit 0 ok, 1 failed)
 local stubs = dofile("tools/stubs.lua")
 local check, finish = stubs.checker()
@@ -88,7 +89,7 @@ for _, f in ipairs({ "Core.lua", "Settings.lua", "Store.lua", "Macros.lua" }) do
     assert(loadfile("src/Bo_Core/" .. f))("Bo_Core", {})
 end
 local ns = {}
-for _, f in ipairs({ "Store.lua", "Data.lua", "Quartermaster.lua" }) do
+for _, f in ipairs({ "Store.lua", "Data.lua", "Fixed.lua", "Quartermaster.lua" }) do
     assert(loadfile("src/Bo_Quartermaster/" .. f))("Bo_Quartermaster", ns)
 end
 fire("ADDON_LOADED", "Bo_Quartermaster")
@@ -104,6 +105,29 @@ check("Cleave is not an account macro", find(account, "WA Cleave"), nil)
 check("a spell not known gets no macro", find(account, "WA Charge"), nil)
 check("the body comes from the data", find(account, "WA Taunt").body,
     "#showtooltip\n/startattack\n/cast [nostance:2] Defensive Stance\n/cast Taunt")
+
+-- Bo's other macros: every character, or the class once its spells are known.
+check("a macro for every character", find(account, "0B Attack").body, "#show Attack\n/startattack")
+check("another class's macro is not written", find(account, "RO Stealth"), nil)
+check("a class macro waits for its spell", find(account, "WA Stance"), nil)
+spells[#spells + 1] = "Defensive Stance"
+fire("SPELLS_CHANGED")
+clock.advance(2)
+check("written once the spell is known", find(account, "WA Stance") ~= nil, true)
+find(account, "0B Attack").body = "edited in the game"
+fire("SPELLS_CHANGED")
+clock.advance(2)
+check("the source wins over an edit in the game", find(account, "0B Attack").body, "#show Attack\n/startattack")
+local names = {}
+for _, list in pairs(ns.macros) do
+    for _, m in ipairs(list) do names[m.name] = true end
+end
+local clash = {}
+for _, m in ipairs(ns.fixedMacros) do
+    if names[m.name] then clash[#clash + 1] = m.name end
+    names[m.name] = true
+end
+check("no name in both Data.lua and Fixed.lua, none twice", table.concat(clash, ", "), "")
 
 -- A new spell while the macro window is open: nothing written until it hides.
 spells[#spells + 1] = "Charge"

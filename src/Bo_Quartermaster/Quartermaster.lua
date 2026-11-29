@@ -1,7 +1,8 @@
 -- Creates and maintains one macro per class spell from Data.lua (generated,
--- rules in data/forever-spells/README.md). A macro is managed only if its
--- name is in Data.lua: hand-made macros with other names are never touched,
--- a managed one is rewritten whenever its body differs.
+-- rules in data/forever-spells/README.md) and Bo's other macros from
+-- Fixed.lua. A macro is managed only if its name is in one of them:
+-- hand-made macros with other names are never touched, a managed one is
+-- rewritten whenever its body differs.
 local ADDON, ns = ...
 
 local ACCOUNT_UP_TO_LEVEL = 10 -- spells learned up to here: account macros
@@ -65,23 +66,32 @@ local function sync(verbose)
     end
     local known = knownSpells()
     local created, updated, full = {}, {}, {}
+    local function write(name, body, icon, perCharacter)
+        -- "character", not "characterOnly": a macro moved to the
+        -- account by hand stays the one kept.
+        local status, reason = BoCore.ensureMacro({ name = name, body = body, icon = icon,
+            scope = perCharacter and "character" or "account", keepIcon = true })
+        if status == "updated" then
+            updated[#updated + 1] = name
+        elseif status == "created" then
+            created[#created + 1] = name .. (perCharacter and " (char)" or "")
+        elseif reason == "no free slot" then
+            full[#full + 1] = name
+        end
+    end
     local managed = {}
     for _, m in ipairs(ns.macros[CLASS] or {}) do
         managed[m.spell] = true
         if known[m.spell] then
-            -- "character", not "characterOnly": a macro moved to the
-            -- account by hand stays the one kept.
-            local perCharacter = m.level > ACCOUNT_UP_TO_LEVEL
-            local status, reason = BoCore.ensureMacro({ name = m.name, body = m.body, icon = ICON,
-                scope = perCharacter and "character" or "account", keepIcon = true })
-            if status == "updated" then
-                updated[#updated + 1] = m.name
-            elseif status == "created" then
-                created[#created + 1] = m.name .. (perCharacter and " (char)" or "")
-            elseif reason == "no free slot" then
-                full[#full + 1] = m.name
-            end
+            write(m.name, m.body, ICON, m.level > ACCOUNT_UP_TO_LEVEL)
         end
+    end
+    for _, m in ipairs(ns.fixedMacros) do
+        local wanted = m.class == nil or m.class == CLASS
+        for _, spell in ipairs(m.needs or {}) do
+            wanted = wanted and known[spell] ~= nil
+        end
+        if wanted then write(m.name, m.body, m.icon, false) end
     end
     if #created > 0 then print(PREFIX .. "created " .. table.concat(created, ", ")) end
     if #updated > 0 then print(PREFIX .. "updated " .. table.concat(updated, ", ")) end
