@@ -17,11 +17,11 @@ _G.InCombatLockdown = function() return combat end
 local printed = {}
 _G.print = function(s) printed[#printed + 1] = s end
 
-local loaded, interface = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true }, 16001
+local loaded, interface = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true, Bo_Fluffy = true }, 16001
 _G.C_AddOns = {
-    GetNumAddOns = function() return 5 end,
-    GetAddOnInfo = function(i) return ({ "OPie", "AllTheThings", "ForeverDungeonJournal", "Bo_Zap", "RXPGuides" })[i] end,
-    IsAddOnLoaded = function(i) return loaded[({ "OPie", "AllTheThings", "ForeverDungeonJournal", "Bo_Zap", "RXPGuides" })[i]] or i == 1 end,
+    GetNumAddOns = function() return 6 end,
+    GetAddOnInfo = function(i) return ({ "OPie", "AllTheThings", "ForeverDungeonJournal", "Bo_Zap", "RXPGuides", "Bo_Fluffy" })[i] end,
+    IsAddOnLoaded = function(i) return loaded[({ "OPie", "AllTheThings", "ForeverDungeonJournal", "Bo_Zap", "RXPGuides", "Bo_Fluffy" })[i]] or i == 1 end,
 }
 _G.GetBuildInfo = function() return "1.60.1", "1", "Jan 1 2026", interface end
 local unknownSpell = {}
@@ -91,6 +91,8 @@ check("every entry has its own valid token", good, true)
 -- entries OPie decides on pass through unchanged
 local util, trade = byName.BoRingsUtil, byName.BoRingsTradeSkills
 check("a plain spell stays a spell entry", util[1].id, 1231411)
+check("the Fluffy entry is a slash command with its icon", util[3].id .. " " .. util[3].icon, "/fluffy pet Interface\\Icons\\INV_Box_PetCarrier_01")
+check("it comes before the System ring", util[4][2], "BoRingsSystem")
 check("the mount entry is gone", util[1][1], nil)
 check("a macro with ranks stays as written", trade[2].id, "/cast {{spell:3908/51309}}")
 check("an own spell entry hides itself through the placeholder", trade[12].id .. tostring(trade[12].show), "/cast {{spell:31252}}nil")
@@ -151,10 +153,10 @@ end)(), true)
 
 -- plan: pure, rules by context
 local data = ns.data
-local plan = ns.plan(data, { client = "forever", addons = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true } })
+local plan = ns.plan(data, { client = "forever", addons = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true, Bo_Fluffy = true } })
 check("all addons, no menu: only the empty menu ring's entry is left out", #plan.leftOut, 1)
-check("all addons, no menu: 26 rings", #plan.rings, 33)
-local menuPlan = ns.plan(data, { client = "forever", addons = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true },
+check("all addons, no menu: 33 rings", #plan.rings, 33)
+local menuPlan = ns.plan(data, { client = "forever", addons = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true, Bo_Fluffy = true },
     menu = { "Probe: one", "Probe: two" } })
 check("a menu of two: nothing left out", #menuPlan.leftOut, 0)
 check("a menu of two: 34 rings", #menuPlan.rings, 34)
@@ -166,9 +168,9 @@ check("labelled with the text", stuff[1].label .. "|" .. stuff[2].label, "Probe:
 check("tokens come from the index", stuff[1]._u .. "|" .. stuff[2]._u, "m1|m2")
 check("the addon's own menu field is not passed on", stuff.menu, nil)
 plan = ns.plan(data, { client = "forever", addons = {} })
-check("no addons: five entries left out", #plan.leftOut, 5)
-check("the ATT ring says why", plan.leftOut[2].why, "addon AllTheThings is not loaded")
-check("no menu: the nesting entry is left out, with the reason", plan.leftOut[5].entry .. ": " .. plan.leftOut[5].why, "ring BoStuff: ring BoStuff has no entries left")
+check("no addons: six entries left out", #plan.leftOut, 6)
+check("the ATT ring says why", plan.leftOut[3].why, "addon AllTheThings is not loaded")
+check("no menu: the nesting entry is left out, with the reason", plan.leftOut[6].entry .. ": " .. plan.leftOut[6].why, "ring BoStuff: ring BoStuff has no entries left")
 check("no addons: the ATT sub-ring is not set", #plan.rings, 32)
 local panelsDesc
 for _, r in ipairs(plan.rings) do if r.key == "Panels" then panelsDesc = r.desc end end
@@ -274,14 +276,15 @@ combat = false
 printed = {}
 loaded, unknownSpell = {}, { [31252] = true, [818] = true }
 SlashCmdList.BORINGS("left")
-check("left out: the heading counts", printed[1], "Rings: left out by the addon's own rules (5)")
-check("left out: Zap", printed[2], '  TradeSkills #11 macro /zap "Zap": addon Bo_Zap is not loaded')
-check("left out: the ATT ring", printed[3], "  Panels #1 ring AllTheThings: addon AllTheThings is not loaded")
-check("left out: the RXP entry", printed[5], '  Panels #3 macro /rxp toggle "RXP Guide": addon RXPGuides is not loaded')
-check("left out: the menu ring", printed[6], "  Panels #5 ring BoStuff: ring BoStuff has no entries left")
-check("left out: spells the client lacks", printed[7], "Rings: spell IDs this client does not know: 818, 31252")
+check("left out: the heading counts", printed[1], "Rings: left out by the addon's own rules (6)")
+check("left out: Fluffy", printed[2], '  Util #3 macro /fluffy pet "Fluffy: pet": addon Bo_Fluffy is not loaded')
+check("left out: Zap", printed[3], '  TradeSkills #11 macro /zap "Zap": addon Bo_Zap is not loaded')
+check("left out: the ATT ring", printed[4], "  Panels #1 ring AllTheThings: addon AllTheThings is not loaded")
+check("left out: the RXP entry", printed[6], '  Panels #3 macro /rxp toggle "RXP Guide": addon RXPGuides is not loaded')
+check("left out: the menu ring", printed[7], "  Panels #5 ring BoStuff: ring BoStuff has no entries left")
+check("left out: spells the client lacks", printed[8], "Rings: spell IDs this client does not know: 818, 31252")
 printed = {}
-loaded, unknownSpell = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true }, {}
+loaded, unknownSpell = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true, Bo_Fluffy = true }, {}
 SlashCmdList.BORINGS("left")
 check("/rings left reports too", printed[1], "Rings: left out by the addon's own rules (1)")
 check("with only the empty menu ring", printed[2], "  Panels #5 ring BoStuff: ring BoStuff has no entries left")

@@ -157,6 +157,8 @@ ns.data = {
         { key = "Util", name = "Rings: Util",
             { id = 1231411 },
             { id = 436854 },
+            { id = "/fluffy pet", label = "Fluffy: pet", addon = "Bo_Fluffy",
+                icon = "Interface\\Icons\\INV_Box_PetCarrier_01" },
             { "ring", "System" },
         },
         { key = "System", name = "Rings: System",
