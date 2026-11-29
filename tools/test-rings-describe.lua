@@ -97,7 +97,8 @@ has(text4, "another client keeps its own entries", 'macro label "Wave"')
 -- the real data renders
 local real, rerr, rcode = run("--all-addons")
 check("the real data exits 0", rcode == 0, "exit " .. tostring(rcode) .. " " .. rerr)
-has(real, "the real data has its root", 'ring BoRingsRoot "0 Root", 7 entries')
+has(real, "the real data has its root", 'ring BoRingsRoot "Rings: Root", 7 entries')
+has(real, "a texture path icon is printed as written", 'icon: Interface\\Icons\\Trade_Tailoring')
 has(real, "and Target Markers in it", "ring RaidSymbols: OPie's own ring")
 
 -- broken data

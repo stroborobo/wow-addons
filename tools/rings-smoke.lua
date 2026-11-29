@@ -2,8 +2,8 @@
 -- login as ring descriptions (inner rings first, the root bound to the
 -- transition key, tokens OPie accepts and keeps unique), the addon's own
 -- rules (`addon`, `client`) leave entries out and say so, everything else is
--- passed through unchanged; the menu and /rings set the rings again and
--- report what is left out and which spells the client lacks; an OPie without
+-- passed through unchanged; /rings sets the rings again and the menu and
+-- /rings left report what is left out and which spells the client lacks; an OPie without
 -- the API, one that refuses and broken data are reported, not ignored.
 -- Usage: direnv exec . lua tools/rings-smoke.lua   (exit 0 ok, 1 failed)
 local stubs = dofile("tools/stubs.lua")
@@ -16,11 +16,11 @@ _G.InCombatLockdown = function() return combat end
 local printed = {}
 _G.print = function(s) printed[#printed + 1] = s end
 
-local loaded, interface = { Plumber = true, AllTheThings = true }, 16001
+local loaded, interface = { AllTheThings = true }, 16001
 _G.C_AddOns = {
     GetNumAddOns = function() return 3 end,
-    GetAddOnInfo = function(i) return ({ "OPie", "Plumber", "AllTheThings" })[i] end,
-    IsAddOnLoaded = function(i) return loaded[({ "OPie", "Plumber", "AllTheThings" })[i]] or i == 1 end,
+    GetAddOnInfo = function(i) return ({ "OPie", "AllTheThings" })[i] end,
+    IsAddOnLoaded = function(i) return loaded[({ "OPie", "AllTheThings" })[i]] or i == 1 end,
 }
 _G.GetBuildInfo = function() return "1.60.1", "1", "Jan 1 2026", interface end
 local unknownSpell = {}
@@ -51,7 +51,7 @@ check("the root has the transition binding", root.hotkey, "CTRL-SHIFT-PADRSHOULD
 local hotkeys = 0
 for _, c in ipairs(calls) do if c.desc.hotkey then hotkeys = hotkeys + 1 end end
 check("only the root is bound", hotkeys, 1)
-check("the root keeps its name", root.name, "0 Root")
+check("the root keeps its name", root.name, "Rings: Root")
 
 -- every nested ring of ours exists and was set before the ring that nests it;
 -- OPie's own ring is passed on by its own name
@@ -91,6 +91,10 @@ check("a plain spell stays a spell entry", util[1].id, 1231411)
 check("the mount entry is gone", util[1][1], nil)
 check("a macro with ranks stays as written", trade[1].id, "/cast {{spell:3908/51309}}")
 check("an own spell entry hides itself through the placeholder", trade[10].id .. tostring(trade[10].show), "/cast {{spell:13262}}nil")
+check("a texture path is an icon OPie takes as it is", trade[1].icon, "Interface\\Icons\\Trade_Tailoring")
+local allIcons = true
+for _, e in ipairs(trade) do allIcons = allIcons and e.icon ~= nil end
+check("every Trade Skills entry has its own icon", allIcons, true)
 check("an OPie condition is passed through", byName.BoRingsQuestItems[1].show, "[nodupeab]")
 check("the extension entry is written as OPie reads it", byName.BoRingsQuestItems[2][1] .. " " .. byName.BoRingsQuestItems[2][2], "opie.ext xact")
 check("embed stays", root[3].embed, false)
@@ -98,17 +102,16 @@ local panels = byName.BoRingsPanels
 check("the addon rule is the addon's own: OPie never sees it", panels[1].addon, nil)
 check("nor the token source", panels[1].u, nil)
 check("nor the OPie flag", root[6].opie, nil)
-check("the typo is fixed", panels[3].label, "OPie Settings")
+check("the typo is fixed", panels[2].label, "OPie Settings")
 
 -- plan: pure, rules by context
 local data = ns.data
-local plan = ns.plan(data, { client = "forever", addons = { Plumber = true, AllTheThings = true } })
+local plan = ns.plan(data, { client = "forever", addons = { AllTheThings = true } })
 check("all addons: nothing left out", #plan.leftOut, 0)
 check("all addons: 19 rings", #plan.rings, 19)
 plan = ns.plan(data, { client = "forever", addons = {} })
-check("no addons: two entries left out", #plan.leftOut, 2)
-check("the Plumber launcher says why", plan.leftOut[1].why, "addon Plumber is not loaded")
-check("the ATT ring says why", plan.leftOut[2].why, "addon AllTheThings is not loaded")
+check("no addons: one entry left out", #plan.leftOut, 1)
+check("the ATT ring says why", plan.leftOut[1].why, "addon AllTheThings is not loaded")
 check("no addons: the ATT sub-ring is not set", #plan.rings, 18)
 local panelsDesc
 for _, r in ipairs(plan.rings) do if r.key == "Panels" then panelsDesc = r.desc end end
@@ -185,11 +188,10 @@ check("exactly those", table.concat(ns.unknownSpells({ root = "A", rings = { { k
     { id = "/cast {{spell:1/2}}" }, { id = 3 } } } }, function(id) return id == 2 end), ","), "1,3")
 
 -- menu and slash command
-check("two entries in the Bo's stuff menu", #BoStuffMenu, 2)
-check("the first sets the rings again", BoStuffMenu[1].text, "Rings: set the rings again")
-check("the second reports what is left out", BoStuffMenu[2].text, "Rings: what is left out")
-BoStuffMenu[1].func()
-check("the menu entry sets every ring again", #calls, 38)
+check("one entry in the Bo's stuff menu", #BoStuffMenu, 1)
+check("it reports what is left out", BoStuffMenu[1].text, "Rings: what is left out")
+SlashCmdList.BORINGS("")
+check("/rings sets every ring again", #calls, 38)
 check("the root last again", calls[#calls].name, "BoRingsRoot")
 check("and says so", printed[#printed], "Rings: rings set again")
 
@@ -197,18 +199,15 @@ combat = true
 SlashCmdList.BORINGS()
 check("not in combat", #calls, 38)
 combat = false
-SlashCmdList.BORINGS("")
-check("/rings does the same", #calls, 57)
 
 printed = {}
 loaded, unknownSpell = {}, { [13262] = true, [31252] = true }
-BoStuffMenu[2].func()
-check("left out: the heading counts", printed[1], "Rings: left out by the addon's own rules (2)")
-check("left out: the Plumber entry", printed[2], "  Panels #1 opie.databroker.launcher PlumberLandingButton: addon Plumber is not loaded")
-check("left out: the ATT ring", printed[3], "  Panels #2 ring AllTheThings: addon AllTheThings is not loaded")
-check("left out: spells the client lacks", printed[4], "Rings: spell IDs this client does not know: 13262, 31252")
+BoStuffMenu[1].func()
+check("left out: the heading counts", printed[1], "Rings: left out by the addon's own rules (1)")
+check("left out: the ATT ring", printed[2], "  Panels #1 ring AllTheThings: addon AllTheThings is not loaded")
+check("left out: spells the client lacks", printed[3], "Rings: spell IDs this client does not know: 13262, 31252")
 printed = {}
-loaded, unknownSpell = { Plumber = true, AllTheThings = true }, {}
+loaded, unknownSpell = { AllTheThings = true }, {}
 SlashCmdList.BORINGS("left")
 check("/rings left reports too", printed[1], "Rings: nothing left out by the addon's own rules")
 check("and finds every spell", printed[2], "Rings: this client knows every spell ID in the data")
@@ -227,7 +226,7 @@ local saved = ns.data
 ns.data = { root = "A", rings = { { key = "A", name = "A", { "ring", "Nope" } } } }
 local ok, reason = ns.apply()
 check("broken data is not handed to OPie", tostring(ok) .. " " .. tostring(reason):sub(1, 25), "false the ring data is broken: ")
-check("and nothing was set", #calls, 57)
+check("and nothing was set", #calls, 38)
 ns.data = saved
 
 OPie.CustomRings = {}

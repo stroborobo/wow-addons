@@ -2,8 +2,8 @@
 --
 -- What the simulator can do: OPie takes the first ring of the real data at
 -- login (so it accepts that ring's description and tokens), the menu
--- entries exist and the left-out report runs against the simulator's client
--- (interface 16001, only OPie loaded, so Plumber and AllTheThings count as
+-- entry exists and the left-out report runs against the simulator's client
+-- (interface 16001, only OPie loaded, so AllTheThings counts as
 -- missing).
 --
 -- What it cannot: OPie's macro entries fail here ("/reload" in the innermost
@@ -28,24 +28,25 @@ test("OPie knows the first ring after login", function()
     assertTrue(OPie:IsKnownRingName("BoRingsSystem"))
 end)
 
-test("both menu entries are there", function()
+test("the menu has the left-out entry", function()
     local texts = {}
     for _, item in ipairs(BoStuffMenu) do texts[item.text] = true end
-    assertTrue(texts["Rings: set the rings again"])
     assertTrue(texts["Rings: what is left out"])
 end)
 
-test("setting again either works or names the ring OPie refused", function()
-    local lines = runMenu("Rings: set the rings again")
+test("/rings either works or names the ring OPie refused", function()
+    local lines, real = {}, print
+    print = function(...) lines[#lines + 1] = table.concat({ ... }, " ") end
+    SlashCmdList.BORINGS("")
+    print = real
     assertEquals(#lines, 1)
     assertTrue(lines[1] == "Rings: rings set again" or lines[1]:find("BoRingsSystem", 1, true) ~= nil)
 end)
 
 test("the left-out report names the missing addons and checks the spells", function()
     local lines = runMenu("Rings: what is left out")
-    assertEquals(lines[1], "Rings: left out by the addon's own rules (2)")
-    assertTrue(lines[2]:find("addon Plumber is not loaded", 1, true) ~= nil)
-    assertTrue(lines[3]:find("addon AllTheThings is not loaded", 1, true) ~= nil)
-    assertTrue(lines[4]:find("^Rings: spell IDs this client does not know: ") ~= nil
-        or lines[4] == "Rings: this client knows every spell ID in the data")
+    assertEquals(lines[1], "Rings: left out by the addon's own rules (1)")
+    assertTrue(lines[2]:find("addon AllTheThings is not loaded", 1, true) ~= nil)
+    assertTrue(lines[3]:find("^Rings: spell IDs this client does not know: ") ~= nil
+        or lines[3] == "Rings: this client knows every spell ID in the data")
 end)

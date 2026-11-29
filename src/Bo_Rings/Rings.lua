@@ -345,7 +345,6 @@ end
 
 -- In the Bo's stuff minimap menu (Quartermaster), so it needs no typing.
 BoStuffMenu = BoStuffMenu or {}
-table.insert(BoStuffMenu, { text = "Rings: set the rings again", func = again })
 table.insert(BoStuffMenu, { text = "Rings: what is left out", func = showLeftOut })
 
 SLASH_BORINGS1 = "/rings"

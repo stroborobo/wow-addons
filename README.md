@@ -186,14 +186,15 @@ Test commands run from the repo root in the dev shell (see Setup);
   once at login: an entry with `addon = "Name"` stays out when that addon is
   not loaded, one with `client = { "forever" }` when the game client is not
   listed.
-  - Changes on its own: adds the ring "0 Root" and its sub-rings (names
-    `BoRings...`) to OPie at login. The root is bound to Ctrl-Shift-Right
-    Shoulder for now; it moves to the left shoulder once the old saved rings
-    are removed.
+  - Changes on its own: adds the ring "Rings: Root" and its sub-rings
+    ("Rings: ...", names `BoRings...`) to OPie at login. The root is bound
+    to Ctrl-Shift-Right Shoulder for now; it moves to the left shoulder once
+    the old saved rings are removed.
   - Open: hold the binding. The right-click menu of the Bo's stuff minimap
-    button has "Rings: set the rings again" (or `/rings`) and "Rings: what
-    is left out" (or `/rings left`): the entries the addon's own rules
-    dropped, and the spell IDs in the data this client does not know at all.
+    button has "Rings: what is left out" (or `/rings left`); `/rings` sets
+    the rings again. The left-out report lists the entries the addon's own
+    rules dropped, and the spell IDs in the data this client does not know
+    at all.
   - Needs: OPie.
   - Test: `lua tools/rings-smoke.lua`, `lua tools/test-rings-describe.lua`,
     `tools/sim.sh --test Bo_Rings`
