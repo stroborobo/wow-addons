@@ -77,7 +77,8 @@ local openedAt
 function BoDiva_Chat()
     local box = ChatFrameUtil.GetActiveWindow()
     if box and box:HasFocus() then
-        box:SendMessage()
+        -- Retail's edit box has no SendMessage; its Enter handler does the same
+        if box.SendMessage then box:SendMessage() else box:OnEnterPressed() end
     else
         -- after opening: activating a box closes the one active before,
         -- which clears the mark (below)
