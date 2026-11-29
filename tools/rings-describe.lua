@@ -196,17 +196,16 @@ w("", "Rings data: " .. dataPath)
 w("", "client " .. client .. ", loaded addons: " .. (#names > 0 and table.concat(names, ", ") or "(none)"))
 w("", "")
 w("", "TREE")
-local rootRing
+local bound = 0
 for _, ring in ipairs(plan.rings) do
-    if ring.key == ns.data.root then rootRing = ring end
+    if ring.desc.hotkey then
+        bound = bound + 1
+        w("", "")
+        w("", "[root] " .. ring.desc.hotkey .. " opens:")
+        describeRing("  ", ring.name)
+    end
 end
-if rootRing then
-    w("", "")
-    w("", "[root] " .. tostring(rootRing.desc.hotkey) .. " opens:")
-    describeRing("  ", rootRing.name)
-else
-    w("  ", "(the root ring has no entries left)")
-end
+if bound == 0 then w("  ", "(no bound ring has entries left)") end
 
 w("", "")
 w("", "LEFT OUT by the addon's own rules (addon, client)")

@@ -8,6 +8,8 @@
 -- own, decided once at login: an entry with `addon = "Name"` stays out when
 -- that addon is not loaded, one with `client = { ... }` when the game client
 -- is not listed.
+-- A ring with a `hotkey` is bound: it is a root, the others are reached
+-- through it; every ring has to be nested by some root.
 -- A ring with `menu = true` has no entries of its own: the plan makes one
 -- macro entry per text of the context's `menu` (the "Bo's stuff" menu), and
 -- `/rings menu N` runs the N-th action.
@@ -17,10 +19,10 @@
 -- side (login, menu, slash command) is at the end.
 local _, ns = ...
 
--- The key the old saved ring tree had.
-local ROOT_HOTKEY = "CTRL-SHIFT-PADLSHOULDER"
 local NAME_PREFIX = "BoRings"
 local TOKEN_PREFIX = "Bo"
+-- Fields of a ring that go to OPie unchanged, besides its name and tokens.
+local RING_FIELDS = { "hotkey", "limit" }
 -- Fields of an entry that are the addon's own; OPie never sees them.
 local OWN_FIELDS = { addon = true, client = true, u = true, opie = true }
 
@@ -84,9 +86,16 @@ local function validate(data)
             if type(ring.name) ~= "string" or ring.name == "" then bad("ring %s: no `name`", key) end
         end
     end
-    if type(data.root) ~= "string" or not byKey[data.root] then
-        bad("the root ring %s does not exist", tostring(data.root))
+    local roots = {}
+    for _, ring in ipairs(data.rings) do
+        if type(ring) == "table" and ring.hotkey ~= nil then
+            if type(ring.hotkey) ~= "string" or ring.hotkey == "" then
+                bad("ring %s: `hotkey` must be a binding such as \"CTRL-SHIFT-PADLSHOULDER\"", tostring(ring.key))
+            end
+            roots[#roots + 1] = ring.key
+        end
     end
+    if #roots == 0 then bad("no ring has a `hotkey`, so nothing opens any ring") end
     for key, ring in pairs(byKey) do
         local tokens = {}
         for i, entry in ipairs(ring) do
@@ -143,9 +152,9 @@ local function validate(data)
             path[#path] = nil
             state[key] = 2
         end
-        visit(data.root)
+        for _, key in ipairs(roots) do visit(key) end
         for key in pairs(byKey) do
-            if not state[key] then bad("ring %s is not reachable from the root %s", key, data.root) end
+            if not state[key] then bad("ring %s is not reachable from a ring with a hotkey", key) end
         end
     end
     table.sort(errors)
@@ -172,8 +181,10 @@ end
 
 -- The addon's own rules applied to the data. Returns
 --   { rings = { { key, name, desc }, ... },   inner rings before the rings
---                                              that nest them; empty rings
---                                              are not in it
+--                                              that nest them (a bound
+--                                              ring after its own inner
+--                                              rings); empty rings are
+--                                              not in it
 --     leftOut = { { ring, index, entry, why }, ... } }
 -- or nil and a list of problems when the data is broken. Fresh tables each
 -- call: OPie keeps and changes what it is given. OPie joins a ring's `_u`
@@ -186,7 +197,10 @@ function ns.plan(data, context)
     if #errors > 0 then return nil, errors end
     local byKey = {}
     for _, ring in ipairs(data.rings) do byKey[ring.key] = ring end
-    local order, seen = {}, {}
+    local roots, order, seen = {}, {}, {}
+    for _, ring in ipairs(data.rings) do
+        if ring.hotkey then roots[#roots + 1] = ring.key end
+    end
     local function visit(key)
         if seen[key] then return end
         seen[key] = true
@@ -195,13 +209,13 @@ function ns.plan(data, context)
         end
         order[#order + 1] = key
     end
-    visit(data.root)
+    for _, key in ipairs(roots) do visit(key) end
 
     local built, leftOut, kept, descs = {}, {}, {}, {}
     for _, key in ipairs(order) do
         local ring = byKey[key]
         local desc = { name = ring.name, _u = TOKEN_PREFIX .. key .. "_" }
-        if key == data.root then desc.hotkey = ROOT_HOTKEY end
+        for _, field in ipairs(RING_FIELDS) do desc[field] = ring[field] end
         local entries = ring
         if ring.menu then
             -- the token comes from the index: the text may change or repeat
@@ -233,7 +247,8 @@ function ns.plan(data, context)
     end
     -- a ring only an entry that was left out nests is not worth setting:
     -- outer rings come before the rings they nest when the order is reversed
-    local used, rings = { [data.root] = true }, {}
+    local used, rings = {}, {}
+    for _, key in ipairs(roots) do used[key] = true end
     for i = #order, 1, -1 do
         local key = order[i]
         if used[key] and built[key] > 0 then

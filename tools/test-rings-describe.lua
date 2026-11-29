@@ -45,11 +45,11 @@ local function hasNot(text, trap, needle)
 end
 
 local function dataFile(rings)
-    return write("local _, ns = ...\nns.data = { root = \"Main\", rings = {\n" .. rings .. "\n} }\n")
+    return write("local _, ns = ...\nns.data = { rings = {\n" .. rings .. "\n} }\n")
 end
 
 local good = dataFile([[
-{ key = "Main", name = "Main ring",
+{ key = "Main", name = "Main ring", hotkey = "CTRL-SHIFT-PADLSHOULDER",
   { "ring", "Sub", embed = false },
   { "ring", "RaidSymbols", opie = true },
   { id = "/cast {{spell:111/222}}", show = "[known:111]", icon = 5, c = "ff0000" },
@@ -65,7 +65,7 @@ local good = dataFile([[
 
 local text, err, code = run("--data " .. quote(good) .. " --all-addons")
 check("valid data exits 0", code == 0, "exit " .. tostring(code) .. " " .. err)
-has(text, "the root with its binding", '[root] CTRL-SHIFT-PADLSHOULDER opens:')
+has(text, "a bound ring with its binding", '[root] CTRL-SHIFT-PADLSHOULDER opens:')
 has(text, "a ring by its OPie name and title", 'ring BoRingsMain "Main ring", 5 entries')
 has(text, "a sub-ring nested", 'nested ring "BoRingsSub"')
 has(text, "embed false explained", "embed: false (opens as a sub-ring)")
@@ -100,6 +100,7 @@ check("the real data exits 0", rcode == 0, "exit " .. tostring(rcode) .. " " .. 
 local withMenu = run("--all-addons --menu " .. quote("Probe: one") .. " --menu " .. quote("Probe: two"))
 has(withMenu, "--menu fills the menu ring", 'ring BoRingsBoStuff "Rings: Bo\'s stuff", 2 entries')
 has(withMenu, "with a macro per text", "macro line 1: /rings menu 2")
+has(real, "the real data has one tree per bound ring", "[root] CTRL-SHIFT-PADLSHOULDER opens:")
 has(real, "the real data has its root", 'ring BoRingsRoot "Rings: Root", 7 entries')
 has(real, "a texture path icon is printed as written", 'icon: Interface\\Icons\\Trade_Tailoring')
 has(real, "and Target Markers in it", "ring RaidSymbols: OPie's own ring")
@@ -113,13 +114,13 @@ local function broken(trap, rings, needle)
     check(trap .. ": no partial output", not out:match("%S"))
     has(e, trap .. ": says what is wrong", needle)
 end
-broken("a missing nested ring", '{ key = "Main", name = "M", { "ring", "Nope" } },',
+broken("a missing nested ring", '{ key = "Main", name = "M", hotkey = "X", { "ring", "Nope" } },',
     "ring Main, entry 1: nests ring Nope, which does not exist")
-broken("a cycle", '{ key = "Main", name = "M", { "ring", "Sub" } }, { key = "Sub", name = "S", { "ring", "Main" } },',
+broken("a cycle", '{ key = "Main", name = "M", hotkey = "X", { "ring", "Sub" } }, { key = "Sub", name = "S", { "ring", "Main" } },',
     "cycle: Main -> Sub -> Main")
-broken("a duplicate token", '{ key = "Main", name = "M", { id = "/a" }, { id = "/a", label = "B" } },',
+broken("a duplicate token", '{ key = "Main", name = "M", hotkey = "X", { id = "/a" }, { id = "/a", label = "B" } },',
     "both get the token")
-broken("a duplicate ring key", '{ key = "Main", name = "M", { id = "/a" } }, { key = "Main", name = "N", { id = "/b" } },',
+broken("a duplicate ring key", '{ key = "Main", name = "M", hotkey = "X", { id = "/a" } }, { key = "Main", name = "N", { id = "/b" } },',
     "ring Main: the key is used twice")
 
 local notLua = write("this is not lua (\n")

@@ -3,7 +3,9 @@
 --
 -- Each ring is one table: `key` (unique, letters and digits, starts with a
 -- capital; ring and token names derive from it), `name` (what OPie shows),
--- then its entries in order. An entry is written the way OPie reads it, so
+-- then its entries in order. `hotkey` binds the ring (a root: every ring is
+-- nested by one), `limit` (e.g. "WARLOCK") shows it only to that class; both
+-- go to OPie unchanged. An entry is written the way OPie reads it, so
 -- the fields go to OPie unchanged:
 --   { id = "/cast {{spell:ID}}" }    a macro; OPie fills {{spell:a/b/c}} with
 --                                    the highest rank the character knows and
@@ -27,9 +29,8 @@
 local _, ns = ...
 
 ns.data = {
-    root = "Root",
     rings = {
-        { key = "Root", name = "Rings: Root",
+        { key = "Root", name = "Rings: Root", hotkey = "CTRL-SHIFT-PADLSHOULDER",
             { "ring", "Util" },
             { "ring", "Teleports" },
             { "ring", "TradeSkills", embed = false },

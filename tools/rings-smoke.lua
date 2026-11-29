@@ -51,7 +51,7 @@ check("the root is the last ring set", calls[#calls].name, "BoRingsRoot")
 check("the root has its binding", root.hotkey, "CTRL-SHIFT-PADLSHOULDER")
 local hotkeys = 0
 for _, c in ipairs(calls) do if c.desc.hotkey then hotkeys = hotkeys + 1 end end
-check("only the root is bound", hotkeys, 1)
+check("only the roots are bound", hotkeys, 1)
 check("the root keeps its name", root.name, "Rings: Root")
 
 -- every nested ring of ours exists and was set before the ring that nests it;
@@ -131,9 +131,8 @@ for _, r in ipairs(plan.rings) do if r.key == "Panels" then panelsDesc = r.desc 
 check("no addons: Panels keeps only the OPie entry", #panelsDesc .. panelsDesc[1].label, "1OPie Settings")
 
 local tiny = {
-    root = "A",
     rings = {
-        { key = "A", name = "A",
+        { key = "A", name = "A", hotkey = "CTRL-X",
             { id = "/one", client = { "forever" } },
             { id = "/two", client = { "retail" } },
             { id = "/three", client = { "retail", "forever" }, addon = "X" },
@@ -157,25 +156,41 @@ local again = ns.plan(tiny, { client = "forever", addons = { X = true } })
 local first = ns.plan(tiny, { client = "forever", addons = { X = true } })
 check("each call gets fresh tables", again.rings[1].desc ~= first.rings[1].desc, true)
 
+-- every ring with a hotkey is a root; hotkey and limit reach OPie unchanged
+local two = ns.plan({ rings = {
+    { key = "A", name = "A", hotkey = "CTRL-A", { "ring", "AI" } },
+    { key = "AI", name = "AI", limit = "MAGE", { id = "/a" } },
+    { key = "B", name = "B", hotkey = "CTRL-B", { "ring", "AI" }, { "ring", "BI" } },
+    { key = "BI", name = "BI", { id = "/b" } },
+} }, { client = "forever", addons = {} })
+local keys = {}
+for _, r in ipairs(two.rings) do keys[#keys + 1] = r.key end
+check("two roots: inner rings first, each root after its own", table.concat(keys, " "), "AI A BI B")
+check("two roots: both are bound", two.rings[2].desc.hotkey .. " " .. two.rings[4].desc.hotkey, "CTRL-A CTRL-B")
+check("a ring limit reaches OPie", two.rings[1].desc.limit, "MAGE")
+check("an unlimited ring has none", two.rings[3].desc.limit, nil)
+
 -- broken data is refused, with what is wrong
-local function broken(rings, root)
-    local r, errors = ns.plan({ root = root or "A", rings = rings }, { client = "forever", addons = {} })
+local function broken(rings)
+    local r, errors = ns.plan({ rings = rings }, { client = "forever", addons = {} })
     return r, errors and table.concat(errors, " | ") or nil
 end
-local r, why = broken({ { key = "A", name = "A", { "ring", "Nope" } } })
+local r, why = broken({ { key = "A", name = "A", hotkey = "CTRL-X", { "ring", "Nope" } } })
 check("a missing nested ring is refused", r, nil)
 check("and named", why, "ring A, entry 1: nests ring Nope, which does not exist")
-_, why = broken({ { key = "A", name = "A", { "ring", "B" } }, { key = "B", name = "B", { "ring", "A" } } })
+_, why = broken({ { key = "A", name = "A", hotkey = "CTRL-X", { "ring", "B" } }, { key = "B", name = "B", { "ring", "A" } } })
 check("a cycle is refused", why, "cycle: A -> B -> A")
-_, why = broken({ { key = "A", name = "A", { id = "/x" }, { id = "/x", label = "again" } } })
+_, why = broken({ { key = "A", name = "A", hotkey = "CTRL-X", { id = "/x" }, { id = "/x", label = "again" } } })
 check("a duplicate token is refused", why:find("both get the token", 1, true) ~= nil, true)
-_, why = broken({ { key = "A", name = "A", { id = "/x" }, { id = "/x", u = "other" } } })
+_, why = broken({ { key = "A", name = "A", hotkey = "CTRL-X", { id = "/x" }, { id = "/x", u = "other" } } })
 check("a hand-set token resolves it", why, nil)
-_, why = broken({ { key = "A", name = "A", { id = "/x" } }, { key = "B", name = "B", { id = "/y" } } })
-check("a ring nobody reaches is refused", why, "ring B is not reachable from the root A")
-_, why = broken({ { key = "A", name = "A", { id = "/x" } } }, "Z")
-check("a missing root is refused", why, "the root ring Z does not exist")
-_, why = broken({ { key = "A", name = "A", { id = "/x", client = "forever" } } })
+_, why = broken({ { key = "A", name = "A", hotkey = "CTRL-X", { id = "/x" } }, { key = "B", name = "B", { id = "/y" } } })
+check("a ring nobody reaches is refused", why, "ring B is not reachable from a ring with a hotkey")
+_, why = broken({ { key = "A", name = "A", { id = "/x" } } })
+check("data without a bound ring is refused", why, "no ring has a `hotkey`, so nothing opens any ring")
+_, why = broken({ { key = "A", name = "A", hotkey = "CTRL-X", { id = "/x" } }, { key = "B", name = "B", hotkey = "", { id = "/y" } } })
+check("an empty hotkey is refused", why, "ring B: `hotkey` must be a binding such as \"CTRL-SHIFT-PADLSHOULDER\"")
+_, why = broken({ { key = "A", name = "A", hotkey = "CTRL-X", { id = "/x", client = "forever" } } })
 check("a client rule must be a list", why:find("`client` must be a list", 1, true) ~= nil, true)
 _, why = broken({ { key = "a_b", name = "A" } }, "a_b")
 check("a key with an underscore is refused", why:find("`key` must be letters", 1, true) ~= nil, true)
@@ -197,7 +212,7 @@ check("spell IDs come from plain spells", have[18960], true)
 check("and from every rank in a placeholder", have[51309] and have[3908], true)
 check("and from a macro with several placeholders", have[193759], true)
 check("the list is sorted", ids[1] < ids[#ids], true)
-check("exactly those", table.concat(ns.unknownSpells({ root = "A", rings = { { key = "A", name = "A",
+check("exactly those", table.concat(ns.unknownSpells({ rings = { { key = "A", name = "A", hotkey = "CTRL-X",
     { id = "/cast {{spell:1/2}}" }, { id = 3 } } } }, function(id) return id == 2 end), ","), "1,3")
 
 -- menu and slash command
@@ -263,7 +278,7 @@ check("and the ring's name", last:find("BoRingsSystem", 1, true) ~= nil, true)
 refuse = nil
 
 local saved = ns.data
-ns.data = { root = "A", rings = { { key = "A", name = "A", { "ring", "Nope" } } } }
+ns.data = { rings = { { key = "A", name = "A", hotkey = "CTRL-X", { "ring", "Nope" } } } }
 local ok, reason = ns.apply()
 check("broken data is not handed to OPie", tostring(ok) .. " " .. tostring(reason):sub(1, 25), "false the ring data is broken: ")
 check("and nothing was set", #calls, 0)

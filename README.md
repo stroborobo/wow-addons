@@ -187,7 +187,8 @@ Test commands run from the repo root in the dev shell (see Setup);
   not loaded, one with `client = { "forever" }` when the game client is not
   listed.
   - Changes on its own: adds the ring "Rings: Root" and its sub-rings
-    ("Rings: ...", names `BoRings...`) to OPie at login. The root is bound
+    ("Rings: ...", names `BoRings...`) to OPie at login. A ring with a
+    `hotkey` in the data is bound and is a root; "Rings: Root" is bound
     to Ctrl-Shift-Left Shoulder.
   - Open: hold the binding. `/rings left` reports what is left out; `/rings` sets
     the rings again. The left-out report lists the entries the addon's own
