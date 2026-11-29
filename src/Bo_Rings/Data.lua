@@ -68,6 +68,8 @@ ns.data = {
         },
         { key = "Panels", name = "Rings: Panels",
             { "ring", "AllTheThings", addon = "AllTheThings" },
+            { id = "/dj", label = "Dungeon Journal", icon = "Interface\\Icons\\INV_Misc_Book_09",
+                addon = "ForeverDungeonJournal" },
             { id = "/opie", label = "OPie Settings", icon = 134063 },
         },
         { key = "AllTheThings", name = "Rings: All The Things",

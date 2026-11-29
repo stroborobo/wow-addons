@@ -43,8 +43,9 @@ end)
 
 test("the left-out report names the missing addons and checks the spells", function()
     local lines = runRings("left")
-    assertEquals(lines[1], "Rings: left out by the addon's own rules (1)")
+    assertEquals(lines[1], "Rings: left out by the addon's own rules (2)")
     assertTrue(lines[2]:find("addon AllTheThings is not loaded", 1, true) ~= nil)
-    assertTrue(lines[3]:find("^Rings: spell IDs this client does not know: ") ~= nil
-        or lines[3] == "Rings: this client knows every spell ID in the data")
+    assertTrue(lines[3]:find("addon ForeverDungeonJournal is not loaded", 1, true) ~= nil)
+    assertTrue(lines[4]:find("^Rings: spell IDs this client does not know: ") ~= nil
+        or lines[4] == "Rings: this client knows every spell ID in the data")
 end)
