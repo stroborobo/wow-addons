@@ -145,7 +145,6 @@ ns.data = {
             { id = "/flee", label = "Flee", icon = 132296, c = "7a00da" },
         },
         { key = "EmotesYesNo", name = "Rings: Emotes: Yes / No",
-            { id = "/yes", label = "Yes", icon = 4200123, c = "f07d1c" },
             { id = "/no", label = "No", icon = 4200126, c = "f07d1c" },
             { id = "/nod", label = "Nod", icon = 5948033, c = "f07d1c" },
             { id = "/puzzled", label = "Confused", icon = 135860, c = "f07d1c" },
