@@ -207,8 +207,14 @@ local function worldNames()
     return list
 end
 
-local function seeNpc(unit)
-    if UnitExists(unit) and not UnitIsPlayer(unit) then pushFront(npcs, UnitName(unit), MAX_NPCS) end
+-- In combat the game answers questions about some units ("targettarget")
+-- with secret values; testing one raises an error, so such a unit is skipped.
+local function seeNpc(unit, isPlayer)
+    if not UnitExists(unit) then return end
+    if isPlayer == nil then isPlayer = UnitIsPlayer(unit) end
+    local name = UnitName(unit)
+    if issecretvalue(isPlayer) or issecretvalue(name) then return end
+    if not isPlayer then pushFront(npcs, name, MAX_NPCS) end
 end
 
 local function generalChannel()
@@ -394,10 +400,12 @@ local function options()
 end
 
 local function seePlayer(unit)
-    if UnitIsPlayer(unit) and not UnitIsUnit(unit, "player") then
+    local isPlayer, isMe = UnitIsPlayer(unit), UnitIsUnit(unit, "player")
+    if issecretvalue(isPlayer) or issecretvalue(isMe) then return end
+    if isPlayer and not isMe then
         pushFront(speakers, fullUnitName(unit), MAX_SPEAKERS)
     else
-        seeNpc(unit)
+        seeNpc(unit, isPlayer)
     end
 end
 
