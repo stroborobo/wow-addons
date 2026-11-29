@@ -16,11 +16,11 @@ _G.InCombatLockdown = function() return combat end
 local printed = {}
 _G.print = function(s) printed[#printed + 1] = s end
 
-local loaded, interface = { AllTheThings = true, ForeverDungeonJournal = true }, 16001
+local loaded, interface = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true }, 16001
 _G.C_AddOns = {
-    GetNumAddOns = function() return 3 end,
-    GetAddOnInfo = function(i) return ({ "OPie", "AllTheThings", "ForeverDungeonJournal" })[i] end,
-    IsAddOnLoaded = function(i) return loaded[({ "OPie", "AllTheThings", "ForeverDungeonJournal" })[i]] or i == 1 end,
+    GetNumAddOns = function() return 4 end,
+    GetAddOnInfo = function(i) return ({ "OPie", "AllTheThings", "ForeverDungeonJournal", "Bo_Zap" })[i] end,
+    IsAddOnLoaded = function(i) return loaded[({ "OPie", "AllTheThings", "ForeverDungeonJournal", "Bo_Zap" })[i]] or i == 1 end,
 }
 _G.GetBuildInfo = function() return "1.60.1", "1", "Jan 1 2026", interface end
 local unknownSpell = {}
@@ -89,9 +89,9 @@ check("every entry has its own valid token", good, true)
 local util, trade = byName.BoRingsUtil, byName.BoRingsTradeSkills
 check("a plain spell stays a spell entry", util[1].id, 1231411)
 check("the mount entry is gone", util[1][1], nil)
-check("a macro with ranks stays as written", trade[1].id, "/cast {{spell:3908/51309}}")
-check("an own spell entry hides itself through the placeholder", trade[10].id .. tostring(trade[10].show), "/cast {{spell:13262}}nil")
-check("a texture path is an icon OPie takes as it is", trade[1].icon, "Interface\\Icons\\Trade_Tailoring")
+check("a macro with ranks stays as written", trade[2].id, "/cast {{spell:3908/51309}}")
+check("an own spell entry hides itself through the placeholder", trade[12].id .. tostring(trade[12].show), "/cast {{spell:31252}}nil")
+check("a texture path is an icon OPie takes as it is", trade[2].icon, "Interface\\Icons\\Trade_Tailoring")
 local allIcons = true
 for _, e in ipairs(trade) do allIcons = allIcons and e.icon ~= nil end
 check("every Trade Skills entry has its own icon", allIcons, true)
@@ -106,12 +106,12 @@ check("the typo is fixed", panels[3].label, "OPie Settings")
 
 -- plan: pure, rules by context
 local data = ns.data
-local plan = ns.plan(data, { client = "forever", addons = { AllTheThings = true, ForeverDungeonJournal = true } })
+local plan = ns.plan(data, { client = "forever", addons = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true } })
 check("all addons: nothing left out", #plan.leftOut, 0)
 check("all addons: 19 rings", #plan.rings, 19)
 plan = ns.plan(data, { client = "forever", addons = {} })
-check("no addons: two entries left out", #plan.leftOut, 2)
-check("the ATT ring says why", plan.leftOut[1].why, "addon AllTheThings is not loaded")
+check("no addons: three entries left out", #plan.leftOut, 3)
+check("the ATT ring says why", plan.leftOut[2].why, "addon AllTheThings is not loaded")
 check("no addons: the ATT sub-ring is not set", #plan.rings, 18)
 local panelsDesc
 for _, r in ipairs(plan.rings) do if r.key == "Panels" then panelsDesc = r.desc end end
@@ -200,13 +200,14 @@ check("not in combat", #calls, 38)
 combat = false
 
 printed = {}
-loaded, unknownSpell = {}, { [13262] = true, [31252] = true }
+loaded, unknownSpell = {}, { [31252] = true, [818] = true }
 SlashCmdList.BORINGS("left")
-check("left out: the heading counts", printed[1], "Rings: left out by the addon's own rules (2)")
-check("left out: the ATT ring", printed[2], "  Panels #1 ring AllTheThings: addon AllTheThings is not loaded")
-check("left out: spells the client lacks", printed[4], "Rings: spell IDs this client does not know: 13262, 31252")
+check("left out: the heading counts", printed[1], "Rings: left out by the addon's own rules (3)")
+check("left out: Zap", printed[2], '  TradeSkills #11 macro /zap "Zap": addon Bo_Zap is not loaded')
+check("left out: the ATT ring", printed[3], "  Panels #1 ring AllTheThings: addon AllTheThings is not loaded")
+check("left out: spells the client lacks", printed[5], "Rings: spell IDs this client does not know: 818, 31252")
 printed = {}
-loaded, unknownSpell = { AllTheThings = true, ForeverDungeonJournal = true }, {}
+loaded, unknownSpell = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true }, {}
 SlashCmdList.BORINGS("left")
 check("/rings left reports too", printed[1], "Rings: nothing left out by the addon's own rules")
 check("and finds every spell", printed[2], "Rings: this client knows every spell ID in the data")

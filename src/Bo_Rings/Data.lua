@@ -51,6 +51,11 @@ ns.data = {
             { id = 265225 },
         },
         { key = "TradeSkills", name = "Rings: Trade Skills",
+            -- A guess, untested in Forever: OPie registers its own `profs` panel
+            -- entry only for modern clients, so this clicks the micro button, or
+            -- opens the book if that global is the one Forever has.
+            { id = "/run local b=ProfessionMicroButton if b then b:Click() elseif ToggleProfessionsBook then ToggleProfessionsBook() end",
+                label = "Professions", icon = "Interface\\Icons\\INV_Pick_02" },
             { id = "/cast {{spell:3908/51309}}", icon = "Interface\\Icons\\Trade_Tailoring" },
             { id = "/cast {{spell:2108/51302}}", icon = "Interface\\Icons\\Trade_LeatherWorking" },
             { id = "/cast {{spell:2018/51300}}", icon = 136241 },
@@ -60,9 +65,9 @@ ns.data = {
             { id = "/cast {{spell:2259/51304}}", icon = 136240 },
             { id = "/cast {{spell:3273}}", icon = "Interface\\Icons\\Spell_Holy_SealOfSacrifice" },
             { id = "/cast {{spell:2550/51296}}", icon = 4620671 },
+            { id = "/zap", label = "Zap", icon = "Interface\\Icons\\INV_Enchant_Disenchant", addon = "Bo_Zap" },
             -- Own entries, shown only when the character knows the spell. The
             -- other clients hide these behind [mod], which a pad cannot press.
-            { id = "/cast {{spell:13262}}", icon = "Interface\\Icons\\INV_Enchant_Disenchant" },   -- Disenchant
             { id = "/cast {{spell:31252}}", icon = "Interface\\Icons\\INV_Misc_Gem_BloodGem_01" },   -- Prospecting
             { id = "/cast {{spell:818}}", icon = "Interface\\Icons\\Spell_Fire_Fire" },     -- Basic Campfire
         },
