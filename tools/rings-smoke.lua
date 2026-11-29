@@ -1,8 +1,10 @@
--- Rings outside the game: at login the two spike rings go to OPie, the inner
--- one first, the outer one nesting it and OPie's RaidSymbols and carrying
--- `[known:...]` conditions, with a binding and tokens OPie accepts; the
--- minimap menu entry and /rings set them again;
--- an OPie without the API, or one that refuses, is reported, not ignored.
+-- Rings outside the game: the data in src/Bo_Rings/Data.lua goes to OPie at
+-- login as ring descriptions (inner rings first, the root bound to the
+-- transition key, tokens OPie accepts and keeps unique), the addon's own
+-- rules (`addon`, `client`) leave entries out and say so, everything else is
+-- passed through unchanged; the menu and /rings set the rings again and
+-- report what is left out and which spells the client lacks; an OPie without
+-- the API, one that refuses and broken data are reported, not ignored.
 -- Usage: direnv exec . lua tools/rings-smoke.lua   (exit 0 ok, 1 failed)
 local stubs = dofile("tools/stubs.lua")
 local check, finish = stubs.checker()
@@ -14,6 +16,16 @@ _G.InCombatLockdown = function() return combat end
 local printed = {}
 _G.print = function(s) printed[#printed + 1] = s end
 
+local loaded, interface = { Plumber = true, AllTheThings = true }, 16001
+_G.C_AddOns = {
+    GetNumAddOns = function() return 3 end,
+    GetAddOnInfo = function(i) return ({ "OPie", "Plumber", "AllTheThings" })[i] end,
+    IsAddOnLoaded = function(i) return loaded[({ "OPie", "Plumber", "AllTheThings" })[i]] or i == 1 end,
+}
+_G.GetBuildInfo = function() return "1.60.1", "1", "Jan 1 2026", interface end
+local unknownSpell = {}
+_G.C_Spell = { GetSpellName = function(id) return not unknownSpell[id] and ("Spell " .. id) or nil end }
+
 local calls, refuse = {}, nil
 _G.OPie = { CustomRings = {
     SetExternalRing = function(self, name, desc)
@@ -23,64 +35,203 @@ _G.OPie = { CustomRings = {
 } }
 
 local ns = {}
+assert(loadfile("src/Bo_Rings/Data.lua"))("Bo_Rings", ns)
 assert(loadfile("src/Bo_Rings/Rings.lua"))("Bo_Rings", ns)
 check("nothing is set before login", #calls, 0)
 fire("PLAYER_LOGIN")
-check("login sets two rings", #calls, 2)
+check("login sets every ring of the data", #calls, 19)
 check("through OPie's keeper", calls[1].self, OPie.CustomRings)
-check("the inner ring first", calls[1].name, "BoRingsSpikeInner")
-check("then the outer one", calls[2].name, "BoRingsSpike")
-local inner, outer = calls[1].desc, calls[2].desc
-check("the inner ring has no binding", inner.hotkey, nil)
-check("the outer one is on the free shoulder binding", outer.hotkey, "CTRL-SHIFT-PADRSHOULDER")
-check("inner: two entries", #inner, 2)
-check("inner: a Blizzard panel through OPie", inner[1][1] .. " " .. inner[1][2], "uipanel spellbook")
-check("inner: the emote", inner[2].id, "/cheer")
-check("inner: labelled", inner[2].label, "Cheer")
-check("outer: eight entries", #outer, 8)
-check("outer: nests the inner ring", outer[3][1] .. " " .. outer[3][2], "ring BoRingsSpikeInner")
-check("outer: nests OPie's Target Markers", outer[4][1] .. " " .. outer[4][2], "ring RaidSymbols")
-check("outer: known spell shows", outer[5].show, "[known:6603]")
-check("outer: unknown spell hides", outer[6].show, "[known:999999]")
-check("outer: known placeholder", outer[7].id, "/cast {{spell:6603}}")
-check("outer: unknown placeholder, hidden by OPie itself", outer[8].id .. tostring(outer[8].show), "/cast {{spell:999999}}nil")
 check("a quiet login", #printed, 0)
 
--- OPie's rule for a token: ring prefix plus entry part, letters first; unique
--- across both rings.
+local byName, index = {}, {}
+for i, c in ipairs(calls) do byName[c.name], index[c.name] = c.desc, i end
+local root = byName.BoRingsRoot
+check("the root is the last ring set", calls[#calls].name, "BoRingsRoot")
+check("the root has the transition binding", root.hotkey, "CTRL-SHIFT-PADRSHOULDER")
+local hotkeys = 0
+for _, c in ipairs(calls) do if c.desc.hotkey then hotkeys = hotkeys + 1 end end
+check("only the root is bound", hotkeys, 1)
+check("the root keeps its name", root.name, "0 Root")
+
+-- every nested ring of ours exists and was set before the ring that nests it;
+-- OPie's own ring is passed on by its own name
+local nestedOk, sawOpie = true, false
+for _, c in ipairs(calls) do
+    for _, e in ipairs(c.desc) do
+        if e[1] == "ring" then
+            if e[2] == "RaidSymbols" then
+                sawOpie = true
+            else
+                nestedOk = nestedOk and index[e[2]] ~= nil and index[e[2]] < index[c.name]
+            end
+        end
+    end
+end
+check("inner rings are set before the rings that nest them", nestedOk, true)
+check("OPie's own Target Markers ring is nested by its own name", sawOpie, true)
+check("the root nests it", root[6][1] .. " " .. root[6][2], "ring RaidSymbols")
+
+-- OPie's rule for a token: ring prefix plus entry part, letters first, valid
+-- characters; unique across all rings (the nested ring entries live in the
+-- parent ring).
 local seen, good = {}, true
-for _, ring in ipairs(ns.describe()) do
-    for _, e in ipairs(ring.desc) do
-        local token = ring.desc._u .. e._u
+for _, c in ipairs(calls) do
+    check(c.name .. " has a token prefix", type(c.desc._u), "string")
+    for _, e in ipairs(c.desc) do
+        local token = c.desc._u .. e._u
         good = good and token:match("^[A-Za-z][A-Za-z0-9_=/]*$") ~= nil and not seen[token]
         seen[token] = true
     end
 end
 check("every entry has its own valid token", good, true)
-check("each call gets fresh tables", ns.describe()[1].desc ~= ns.describe()[1].desc, true)
 
-check("one entry in the Bo's stuff menu", #BoStuffMenu, 1)
-check("named after the addon", BoStuffMenu[1].text, "Rings: set the spike ring again")
+-- entries OPie decides on pass through unchanged
+local util, trade = byName.BoRingsUtil, byName.BoRingsTradeSkills
+check("a plain spell stays a spell entry", util[1].id, 1231411)
+check("the mount entry is gone", util[1][1], nil)
+check("a macro with ranks stays as written", trade[1].id, "/cast {{spell:3908/51309}}")
+check("an own spell entry hides itself through the placeholder", trade[10].id .. tostring(trade[10].show), "/cast {{spell:13262}}nil")
+check("an OPie condition is passed through", byName.BoRingsQuestItems[1].show, "[nodupeab]")
+check("the extension entry is written as OPie reads it", byName.BoRingsQuestItems[2][1] .. " " .. byName.BoRingsQuestItems[2][2], "opie.ext xact")
+check("embed stays", root[3].embed, false)
+local panels = byName.BoRingsPanels
+check("the addon rule is the addon's own: OPie never sees it", panels[1].addon, nil)
+check("nor the token source", panels[1].u, nil)
+check("nor the OPie flag", root[6].opie, nil)
+check("the typo is fixed", panels[3].label, "OPie Settings")
+
+-- plan: pure, rules by context
+local data = ns.data
+local plan = ns.plan(data, { client = "forever", addons = { Plumber = true, AllTheThings = true } })
+check("all addons: nothing left out", #plan.leftOut, 0)
+check("all addons: 19 rings", #plan.rings, 19)
+plan = ns.plan(data, { client = "forever", addons = {} })
+check("no addons: two entries left out", #plan.leftOut, 2)
+check("the Plumber launcher says why", plan.leftOut[1].why, "addon Plumber is not loaded")
+check("the ATT ring says why", plan.leftOut[2].why, "addon AllTheThings is not loaded")
+check("no addons: the ATT sub-ring is not set", #plan.rings, 18)
+local panelsDesc
+for _, r in ipairs(plan.rings) do if r.key == "Panels" then panelsDesc = r.desc end end
+check("no addons: Panels keeps only the OPie entry", #panelsDesc .. panelsDesc[1].label, "1OPie Settings")
+
+local tiny = {
+    root = "A",
+    rings = {
+        { key = "A", name = "A",
+            { id = "/one", client = { "forever" } },
+            { id = "/two", client = { "retail" } },
+            { id = "/three", client = { "retail", "forever" }, addon = "X" },
+            { "ring", "B" },
+            { "ring", "C" },
+        },
+        { key = "B", name = "B", { id = "/b", client = { "retail" } } },
+        { key = "C", name = "C", { id = "/c" } },
+    },
+}
+plan = ns.plan(tiny, { client = "forever", addons = { X = true } })
+check("client rule: listed client stays, others go", #plan.rings[#plan.rings].desc, 3)
+check("client rule names the client", plan.leftOut[2].why, "client forever is not one of retail")
+check("a ring left empty is left out, with its nesting entry", plan.leftOut[3].why, "ring B has no entries left")
+check("the empty ring is not set", #plan.rings, 2)
+plan = ns.plan(tiny, { client = "forever", addons = {} })
+check("addon and client rules are both checked", plan.leftOut[3].why, "addon X is not loaded")
+plan = ns.plan(tiny, { client = nil, addons = {} })
+check("an unknown client keeps no client-ruled entry", #plan.rings[#plan.rings].desc, 1)
+local again = ns.plan(tiny, { client = "forever", addons = { X = true } })
+local first = ns.plan(tiny, { client = "forever", addons = { X = true } })
+check("each call gets fresh tables", again.rings[1].desc ~= first.rings[1].desc, true)
+
+-- broken data is refused, with what is wrong
+local function broken(rings, root)
+    local r, errors = ns.plan({ root = root or "A", rings = rings }, { client = "forever", addons = {} })
+    return r, errors and table.concat(errors, " | ") or nil
+end
+local r, why = broken({ { key = "A", name = "A", { "ring", "Nope" } } })
+check("a missing nested ring is refused", r, nil)
+check("and named", why, "ring A, entry 1: nests ring Nope, which does not exist")
+_, why = broken({ { key = "A", name = "A", { "ring", "B" } }, { key = "B", name = "B", { "ring", "A" } } })
+check("a cycle is refused", why, "cycle: A -> B -> A")
+_, why = broken({ { key = "A", name = "A", { id = "/x" }, { id = "/x", label = "again" } } })
+check("a duplicate token is refused", why:find("both get the token", 1, true) ~= nil, true)
+_, why = broken({ { key = "A", name = "A", { id = "/x" }, { id = "/x", u = "other" } } })
+check("a hand-set token resolves it", why, nil)
+_, why = broken({ { key = "A", name = "A", { id = "/x" } }, { key = "B", name = "B", { id = "/y" } } })
+check("a ring nobody reaches is refused", why, "ring B is not reachable from the root A")
+_, why = broken({ { key = "A", name = "A", { id = "/x" } } }, "Z")
+check("a missing root is refused", why, "the root ring Z does not exist")
+_, why = broken({ { key = "A", name = "A", { id = "/x", client = "forever" } } })
+check("a client rule must be a list", why:find("`client` must be a list", 1, true) ~= nil, true)
+_, why = broken({ { key = "a_b", name = "A" } }, "a_b")
+check("a key with an underscore is refused", why:find("`key` must be letters", 1, true) ~= nil, true)
+
+-- the client
+check("Forever by its interface number", ns.clientOf(16001), "forever")
+check("OPie's range for it ends below 20000", ns.clientOf(19999), "forever")
+check("not Classic Era", ns.clientOf(11509), nil)
+check("not TBC Classic", ns.clientOf(20506), nil)
+check("not Retail", ns.clientOf(120105), nil)
+check("not the number just below the range", ns.clientOf(16000), nil)
+check("not a missing number", ns.clientOf(nil), nil)
+
+-- spells
+local ids = ns.spellIds(data)
+local have = {}
+for _, id in ipairs(ids) do have[id] = true end
+check("spell IDs come from plain spells", have[18960], true)
+check("and from every rank in a placeholder", have[51309] and have[3908], true)
+check("and from a macro with several placeholders", have[193759], true)
+check("the list is sorted", ids[1] < ids[#ids], true)
+check("exactly those", table.concat(ns.unknownSpells({ root = "A", rings = { { key = "A", name = "A",
+    { id = "/cast {{spell:1/2}}" }, { id = 3 } } } }, function(id) return id == 2 end), ","), "1,3")
+
+-- menu and slash command
+check("two entries in the Bo's stuff menu", #BoStuffMenu, 2)
+check("the first sets the rings again", BoStuffMenu[1].text, "Rings: set the rings again")
+check("the second reports what is left out", BoStuffMenu[2].text, "Rings: what is left out")
 BoStuffMenu[1].func()
-check("the menu entry sets both rings again", #calls, 4)
-check("inner first again", calls[3].name, "BoRingsSpikeInner")
-check("and says so", printed[#printed], "Rings: spike rings set again")
+check("the menu entry sets every ring again", #calls, 38)
+check("the root last again", calls[#calls].name, "BoRingsRoot")
+check("and says so", printed[#printed], "Rings: rings set again")
 
 combat = true
 SlashCmdList.BORINGS()
-check("not in combat", #calls, 4)
+check("not in combat", #calls, 38)
 combat = false
-SlashCmdList.BORINGS()
-check("/rings does the same", #calls, 6)
+SlashCmdList.BORINGS("")
+check("/rings does the same", #calls, 57)
 
+printed = {}
+loaded, unknownSpell = {}, { [13262] = true, [31252] = true }
+BoStuffMenu[2].func()
+check("left out: the heading counts", printed[1], "Rings: left out by the addon's own rules (2)")
+check("left out: the Plumber entry", printed[2], "  Panels #1 opie.databroker.launcher PlumberLandingButton: addon Plumber is not loaded")
+check("left out: the ATT ring", printed[3], "  Panels #2 ring AllTheThings: addon AllTheThings is not loaded")
+check("left out: spells the client lacks", printed[4], "Rings: spell IDs this client does not know: 13262, 31252")
+printed = {}
+loaded, unknownSpell = { Plumber = true, AllTheThings = true }, {}
+SlashCmdList.BORINGS("left")
+check("/rings left reports too", printed[1], "Rings: nothing left out by the addon's own rules")
+check("and finds every spell", printed[2], "Rings: this client knows every spell ID in the data")
+
+-- failures are reported
+printed = {}
 refuse = "A ring with this name already exists and cannot be modified"
 SlashCmdList.BORINGS()
-check("a refusal is reported", printed[#printed]:find("OPie did not take the ring", 1, true) ~= nil, true)
-check("with OPie's reason", printed[#printed]:find("cannot be modified", 1, true) ~= nil, true)
-check("and the ring's name", printed[#printed]:find("BoRingsSpikeInner", 1, true) ~= nil, true)
+local last = printed[#printed]
+check("a refusal is reported", last:find("OPie did not take the ring", 1, true) ~= nil, true)
+check("with OPie's reason", last:find("cannot be modified", 1, true) ~= nil, true)
+check("and the ring's name", last:find("BoRingsSystem", 1, true) ~= nil, true)
+refuse = nil
+
+local saved = ns.data
+ns.data = { root = "A", rings = { { key = "A", name = "A", { "ring", "Nope" } } } }
+local ok, reason = ns.apply()
+check("broken data is not handed to OPie", tostring(ok) .. " " .. tostring(reason):sub(1, 25), "false the ring data is broken: ")
+check("and nothing was set", #calls, 57)
+ns.data = saved
 
 OPie.CustomRings = {}
-local ok, why = ns.apply()
-check("an OPie without the API is reported", tostring(ok) .. " " .. tostring(why), "false this OPie has no SetExternalRing")
+ok, reason = ns.apply()
+check("an OPie without the API is reported", tostring(ok) .. " " .. tostring(reason), "false this OPie has no SetExternalRing")
 
 finish()

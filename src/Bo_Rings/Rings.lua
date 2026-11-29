@@ -1,58 +1,314 @@
 -- Rings: sets up Bo's OPie rings from this repo instead of by hand, through
--- OPie's public API for rings that belong to another addon. OPie refuses to
--- overwrite a ring it saved itself, so every ring here has its own name.
+-- OPie's public API for rings that belong to another addon (SetExternalRing).
+-- OPie refuses to overwrite a ring it saved itself, so every ring here has
+-- its own name, prefixed "BoRings".
 --
--- Spike: two rings with fixed entries, to learn what OPie does with them in
--- the game: a ring nested in a ring (one set by this addon, one of OPie's own:
--- RaidSymbols), an entry hidden by a `[known:SPELLID]` condition and one
--- hidden by an unknown `{{spell:ID}}` placeholder. The
--- Bo's stuff minimap menu (or /rings) sets them again.
+-- Data.lua holds the rings. Everything OPie can decide (conditions, unknown
+-- spells) stays in the entries OPie reads. This file adds two rules of its
+-- own, decided once at login: an entry with `addon = "Name"` stays out when
+-- that addon is not loaded, one with `client = { ... }` when the game client
+-- is not listed.
+--
+-- The first part is pure (data and context in, rings out) so that
+-- tools/rings-describe.lua and the tests run it outside the game; the game's
+-- side (login, menu, slash command) is at the end.
 local _, ns = ...
 
-local OUTER, INNER = "BoRingsSpike", "BoRingsSpikeInner"
--- Where the class ring goes later; free in Forever until then.
-local HOTKEY = "CTRL-SHIFT-PADRSHOULDER"
+-- Transition key: the old saved rings still own the left shoulder. The root
+-- moves there once they are removed.
+local ROOT_HOTKEY = "CTRL-SHIFT-PADRSHOULDER"
+local NAME_PREFIX = "BoRings"
+local TOKEN_PREFIX = "Bo"
+-- Fields of an entry that are the addon's own; OPie never sees them.
+local OWN_FIELDS = { addon = true, client = true, u = true, opie = true }
 
--- The rings as OPie wants them, inner first: OPie builds a nested ring's entry
--- only from a ring it already knows. Fresh tables each time: OPie keeps and
--- changes what it is given. OPie joins the ring's `_u` and each entry's `_u`
--- into the entry's token, which has to stay the same across sessions and be
--- unique across both rings (the nested ring entries live in the outer one).
-function ns.describe()
-    return {
-        { name = INNER, desc = {
-            name = "Rings: Spike inner",
-            _u = "BoRI",
-            { "uipanel", "spellbook", _u = "spellbook" },
-            { id = "/cheer", label = "Cheer", _u = "cheer" },
-        } },
-        { name = OUTER, desc = {
-            name = "Rings: Spike",
-            hotkey = HOTKEY,
-            _u = "BoRS",
-            { "uipanel", "character", _u = "character" },
-            { id = "/dance", label = "Dance", _u = "dance" },
-            { "ring", INNER, _u = "inner" },
-            { "ring", "RaidSymbols", _u = "symbols" },
-            -- Auto Attack: every character knows it, so this one shows.
-            { id = "/say known works", label = "Known: shown", show = "[known:6603]", _u = "knownyes" },
-            { id = "/say known is broken", label = "Known: should be hidden", show = "[known:999999]", _u = "knownno" },
-            -- OPie expands {{spell:ID}} in any macro entry: the spell's name if
-            -- known, else nothing; a macro left empty is hidden, no `show` needed.
-            { id = "/cast {{spell:6603}}", label = "Placeholder: shown", _u = "phyes" },
-            { id = "/cast {{spell:999999}}", label = "Placeholder: should be hidden", _u = "phno" },
-        } },
-    }
+---------------------------------------------------------------------- pure
+
+-- The client by its interface number, the way OPie tells it apart: Forever is
+-- the range 16001..19999. Nil for any other client.
+function ns.clientOf(interface)
+    if type(interface) == "number" and interface > 16000 and interface < 20000 then
+        return "forever"
+    end
 end
 
--- Hands the rings to OPie. Returns true, or false and why not (naming the
--- ring OPie refused).
-function ns.apply()
+local function slug(text)
+    return (text:lower():gsub("[^%w]", ""))
+end
+
+-- A token part OPie can join to the ring's `_u`. It has to stay the same
+-- across sessions (OPie keeps rotation state under it), so it comes from what
+-- the entry is, not from its position.
+local function entryToken(entry)
+    if entry.u then return entry.u end
+    local kind = entry[1]
+    if kind == nil then
+        if type(entry.id) == "number" then return "s" .. entry.id end
+        return ("m" .. slug(tostring(entry.id))):sub(1, 32)
+    end
+    return (slug(tostring(kind)) .. slug(tostring(entry[2]))):sub(1, 32)
+end
+
+-- One line saying what an entry is, for the left-out list and the tool.
+function ns.entryText(entry)
+    local text
+    if entry[1] then
+        text = tostring(entry[1]) .. (entry[2] ~= nil and (" " .. tostring(entry[2])) or "")
+    elseif type(entry.id) == "number" then
+        text = "spell " .. entry.id
+    else
+        text = "macro " .. tostring(entry.id):gsub("\r?\n", " | ")
+    end
+    if entry.label then text = text .. ' "' .. entry.label .. '"' end
+    return text
+end
+
+-- Everything wrong with the data, as a list of sentences; empty when fine.
+local function validate(data)
+    local errors = {}
+    local function bad(fmt, ...) errors[#errors + 1] = string.format(fmt, ...) end
+    if type(data) ~= "table" or type(data.rings) ~= "table" or #data.rings == 0 then
+        return { "the data has no rings" }
+    end
+    local byKey = {}
+    for i, ring in ipairs(data.rings) do
+        local key = type(ring) == "table" and ring.key
+        if type(key) ~= "string" or not key:match("^%u%w*$") then
+            bad("ring #%d: `key` must be letters and digits, starting with a capital", i)
+        elseif byKey[key] then
+            bad("ring %s: the key is used twice", key)
+        else
+            byKey[key] = ring
+            if type(ring.name) ~= "string" or ring.name == "" then bad("ring %s: no `name`", key) end
+        end
+    end
+    if type(data.root) ~= "string" or not byKey[data.root] then
+        bad("the root ring %s does not exist", tostring(data.root))
+    end
+    for key, ring in pairs(byKey) do
+        local tokens = {}
+        for i, entry in ipairs(ring) do
+            local where = string.format("ring %s, entry %d", key, i)
+            if type(entry) ~= "table" then
+                bad("%s: not a table", where)
+            else
+                if entry.addon ~= nil and type(entry.addon) ~= "string" then
+                    bad("%s: `addon` must be an addon name", where)
+                end
+                if entry.client ~= nil then
+                    local ok = type(entry.client) == "table" and #entry.client > 0
+                    for _, c in ipairs(ok and entry.client or {}) do ok = ok and type(c) == "string" end
+                    if not ok then bad('%s: `client` must be a list of client names, e.g. { "forever" }', where) end
+                end
+                if entry.u ~= nil and not (type(entry.u) == "string" and entry.u:match("^[%w_=/]+$")) then
+                    bad("%s: `u` must be letters, digits, _, = or /", where)
+                end
+                if entry[1] == nil and entry.id == nil then
+                    bad("%s: neither an OPie action nor an `id`", where)
+                end
+                if entry[1] == "ring" then
+                    if type(entry[2]) ~= "string" then
+                        bad("%s: a ring entry needs the ring's key", where)
+                    elseif not entry.opie and not byKey[entry[2]] then
+                        bad("%s: nests ring %s, which does not exist", where, entry[2])
+                    end
+                end
+                local token = entryToken(entry)
+                if tokens[token] then
+                    bad("ring %s: entries %d and %d both get the token %q; give one a `u`", key, tokens[token], i, token)
+                end
+                tokens[token] = i
+            end
+        end
+    end
+    -- cycles and rings nobody reaches; only meaningful once the rings exist
+    if #errors == 0 then
+        local state, path = {}, {}
+        local function visit(key)
+            if state[key] == 2 then return end
+            if state[key] == 1 then
+                local from = 1
+                for j, k in ipairs(path) do if k == key then from = j end end
+                local loop = {}
+                for j = from, #path do loop[#loop + 1] = path[j] end
+                bad("cycle: %s -> %s", table.concat(loop, " -> "), key)
+                return
+            end
+            state[key], path[#path + 1] = 1, key
+            for _, entry in ipairs(byKey[key]) do
+                if entry[1] == "ring" and not entry.opie then visit(entry[2]) end
+            end
+            path[#path] = nil
+            state[key] = 2
+        end
+        visit(data.root)
+        for key in pairs(byKey) do
+            if not state[key] then bad("ring %s is not reachable from the root %s", key, data.root) end
+        end
+    end
+    table.sort(errors)
+    return errors
+end
+
+-- Why the addon's own rules leave an entry out, or nil. `built` has the
+-- number of entries each finished ring kept.
+local function whyLeftOut(entry, context, built)
+    if entry.client then
+        local listed = false
+        for _, c in ipairs(entry.client) do listed = listed or c == context.client end
+        if not listed then
+            return string.format("client %s is not one of %s", tostring(context.client), table.concat(entry.client, ", "))
+        end
+    end
+    if entry.addon and not (context.addons and context.addons[entry.addon]) then
+        return "addon " .. entry.addon .. " is not loaded"
+    end
+    if entry[1] == "ring" and not entry.opie and built[entry[2]] == 0 then
+        return "ring " .. entry[2] .. " has no entries left"
+    end
+end
+
+-- The addon's own rules applied to the data. Returns
+--   { rings = { { key, name, desc }, ... },   inner rings before the rings
+--                                              that nest them; empty rings
+--                                              are not in it
+--     leftOut = { { ring, index, entry, why }, ... } }
+-- or nil and a list of problems when the data is broken. Fresh tables each
+-- call: OPie keeps and changes what it is given. OPie joins a ring's `_u`
+-- and an entry's `_u` into the entry's token, so the ring part ends in "_"
+-- and the keys have none: tokens are unique across all rings.
+-- context = { client = "forever", addons = { [addonName] = true, ... } }
+function ns.plan(data, context)
+    local errors = validate(data)
+    if #errors > 0 then return nil, errors end
+    local byKey = {}
+    for _, ring in ipairs(data.rings) do byKey[ring.key] = ring end
+    local order, seen = {}, {}
+    local function visit(key)
+        if seen[key] then return end
+        seen[key] = true
+        for _, entry in ipairs(byKey[key]) do
+            if entry[1] == "ring" and not entry.opie then visit(entry[2]) end
+        end
+        order[#order + 1] = key
+    end
+    visit(data.root)
+
+    local built, leftOut, kept, descs = {}, {}, {}, {}
+    for _, key in ipairs(order) do
+        local ring = byKey[key]
+        local desc = { name = ring.name, _u = TOKEN_PREFIX .. key .. "_" }
+        if key == data.root then desc.hotkey = ROOT_HOTKEY end
+        for i, entry in ipairs(ring) do
+            local why = whyLeftOut(entry, context, built)
+            if why then
+                leftOut[#leftOut + 1] = { ring = key, index = i, entry = ns.entryText(entry), why = why }
+            else
+                local out = {}
+                for k, v in pairs(entry) do
+                    if not OWN_FIELDS[k] then out[k] = v end
+                end
+                if entry[1] == "ring" and not entry.opie then
+                    out[2] = NAME_PREFIX .. entry[2]
+                    kept[key] = kept[key] or {}
+                    kept[key][#kept[key] + 1] = entry[2]
+                end
+                out._u = entryToken(entry)
+                desc[#desc + 1] = out
+            end
+        end
+        built[key] = #desc
+        descs[key] = desc
+    end
+    -- a ring only an entry that was left out nests is not worth setting:
+    -- outer rings come before the rings they nest when the order is reversed
+    local used, rings = { [data.root] = true }, {}
+    for i = #order, 1, -1 do
+        local key = order[i]
+        if used[key] and built[key] > 0 then
+            for _, inner in ipairs(kept[key] or {}) do used[inner] = true end
+            table.insert(rings, 1, { key = key, name = NAME_PREFIX .. key, desc = descs[key] })
+        end
+    end
+    return { rings = rings, leftOut = leftOut }
+end
+
+-- Every spell ID the data names, sorted: plain spell entries and the
+-- {{spell:a/b/c}} placeholders in macros.
+function ns.spellIds(data)
+    local seen, ids = {}, {}
+    local function add(id)
+        id = tonumber(id)
+        if id and not seen[id] then seen[id], ids[#ids + 1] = true, id end
+    end
+    for _, ring in ipairs(data.rings) do
+        for _, entry in ipairs(ring) do
+            if type(entry.id) == "number" then add(entry.id) end
+            if entry[1] == "spell" then add(entry[2]) end
+            if type(entry.id) == "string" then
+                for list in entry.id:gmatch("{{spell:([%d/]+)}}") do
+                    for id in list:gmatch("%d+") do add(id) end
+                end
+            end
+        end
+    end
+    table.sort(ids)
+    return ids
+end
+
+-- The spell IDs in the data that `knows(id)` denies.
+function ns.unknownSpells(data, knows)
+    local unknown = {}
+    for _, id in ipairs(ns.spellIds(data)) do
+        if not knows(id) then unknown[#unknown + 1] = id end
+    end
+    return unknown
+end
+
+-- The left-out list as lines for the chat.
+function ns.leftOutLines(plan, unknown)
+    local lines = {}
+    if #plan.leftOut == 0 then
+        lines[1] = "Rings: nothing left out by the addon's own rules"
+    else
+        lines[1] = "Rings: left out by the addon's own rules (" .. #plan.leftOut .. ")"
+        for _, l in ipairs(plan.leftOut) do
+            lines[#lines + 1] = string.format("  %s #%d %s: %s", l.ring, l.index, l.entry, l.why)
+        end
+    end
+    lines[#lines + 1] = #unknown == 0 and "Rings: this client knows every spell ID in the data"
+        or ("Rings: spell IDs this client does not know: " .. table.concat(unknown, ", "))
+    return lines
+end
+
+------------------------------------------------------------------- the game
+
+-- What the plan needs to know about this game: the client and the loaded
+-- addons.
+function ns.context()
+    local addons = {}
+    for i = 1, C_AddOns.GetNumAddOns() do
+        local name = C_AddOns.GetAddOnInfo(i)
+        if name and C_AddOns.IsAddOnLoaded(i) then addons[name] = true end
+    end
+    return { client = ns.clientOf((select(4, GetBuildInfo()))), addons = addons }
+end
+
+local function knowsSpell(id)
+    return C_Spell.GetSpellName(id) ~= nil
+end
+
+-- Hands the rings to OPie, inner first: OPie builds a nested ring's entry
+-- only from a ring it already knows. Returns true, or false and why not
+-- (naming the ring OPie refused).
+function ns.apply(context)
     local keeper = OPie and OPie.CustomRings
     if not (keeper and keeper.SetExternalRing) then
         return false, "this OPie has no SetExternalRing"
     end
-    for _, ring in ipairs(ns.describe()) do
+    local plan, errors = ns.plan(ns.data, context or ns.context())
+    if not plan then return false, "the ring data is broken: " .. table.concat(errors or {}, "; ") end
+    for _, ring in ipairs(plan.rings) do
         local ok, err = pcall(keeper.SetExternalRing, keeper, ring.name, ring.desc)
         if not ok then return false, ring.name .. ": " .. tostring(err) end
     end
@@ -73,15 +329,33 @@ local function again()
         return
     end
     local ok, why = ns.apply()
-    report(ok, why, "spike rings set again")
+    report(ok, why, "rings set again")
+end
+
+local function showLeftOut()
+    local plan, errors = ns.plan(ns.data, ns.context())
+    if not plan then
+        print("|cffff4040Rings: the ring data is broken: " .. table.concat(errors or {}, "; ") .. "|r")
+        return
+    end
+    for _, line in ipairs(ns.leftOutLines(plan, ns.unknownSpells(ns.data, knowsSpell))) do
+        print(line)
+    end
 end
 
 -- In the Bo's stuff minimap menu (Quartermaster), so it needs no typing.
 BoStuffMenu = BoStuffMenu or {}
-table.insert(BoStuffMenu, { text = "Rings: set the spike ring again", func = again })
+table.insert(BoStuffMenu, { text = "Rings: set the rings again", func = again })
+table.insert(BoStuffMenu, { text = "Rings: what is left out", func = showLeftOut })
 
 SLASH_BORINGS1 = "/rings"
-SlashCmdList.BORINGS = again
+SlashCmdList.BORINGS = function(msg)
+    if msg and msg:lower():match("^%s*left") then
+        showLeftOut()
+    else
+        again()
+    end
+end
 
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("PLAYER_LOGIN")

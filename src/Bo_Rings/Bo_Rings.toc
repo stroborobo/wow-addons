@@ -1,10 +1,11 @@
 ## Interface: 16001
 ## Category-enUS: Bo's stuff
 ## Title: Rings
-## Notes: Sets up Bo's OPie rings from this repo instead of by hand (spike: one test ring)
+## Notes: Sets up Bo's OPie rings from this repo instead of by hand
 ## Version: 0.1
 ## Author: Bo
 ## X-License: ISC
 ## X-Website: https://github.com/stroborobo/wow-addons
 ## Dependencies: OPie
+Data.lua
 Rings.lua
