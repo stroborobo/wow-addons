@@ -36,7 +36,6 @@ ns.data = {
             { "ring", "TradeSkills", embed = false },
             { "ring", "Panels" },
             { "ring", "QuestItems", embed = false },
-            { "ring", "RaidSymbols", opie = true },   -- Target Markers
             { "ring", "Emotes", embed = false },
         },
         -- One ring per class, each embedded in the class ring and limited to
@@ -216,6 +215,7 @@ ns.data = {
             { "opie.ext", "xact" },
             { "zoneability", 0 },
             { "opie.autoquest", 1 },
+            { "ring", "RaidSymbols", opie = true },   -- Target Markers
         },
         { key = "Emotes", name = "Rings: Emotes",
             { "ring", "EmotesRest", embed = false },

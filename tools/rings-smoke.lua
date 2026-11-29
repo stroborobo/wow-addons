@@ -72,7 +72,7 @@ for _, c in ipairs(calls) do
 end
 check("inner rings are set before the rings that nest them", nestedOk, true)
 check("OPie's own Target Markers ring is nested by its own name", sawOpie, true)
-check("the root nests it", root[6][1] .. " " .. root[6][2], "ring RaidSymbols")
+check("the quest items ring nests it", byName.BoRingsQuestItems[5][1] .. " " .. byName.BoRingsQuestItems[5][2], "ring RaidSymbols")
 
 -- OPie's rule for a token: ring prefix plus entry part, letters first, valid
 -- characters; unique across all rings (the nested ring entries live in the
@@ -106,7 +106,7 @@ check("embed stays", root[3].embed, false)
 local panels = byName.BoRingsPanels
 check("the addon rule is the addon's own: OPie never sees it", panels[1].addon, nil)
 check("nor the token source", panels[1].u, nil)
-check("nor the OPie flag", root[6].opie, nil)
+check("nor the OPie flag", byName.BoRingsQuestItems[5].opie, nil)
 check("the typo is fixed", panels[4].label, "OPie Settings")
 
 -- the class ring: one embedded ring per class, each limited to its class
