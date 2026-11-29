@@ -190,6 +190,10 @@ Test commands run from the repo root in the dev shell (see Setup);
     ("Rings: ...", names `BoRings...`) to OPie at login. A ring with a
     `hotkey` in the data is bound and is a root; "Rings: Root" is bound
     to Ctrl-Shift-Left Shoulder.
+    "Rings: Class" (Ctrl-Shift-Right Shoulder) nests one ring per class
+    (Warlock, Paladin, Mage), each embedded and limited to its class, so
+    only the played class's spells show; its spell IDs are Classic IDs,
+    unverified for this client (`/rings left` lists unknown ones).
   - Open: hold the binding. `/rings left` reports what is left out; `/rings` sets
     the rings again. The left-out report lists the entries the addon's own
     rules dropped, and the spell IDs in the data this client does not know

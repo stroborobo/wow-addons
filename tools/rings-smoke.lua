@@ -40,18 +40,20 @@ assert(loadfile("src/Bo_Rings/Data.lua"))("Bo_Rings", ns)
 assert(loadfile("src/Bo_Rings/Rings.lua"))("Bo_Rings", ns)
 check("nothing is set before login", #calls, 0)
 fire("PLAYER_LOGIN")
-check("login sets every ring but the empty menu ring", #calls, 19)
+check("login sets every ring but the empty menu ring", #calls, 26)
 check("through OPie's keeper", calls[1].self, OPie.CustomRings)
 check("a quiet login", #printed, 0)
 
 local byName, index = {}, {}
 for i, c in ipairs(calls) do byName[c.name], index[c.name] = c.desc, i end
 local root = byName.BoRingsRoot
-check("the root is the last ring set", calls[#calls].name, "BoRingsRoot")
+check("the class ring is the last ring set", calls[#calls].name, "BoRingsClass")
 check("the root has its binding", root.hotkey, "CTRL-SHIFT-PADLSHOULDER")
 local hotkeys = 0
 for _, c in ipairs(calls) do if c.desc.hotkey then hotkeys = hotkeys + 1 end end
-check("only the roots are bound", hotkeys, 1)
+check("only the root and the class ring are bound", hotkeys, 2)
+check("the class ring has its own binding", byName.BoRingsClass.hotkey, "CTRL-SHIFT-PADRSHOULDER")
+check("the class ring keeps its name", byName.BoRingsClass.name, "Rings: Class")
 check("the root keeps its name", root.name, "Rings: Root")
 
 -- every nested ring of ours exists and was set before the ring that nests it;
@@ -105,15 +107,40 @@ check("nor the token source", panels[1].u, nil)
 check("nor the OPie flag", root[6].opie, nil)
 check("the typo is fixed", panels[4].label, "OPie Settings")
 
+-- the class ring: one embedded ring per class, each limited to its class
+local class = byName.BoRingsClass
+check("the class ring nests one ring per class", #class, 3)
+for i, want in ipairs({ { "Warlock", "WARLOCK", 6 }, { "Paladin", "PALADIN", 7 }, { "Mage", "MAGE", 5 } }) do
+    local e, ring = class[i], byName["BoRingsClass" .. want[1]]
+    check(want[1] .. ": nested by its own name", e[1] .. " " .. e[2], "ring BoRingsClass" .. want[1])
+    check(want[1] .. ": embedded in the class ring", e.embed, true)
+    check(want[1] .. ": limited to its class", ring.limit, want[2])
+    check(want[1] .. ": entries", #ring, want[3])
+end
+check("Warlock demons open as a sub-ring", byName.BoRingsClassWarlock[1].embed, false)
+check("a plain spell entry for the Mage", byName.BoRingsClassMage[1].id, 5504)
+check("a spell with ranks is a macro with the placeholder", byName.BoRingsClassWarlock[2].id, "/cast {{spell:6201/6202/5699/11729/11730}}")
+check("the Soulstone macro keeps its show condition", byName.BoRingsClassWarlock[3].show, "[known:693]")
+check("no [mod] condition anywhere in the class rings", (function()
+    for name, desc in pairs(byName) do
+        if name:find("^BoRingsClass") then
+            for _, e in ipairs(desc) do
+                if tostring(e.id):find("mod", 1, true) or tostring(e.show):find("mod", 1, true) then return false end
+            end
+        end
+    end
+    return true
+end)(), true)
+
 -- plan: pure, rules by context
 local data = ns.data
 local plan = ns.plan(data, { client = "forever", addons = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true } })
 check("all addons, no menu: only the empty menu ring's entry is left out", #plan.leftOut, 1)
-check("all addons, no menu: 19 rings", #plan.rings, 19)
+check("all addons, no menu: 26 rings", #plan.rings, 26)
 local menuPlan = ns.plan(data, { client = "forever", addons = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true },
     menu = { "Probe: one", "Probe: two" } })
 check("a menu of two: nothing left out", #menuPlan.leftOut, 0)
-check("a menu of two: 20 rings", #menuPlan.rings, 20)
+check("a menu of two: 27 rings", #menuPlan.rings, 27)
 local stuff
 for _, r in ipairs(menuPlan.rings) do if r.key == "BoStuff" then stuff = r.desc end end
 check("the menu ring has one entry per text", #stuff, 2)
@@ -125,7 +152,7 @@ plan = ns.plan(data, { client = "forever", addons = {} })
 check("no addons: five entries left out", #plan.leftOut, 5)
 check("the ATT ring says why", plan.leftOut[2].why, "addon AllTheThings is not loaded")
 check("no menu: the nesting entry is left out, with the reason", plan.leftOut[5].entry .. ": " .. plan.leftOut[5].why, "ring BoStuff: ring BoStuff has no entries left")
-check("no addons: the ATT sub-ring is not set", #plan.rings, 18)
+check("no addons: the ATT sub-ring is not set", #plan.rings, 25)
 local panelsDesc
 for _, r in ipairs(plan.rings) do if r.key == "Panels" then panelsDesc = r.desc end end
 check("no addons: Panels keeps only the OPie entry", #panelsDesc .. panelsDesc[1].label, "1OPie Settings")
@@ -218,13 +245,13 @@ check("exactly those", table.concat(ns.unknownSpells({ rings = { { key = "A", na
 -- menu and slash command
 check("no entry in the Bo's stuff menu", BoStuffMenu, nil)
 SlashCmdList.BORINGS("")
-check("/rings sets every ring again", #calls, 38)
-check("the root last again", calls[#calls].name, "BoRingsRoot")
+check("/rings sets every ring again", #calls, 52)
+check("the class ring last again", calls[#calls].name, "BoRingsClass")
 check("and says so", printed[#printed], "Rings: rings set again")
 
 combat = true
 SlashCmdList.BORINGS()
-check("not in combat", #calls, 38)
+check("not in combat", #calls, 52)
 combat = false
 
 printed = {}
@@ -252,7 +279,7 @@ _G.BoStuffMenu = {
 local before = #calls
 printed = {}
 SlashCmdList.BORINGS("")
-check("with a menu /rings sets 20 rings", #calls - before, 20)
+check("with a menu /rings sets 27 rings", #calls - before, 27)
 local setStuff
 for i = before + 1, #calls do if calls[i].name == "BoRingsBoStuff" then setStuff = calls[i].desc end end
 check("the menu ring is set with both entries", setStuff and #setStuff, 2)

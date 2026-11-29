@@ -185,6 +185,7 @@ function describeRing(indent, name)
     w(indent, "ring " .. name .. title .. ", " .. #ring.desc .. " entries")
     local d = indent .. "    "
     if ring.desc.hotkey then w(d, "hotkey: " .. inline(ring.desc.hotkey)) end
+    if ring.desc.limit then w(d, "limit: only for " .. inline(ring.desc.limit)) end
     for i, e in ipairs(ring.desc) do describeEntry(d, i, e) end
 end
 

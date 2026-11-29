@@ -39,6 +39,69 @@ ns.data = {
             { "ring", "RaidSymbols", opie = true },   -- Target Markers
             { "ring", "Emotes", embed = false },
         },
+        -- One ring per class, each embedded in the class ring and limited to
+        -- its class (`limit`), so only the played class's entries show. No
+        -- [mod] conditions: a pad cannot press modifiers inside a ring.
+        -- The spell IDs are Classic IDs, unverified for this client:
+        -- `/rings left` lists the ones the client does not know.
+        { key = "Class", name = "Rings: Class", hotkey = "CTRL-SHIFT-PADRSHOULDER",
+            { "ring", "ClassWarlock", embed = true },
+            { "ring", "ClassPaladin", embed = true },
+            { "ring", "ClassMage", embed = true },
+        },
+        { key = "ClassWarlock", name = "Rings: Class: Warlock", limit = "WARLOCK",
+            { "ring", "ClassWarlockDemons", embed = false },
+            { id = "/cast {{spell:6201/6202/5699/11729/11730}}" },   -- Create Healthstone
+            { id = "#mute\n/cast {{spell:693}}\n"   -- Create Soulstone, then use the best one
+                .. "/use [@healer1,help][@player] Master Soulstone\n"
+                .. "/use [@healer1,help][@player] Major Soulstone\n"
+                .. "/use [@healer1,help][@player] Greater Soulstone\n"
+                .. "/use [@healer1,help][@player] Soulstone\n"
+                .. "/use [@healer1,help][@player] Lesser Soulstone\n"
+                .. "/use [@healer1,help][@player] Minor Soulstone\n"
+                .. "#unmute", show = "[known:693]" },
+            { id = 698 },    -- Ritual of Summoning
+            { id = 126 },    -- Eye of Kilrogg
+            { id = 5697 },   -- Unending Breath
+        },
+        { key = "ClassWarlockDemons", name = "Rings: Class: Warlock: Demons",
+            { id = 688 },    -- Summon Imp
+            { id = 697 },    -- Summon Voidwalker
+            { id = 713 },    -- Summon Succubus (as the old ring had it)
+            { id = 691 },    -- Summon Felhunter
+        },
+        { key = "ClassPaladin", name = "Rings: Class: Paladin", limit = "PALADIN",
+            { id = 465 },     -- Devotion Aura
+            { id = 7294 },    -- Retribution Aura
+            { id = 19746 },   -- Concentration Aura
+            { id = 19876 },   -- Shadow Resistance Aura
+            { id = 19888 },   -- Frost Resistance Aura
+            { id = 19891 },   -- Fire Resistance Aura
+            { id = 32223 },   -- Crusader Aura
+        },
+        { key = "ClassMage", name = "Rings: Class: Mage", limit = "MAGE",
+            { id = 5504 },   -- Conjure Water
+            { id = 587 },    -- Conjure Food
+            { id = 130 },    -- Slow Fall
+            { "ring", "ClassMageTeleports", embed = false },
+            { "ring", "ClassMagePortals", embed = false },
+        },
+        { key = "ClassMageTeleports", name = "Rings: Class: Mage: Teleports",
+            { id = 3561 },   -- Teleport: Stormwind
+            { id = 3562 },   -- Teleport: Ironforge
+            { id = 3565 },   -- Teleport: Darnassus
+            { id = 3567 },   -- Teleport: Orgrimmar
+            { id = 3563 },   -- Teleport: Undercity
+            { id = 3566 },   -- Teleport: Thunder Bluff
+        },
+        { key = "ClassMagePortals", name = "Rings: Class: Mage: Portals",
+            { id = 10059 },   -- Portal: Stormwind
+            { id = 11416 },   -- Portal: Ironforge
+            { id = 11419 },   -- Portal: Darnassus
+            { id = 11417 },   -- Portal: Orgrimmar
+            { id = 11418 },   -- Portal: Undercity
+            { id = 11420 },   -- Portal: Thunder Bluff
+        },
         { key = "Util", name = "Rings: Util",
             { id = 1231411 },
             { id = 436854 },

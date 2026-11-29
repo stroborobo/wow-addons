@@ -101,6 +101,8 @@ local withMenu = run("--all-addons --menu " .. quote("Probe: one") .. " --menu "
 has(withMenu, "--menu fills the menu ring", 'ring BoRingsBoStuff "Rings: Bo\'s stuff", 2 entries')
 has(withMenu, "with a macro per text", "macro line 1: /rings menu 2")
 has(real, "the real data has one tree per bound ring", "[root] CTRL-SHIFT-PADLSHOULDER opens:")
+has(real, "and one for the class ring", "[root] CTRL-SHIFT-PADRSHOULDER opens:")
+has(real, "the class ring's rings carry their limit", 'limit: only for "WARLOCK"')
 has(real, "the real data has its root", 'ring BoRingsRoot "Rings: Root", 7 entries')
 has(real, "a texture path icon is printed as written", 'icon: Interface\\Icons\\Trade_Tailoring')
 has(real, "and Target Markers in it", "ring RaidSymbols: OPie's own ring")
