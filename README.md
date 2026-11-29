@@ -182,8 +182,9 @@ Test commands run from the repo root in the dev shell (see Setup);
   one test ring with a panel and an emote.
   - Changes on its own: adds the ring "Rings: Spike" to OPie at login, bound
     to Ctrl-Shift-Right Shoulder.
-  - Open: hold the binding; `/rings` sets the ring again with one entry more
-    or less.
+  - Open: hold the binding; "Rings: set the spike ring again" in the
+    right-click menu of the Bo's stuff minimap button (or `/rings`) sets
+    the ring again with one entry more or less.
   - Needs: OPie.
   - Test: `lua tools/rings-smoke.lua`, `tools/sim.sh --test Bo_Rings`
 - **Stay**: Blizzard windows keep their state across `/reload`, per
@@ -361,6 +362,12 @@ in the login `GetRealmName` is still empty. `BoCore.characterStore`
 (`src/Bo_Core/Store.lua`) is the pattern, including moving entries from old
 name-realm keys. Macros are written through `BoCore.ensureMacro`
 (`src/Bo_Core/Macros.lua`).
+
+Whatever Bo triggers by hand in the game (a test step, a debug action, a
+command) gets an entry in the right-click menu of the Bo's stuff minimap
+button: insert `{ text = "Addon: what it does", func = ... }` into the
+global `BoStuffMenu`. A slash command alone is not enough: on the controller
+the keyboard is out of reach.
 
 Own windows are made for the controller and look like Blizzard's:
 

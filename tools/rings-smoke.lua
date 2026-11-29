@@ -1,5 +1,6 @@
 -- Rings outside the game: at login the spike ring goes to OPie once, with a
--- binding and tokens OPie accepts; /rings sets it again with one entry more;
+-- binding and tokens OPie accepts; the minimap menu entry and /rings set it
+-- again with one entry more or less;
 -- an OPie without the API, or one that refuses, is reported, not ignored.
 -- Usage: direnv exec . lua tools/rings-smoke.lua   (exit 0 ok, 1 failed)
 local stubs = dofile("tools/stubs.lua")
@@ -43,8 +44,10 @@ end
 check("every entry has its own valid token", good, true)
 check("each call gets a fresh table", ns.describe() ~= ns.describe(), true)
 
-SlashCmdList.BORINGS()
-check("/rings sets the ring again", #calls, 2)
+check("one entry in the Bo's stuff menu", #BoStuffMenu, 1)
+check("named after the addon", BoStuffMenu[1].text, "Rings: set the spike ring again")
+BoStuffMenu[1].func()
+check("the menu entry sets the ring again", #calls, 2)
 check("with one entry more", #calls[2].desc, 3)
 check("and says so", printed[#printed], "Rings: ring set again with 3 entries")
 
@@ -52,6 +55,9 @@ combat = true
 SlashCmdList.BORINGS()
 check("not in combat", #calls, 2)
 combat = false
+SlashCmdList.BORINGS()
+check("/rings does the same", #calls, 3)
+check("back to two entries", #calls[3].desc, 2)
 
 refuse = "A ring with this name already exists and cannot be modified"
 SlashCmdList.BORINGS()

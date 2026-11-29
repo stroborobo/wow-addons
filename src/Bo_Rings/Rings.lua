@@ -4,7 +4,8 @@
 --
 -- Spike: one ring with fixed entries, to learn what OPie does with such a
 -- ring on the controller, across /reload and when it is set again after
--- login. /rings sets it again with one entry more or less.
+-- login. The Bo's stuff minimap menu (or /rings) sets it again with one
+-- entry more or less.
 local _, ns = ...
 
 local RING = "BoRingsSpike"
@@ -48,8 +49,7 @@ local function report(ok, why, done)
 end
 
 local extra = false
-SLASH_BORINGS1 = "/rings"
-SlashCmdList.BORINGS = function()
+local function again()
     if InCombatLockdown() then
         print("Rings: not in combat")
         return
@@ -58,6 +58,13 @@ SlashCmdList.BORINGS = function()
     local ok, why = ns.apply(extra)
     report(ok, why, "ring set again with " .. (extra and 3 or 2) .. " entries")
 end
+
+-- In the Bo's stuff minimap menu (Quartermaster), so it needs no typing.
+BoStuffMenu = BoStuffMenu or {}
+table.insert(BoStuffMenu, { text = "Rings: set the spike ring again", func = again })
+
+SLASH_BORINGS1 = "/rings"
+SlashCmdList.BORINGS = again
 
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("PLAYER_LOGIN")
