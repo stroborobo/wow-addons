@@ -331,6 +331,12 @@ direnv exec . tools/test.sh --sim
 It runs every `tools/*-smoke.lua` and `tools/test-*.lua` and the Reflex
 trace replay. `tools/stubs.lua` holds the WoW API stubs those tests share.
 
+Two tests check the working rules of "Working with Bo" in the source:
+`tools/test-slash-commands.lua` (rule 1: every slash command is reachable
+from the Bo's stuff menu or a ring, or says why not, or is a listed gap)
+and `tools/test-pad-word.lua` (rule 6: no "pad" for the gamepad in our own
+text).
+
 The other tools, each with usage in its header. Prefix them with
 `direnv exec .` outside the dev shell.
 
@@ -408,35 +414,6 @@ in the login `GetRealmName` is still empty. `BoCore.characterStore`
 name-realm keys. Macros are written through `BoCore.ensureMacro`
 (`src/Bo_Core/Macros.lua`).
 
-Before an agent calls or hooks a function of the game (`C_*`, a global, a
-Blizzard frame or its script), it looks the function up in Blizzard's UI
-source for that client: `.wow-ui-source` (Forever) and
-`.wow-ui-source-retail`. The generated documentation
-(`Interface/AddOns/Blizzard_APIDocumentationGenerated`) gives arguments and
-return values, Blizzard's own callers show the use. Clients differ, and
-what is remembered from another client was wrong more than once (a
-required argument, a window that does not exist here). The stub a test
-uses for such a function takes and refuses what the documentation says.
-Not found there: say so and treat the call as unverified.
-
-Before an agent claims how the client behaves, or asks Bo to test it, it
-looks in `data/client-facts.md` (measured) and `data/client-facts-read.md`
-(read or remembered). A new assumption worth keeping becomes a fact there:
-measured through `src/Bo_Probe/ClientFacts.lua`, or written down by hand
-with its source.
-
-Before an agent reads a format another addon saves (OPie's rings, a
-WeakAuras export), a tool renders it into text made for reading, and the
-agent works from that text: `tools/opie-describe.lua`,
-`tools/wa-describe.lua`. Read raw, such formats were misread again and
-again.
-
-Whatever Bo triggers by hand in the game (a test step, a debug action, a
-command) gets an entry in the right-click menu of the Bo's stuff minimap
-button: insert `{ text = "Addon: what it does", func = ... }` into the
-global `BoStuffMenu`. A slash command alone is not enough: on the controller
-the keyboard is out of reach.
-
 Own windows are made for the controller and look like Blizzard's:
 
 - Build them with `BoCore.panel` (`src/Bo_Core/Panel.lua`). It holds what a
@@ -480,14 +457,35 @@ starts; `CLAUDE.md` points here.
    (`BoStuffMenu`, shown as the ring "Rings: Bo's stuff") before anyone
    mentions it. Reports and instructions name the entry, never a slash
    command to type. An entry nobody needs any more is removed.
+   - The entry is `{ text = "Addon: what it does", func = ... }`, inserted
+     into the global `BoStuffMenu`. A slash command alone is not enough: on
+     the controller the keyboard is out of reach.
+   - `tools/test-slash-commands.lua` fails for a slash command that no menu
+     entry or ring entry reaches, unless its table names why not.
 2. **Look it up, don't guess.** Before using a function, console variable
    or event of the game, or claiming how the client behaves: Blizzard's UI
    source and the client's lists (`.wow-ui-source`, `.wow-resources`), then
    the client facts (`data/client-facts.md`, `data/client-facts-read.md`).
    Every claim says where it comes from: measured, read or remembered.
+   - Before calling or hooking a function of the game (`C_*`, a global, a
+     Blizzard frame or its script), look it up in Blizzard's UI source for
+     that client: `.wow-ui-source` (Forever) and `.wow-ui-source-retail`. The
+     generated documentation
+     (`Interface/AddOns/Blizzard_APIDocumentationGenerated`) gives arguments
+     and return values, Blizzard's own callers show the use. Clients differ,
+     and what is remembered from another client was wrong more than once (a
+     required argument, a window that does not exist here). The stub a test
+     uses for such a function takes and refuses what the documentation
+     says. Not found there: say so and treat the call as unverified.
+   - Before claiming how the client behaves, or asking Bo to test it, look
+     in `data/client-facts.md` (measured) and `data/client-facts-read.md`
+     (read or remembered).
 3. **Measure once, then know.** An assumption about the client that is
    needed more than once becomes a client fact with a probe
    (`src/Bo_Probe/ClientFacts.lua`) instead of being tested case by case.
+   - A new assumption worth keeping becomes a fact in `data/client-facts.md`
+     (measured through `src/Bo_Probe/ClientFacts.lua`) or in
+     `data/client-facts-read.md` (written down by hand with its source).
 4. **Ask Bo to test only what is worth testing.** Not what other addons
    do, not what was already checked. A test asks Bo for no more than
    playing and a reload. Nothing injects input.
@@ -499,6 +497,10 @@ starts; `CLAUDE.md` points here.
    marker that jumps between elements), Blizzard's navigation
    (`Blizzard_GamepadSmartNavigation`). Freelook: the mouse cursor is
    hidden and centred, the stick turns the camera.
+   - `tools/test-pad-word.lua` fails for "pad" meaning the gamepad in
+     README, `CLAUDE.md`, `data/*.md`, Lua comments and player-visible
+     strings and shell comments and messages; its allow list names the
+     leftovers.
 7. **One builder changes the code.** The builder is a session started in
    this repo. It works in its own worktree on a branch, runs
    `tools/test.sh --sim` and commits there only when that exits 0. The
@@ -507,6 +509,11 @@ starts; `CLAUDE.md` points here.
    symlinks, so it sees only merged work.
 8. **Nothing is pushed** unless Bo says so. The repo is public: no
    character, realm or account names and no WTF paths in committed files.
+9. **Read other addons' formats as text.** Before reading a format another
+   addon saves (OPie's rings, a WeakAuras export), a tool renders it into
+   text made for reading, and the agent works from that text:
+   `tools/opie-describe.lua`, `tools/wa-describe.lua`. Read raw, such
+   formats were misread again and again.
 
 ## Patches to other addons
 
