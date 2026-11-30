@@ -50,14 +50,20 @@ Which parts of Blizzard's gamepad navigation (SmartNavigation, GamepadMode) exis
 Does a plain, unprotected frame of the addon accept Show, Hide, SetPoint and SetSize in combat?
 
 - Stage: combat
-- Source: not measured in combat (the record says the lockdown was off; the next fight measures it)
+- Source: measured
+- Answer: `Hide.IsShown=false; Hide.blocked=0; Hide.lockdown=true; Hide=ok; SetPoint.blocked=0; SetPoint.lockdown=true; SetPoint=ok; SetSize.blocked=0; SetSize.lockdown=true; SetSize=ok; Show.IsShown=true; Show.blocked=0; Show.lockdown=true; Show=ok; inCombat=true`
+- Measured: 2026-11-30, client 1.60.1 (71139) 16001
+- Blocked events: none
 
 ## secure-button-in-combat
 
 What happens to a hidden SecureActionButtonTemplate button on Show, Hide, SetPoint and SetAttribute in combat, and when a second one is created?
 
 - Stage: combat
-- Source: not measured in combat (the record says the lockdown was off; the next fight measures it)
+- Source: measured
+- Answer: `CreateSecondButton.blocked=0; CreateSecondButton.lockdown=true; CreateSecondButton=ok; Hide.IsShown=false; Hide.blocked=1; Hide.lockdown=true; Hide=ok; SetAttribute.blocked=1; SetAttribute.lockdown=true; SetAttribute=ok; SetPoint.blocked=1; SetPoint.lockdown=true; SetPoint=ok; Show.IsShown=false; Show.blocked=1; Show.lockdown=true; Show=ok; inCombat=true`
+- Measured: 2026-11-30, client 1.60.1 (71139) 16001
+- Blocked events: `ADDON_ACTION_BLOCKED Bo_Probe UNKNOWN()`, `ADDON_ACTION_BLOCKED Bo_Probe UNKNOWN()`, `ADDON_ACTION_BLOCKED Bo_Probe UNKNOWN()`, `ADDON_ACTION_BLOCKED Bo_Probe UNKNOWN()`
 
 ## gamepad-press-seen
 
@@ -65,11 +71,11 @@ Which button name does the first gamepad press bring, and is the listener still 
 
 - Stage: press
 - Source: measured
-- Answer (out-of-combat): `button=PADDDOWN; inCombat=false; propagate=true`
+- Answer (out-of-combat): `button=PADDUP; inCombat=false; propagate=true`
 - Measured (out-of-combat): 2026-11-30, client 1.60.1 (71139) 16001
 - Blocked events (out-of-combat): none
 - Source: measured
-- Answer (in-combat): `button=PADRSHOULDER; inCombat=true; propagate=true`
+- Answer (in-combat): `button=PADRSTICK; inCombat=true; propagate=true`
 - Measured (in-combat): 2026-11-30, client 1.60.1 (71139) 16001
 - Blocked events (in-combat): none
 
@@ -79,6 +85,6 @@ What do IsGamePadFreelookEnabled answer before, right after and 0.2 s after SetG
 
 - Stage: press
 - Source: measured
-- Answer (out-of-combat): `before=true; skipped=freelook was already on (mouse cursor not shown)`
+- Answer (out-of-combat): `after200ms=true; before=false; call=ok; right=true`
 - Measured (out-of-combat): 2026-11-30, client 1.60.1 (71139) 16001
 - Blocked events (out-of-combat): none
