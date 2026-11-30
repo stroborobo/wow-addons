@@ -96,35 +96,3 @@ function ns.markSeen(seen, guid)
     seen[guid] = true
     return true
 end
-
--- Sources whose key or label contains filter (plain text, any case), most
--- attempts first; n of them at most. Items of each, most "times" first.
-function ns.top(filter, n)
-    local needle = (filter or ""):lower()
-    local list = {}
-    for key, s in pairs(db().sources) do
-        if type(s) == "table" and ((s.attempts or 0) > 0)
-            and (needle == "" or key:lower():find(needle, 1, true)
-                or tostring(s.label or ""):lower():find(needle, 1, true)) then
-            list[#list + 1] = { key = key, source = s }
-        end
-    end
-    table.sort(list, function(a, b)
-        local x, y = a.source.attempts, b.source.attempts
-        if x ~= y then return x > y end
-        return a.key < b.key
-    end)
-    while #list > n do list[#list] = nil end
-    for _, row in ipairs(list) do
-        local items = {}
-        for item, e in pairs(type(row.source.items) == "table" and row.source.items or {}) do
-            if type(e) == "table" then items[#items + 1] = { item = item, times = e.times or 0 } end
-        end
-        table.sort(items, function(a, b)
-            if a.times ~= b.times then return a.times > b.times end
-            return tostring(a.item) < tostring(b.item)
-        end)
-        row.items = items
-    end
-    return list
-end

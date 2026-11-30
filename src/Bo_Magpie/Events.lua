@@ -1,12 +1,11 @@
 -- Magpie's event wiring: turns what the game shows (finished Disenchants,
--- loot windows) into attempts for Magpie.lua, plus /magpie. All counting
+-- loot windows) into attempts for Magpie.lua. All counting
 -- lives there; this file only reads the game.
 --
 -- Mob drops count corpses with loot: a corpse without loot opens no window,
 -- so the denominator is "corpses with loot", not "kills".
 local _, ns = ...
 
-local PREFIX = "|cff88ccffMagpie:|r "
 local SPELL, ENCHANTING, WAIT = 13262, 333, 2
 local secret = issecretvalue or function() return false end
 
@@ -189,27 +188,3 @@ frame:SetScript("OnEvent", function(_, event, ...)
         end
     end
 end)
-
-local function percent(times, attempts)
-    return ("%d%%"):format(times / attempts * 100 + 0.5)
-end
-
-local function itemName(item)
-    if item == "money" then return "money" end
-    return C_Item.GetItemNameByID(item) or ("item " .. item)
-end
-
-SLASH_BOMAGPIE1 = "/magpie"
-SlashCmdList.BOMAGPIE = function(msg)
-    local filter = (msg or ""):match("^%s*(.-)%s*$")
-    local rows = ns.top(filter, filter == "" and 3 or 5)
-    if #rows == 0 then print(PREFIX .. "nothing counted yet") return end
-    for _, row in ipairs(rows) do
-        local s, parts = row.source, {}
-        for i = 1, math.min(#row.items, 4) do
-            local it = row.items[i]
-            parts[#parts + 1] = itemName(it.item) .. " " .. percent(it.times, s.attempts)
-        end
-        print(PREFIX .. s.label .. " (" .. s.attempts .. "): " .. table.concat(parts, ", "))
-    end
-end

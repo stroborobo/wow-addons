@@ -1,5 +1,5 @@
 -- Magpie offline: the counting (GUID parsing, keys, attempts, corpse dedupe,
--- skill-ups, the /magpie ranking) and its event wiring against stubbed
+-- skill-ups) and its event wiring against stubbed
 -- loot windows and a Disenchant cast.
 -- Usage: direnv exec . lua tools/magpie-smoke.lua   (exit 0 ok, 1 failed)
 local stubs = dofile("tools/stubs.lua")
@@ -56,22 +56,9 @@ check("skillup tries", tries, 2); check("skillup gains", gains, 1)
 tries, gains = BoMagpie.skillup(101, 16)
 check("skillup unknown", tries .. "/" .. gains, "0/0")
 
--- ranking
-for _ = 1, 2 do ns.record("npc:2", "npc", "Boar", "NPC 2", { [7] = 1 }) end
-ns.record("node:3", "node", "Peacebloom", "Object 3", { [8] = 1 })
-local top = ns.top("", 2)
-check("top limits", #top, 2)
-check("top first by attempts", top[1].key, "npc:1")
-check("top items first by times", top[1].items[1].item, 100)
-check("filter by label", #ns.top("peace", 5), 1)
-check("filter by key, any case", ns.top("NODE:", 5)[1].key, "node:3")
-
 -- wiring: events against stubbed game state
 local fire = stubs.frames()
 local clock = stubs.clock()
-local printed = {}
-_G.print = function(t) printed[#printed + 1] = t end
-_G.SlashCmdList = {}
 _G.NUM_BAG_SLOTS = 0
 local bags = {}
 _G.C_Container = {
@@ -180,12 +167,5 @@ fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cg", 13262)
 bags[1] = nil
 clock.advance(5)
 check("interrupted: nothing", BoMagpie.source("disenchant:q2:armor:16").attempts, 2)
-
--- /magpie
-SlashCmdList.BOMAGPIE("")
-check("slash prints sources", #printed > 0 and printed[1]:find("%(") ~= nil, true)
-printed = {}
-SlashCmdList.BOMAGPIE("wolf")
-check("slash filter", #printed, 1)
 
 finish()

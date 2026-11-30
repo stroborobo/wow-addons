@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Category-enUS: Bo's stuff
 ## Title: Magpie
-## Notes: Counts what comes out of what (disenchants, mob drops, fishing, nodes, money) across the account, so drop chances can be looked up; /magpie
+## Notes: Counts what comes out of what (disenchants, mob drops, fishing, nodes, money) across the account, so drop chances can be looked up
 ## Version: 0.1
 ## Author: Bo
 ## X-License: ISC
