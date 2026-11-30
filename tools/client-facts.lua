@@ -132,6 +132,18 @@ local function blocked(record)
     return table.concat(out, ", ")
 end
 
+-- A combat fact whose record says the client was not in combat (a lockdown
+-- or inCombat flag that is false) measured the out-of-combat case; older
+-- versions of Facts.lua stored such records as answers. Same rule as
+-- ns.answerOutOfCombat in src/Bo_Probe/Facts.lua, which now refuses them.
+local function notInCombat(def, record)
+    if def.stage ~= "combat" or type(record.answer) ~= "table" then return false end
+    for k, v in pairs(record.answer) do
+        if (k == "inCombat" or tostring(k):match("lockdown$")) and (v == false or v == "false") then return true end
+    end
+    return false
+end
+
 local answers = {} -- "id/situation" -> text, for the comparison with the old file
 local lines = {
     "# Client facts (measured)",
@@ -151,7 +163,10 @@ for _, def in ipairs(defs) do
     local any = false
     for _, situation in ipairs(def.stage == "press" and { "out-of-combat", "in-combat" } or { "" }) do
         local record = newest[def.id .. "/" .. situation]
-        if record then
+        if record and notInCombat(def, record) then
+            any = true
+            lines[#lines + 1] = "- Source: not measured in combat (the record says the lockdown was off; the next fight measures it)"
+        elseif record then
             any = true
             local tag = situation == "" and "" or (" (" .. situation .. ")")
             local text = answerText(record)
