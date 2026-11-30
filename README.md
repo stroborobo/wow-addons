@@ -220,21 +220,21 @@ Test commands run from the repo root in the dev shell (see Setup);
     its class, so only the played class's spells show; its spell IDs are
     Classic IDs, unverified for this client (the menu entry "Rings: what is
     left out" lists unknown ones).
-  - "Rings: Menu" replaces ConsolePort's main menu. It has no key of its
-    own: it is a nested ring in Root, after Panels, so the D-pad rotates it
-    while Root is held. Its entries: Collections, one state action (leave vehicle or taxi, enter
-    or leave the dungeon, leave party; only the one that fits now), Calendar,
-    and the rings Social and Legacy with one entry per tab. Guild shows only
-    in a guild.
+  - "Rings: Panels" holds the windows: the addons' (All The Things, Dungeon
+    Journal, RXP Guide, OPie Settings), then the game's own, which replace
+    ConsolePort's main menu: Collections, Calendar, and the rings Social and
+    Legacy with one entry per tab. Guild (in Social) shows only in a guild.
     `State.lua` keeps the two OPie conditions `bostate` and `boguild` current
-    from game events, through OPie's Kindred. A window opens by a secure
-    `/click` of the game's own Button, as ConsolePort does, which also works
-    in combat; the tabs of Social and Legacy are not named
+    from game events, through OPie's Kindred. "Rings: State" is embedded in
+    "Rings: Quest Items" and shows one action, the one that fits now (leave
+    vehicle or taxi, enter or leave the dungeon, leave party). A game window
+    opens by a secure `/click` of its own Button, as ConsolePort does, which
+    also works in combat; the tabs of Social and Legacy are not named
     Buttons, so those entries run Blizzard's Lua with `/run`, which the game
     refuses in combat. Left out: Character (bound directly), Player Options
-    (no ConsolePort dependency), Whisper, Quest Log, Group Finder, Game Menu. What was read, from which
-    file, and what is unmeasured: `data/client-facts-read.md`. Nothing here
-    binds Back.
+    (no ConsolePort dependency), Whisper, Quest Log, Group Finder, Game Menu.
+    What was read, from which file, and what is unmeasured:
+    `data/client-facts-read.md`. Nothing here binds Back.
   - Icons: each is a file or atlas the Forever UI code or an installed addon
     names. At login every string icon is checked with `GetFileIDFromPath` and
     `C_Texture.GetAtlasInfo`; one the client does not know gets a red chat
@@ -244,7 +244,7 @@ Test commands run from the repo root in the dev shell (see Setup);
     sets them again. The left-out report lists the entries the addon's own
     rules dropped, and the spell IDs in the data this client does not know
     at all.
-  - "Rings: Bo's stuff" (in Panels) lists the actions in `BoStuffMenu`, one
+  - "Rings: Bo's stuff" (in Util) lists the actions in `BoStuffMenu`, one
     entry each, so the controller reaches them; `/rings menu N` runs the
     N-th. The list is read when the rings are set at login: actions added
     to `BoStuffMenu` later appear after `/reload`.

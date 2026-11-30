@@ -76,7 +76,7 @@ for _, event in ipairs({
 end
 frame:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_LOGIN" and problem then
-        print("|cffff4040Rings: the menu's state entries stay hidden: " .. problem .. "|r")
+        print("|cffff4040Rings: the state ring's entries stay hidden: " .. problem .. "|r")
     end
     refresh()
 end)

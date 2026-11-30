@@ -43,7 +43,6 @@ ns.data = {
             { "ring", "Teleports" },
             { "ring", "TradeSkills", embed = false },
             { "ring", "Panels" },
-            { "ring", "Menu", icon = "UI-HUD-MicroMenu-GameMenu-Up" },
             { "ring", "QuestItems", embed = false },
             { "ring", "Emotes", embed = false },
         },
@@ -159,31 +158,10 @@ ns.data = {
         { key = "ClassPriest", name = "Rings: Class: Priest", limit = "PRIEST",
             { id = 15473 },   -- Shadowform
         },
-        -- Replaces ConsolePort's main menu. It has no key of its own: it is a
-        -- nested ring in Root (after Panels), where the D-pad rotates it.
-        -- A window opens with a secure `/click` of the game's own Button, as
-        -- ConsolePort does (also in combat). The tabs of Social and Legacy
-        -- are not named Buttons, so those entries run Blizzard's Lua with
-        -- `/run`, which the game refuses in combat; the facts, with the files
-        -- they come from, are in data/client-facts-read.md.
-        -- Icons: a file or atlas the Forever UI code names; an entry that
-        -- opens a window shows the window's icon (its micro button's atlas,
-        -- the social window's portrait), not its tab's. The login check lists
-        -- any this client does not know.
-        -- Left out: Character (bound directly), Player Options (no ConsolePort
-        -- dependency), Whisper (needs a name), Quest Log, Group Finder, Game Menu.
-        { key = "Menu", name = "Rings: Menu",
-            { id = "/click CollectionsMicroButton", label = "Collections",
-                icon = "UI-HUD-MicroMenu-Collections-Up" },
-            { "ring", "MenuState", embed = true },
-            { id = "/click GameTimeFrame", label = "Calendar",
-                icon = "ui-hud-minimap-calendar-button" },
-            { "ring", "MenuSocial", icon = "Interface\\FriendsFrame\\Battlenet-Portrait" },
-            { "ring", "MenuLegacy", icon = "UI-HUD-MicroMenu-Legacy-Up" },
-        },
-        -- One action, the one that fits now: State.lua sets `bostate`. The
-        -- vehicle and taxi button is Blizzard's own (hidden unless it applies).
-        { key = "MenuState", name = "Rings: Menu: State",
+        -- One action, the one that fits now (embedded in Quest Items):
+        -- State.lua sets `bostate`. The vehicle and taxi button is Blizzard's
+        -- own (hidden unless it applies).
+        { key = "State", name = "Rings: State",
             { id = "/click MainMenuBarVehicleLeaveButton", label = "Leave Vehicle / Taxi",
                 icon = "Interface\\Vehicles\\UI-Vehicles-Button-Exit-Up", show = "[bostate:leave]" },
             { id = "/run LFGTeleport(true)", label = "Leave Dungeon",
@@ -196,7 +174,7 @@ ns.data = {
         -- Forever's social window is Blizzard's SocialUI: its tabs are
         -- unnamed, so every tab but Friends (the QuickJoin button opens that
         -- one) goes through SocialUIControl.
-        { key = "MenuSocial", name = "Rings: Menu: Social",
+        { key = "Social", name = "Rings: Social",
             { id = "/click QuickJoinToastButton", label = "Friends", icon = "Interface\\FriendsFrame\\Battlenet-Portrait" },
             { id = "/run SocialUIControl.OpenToTab(SocialUITabType.RecentAllies)", label = "Recent Allies", u = "allies",
                 icon = "friends-icon-tab-recentallies" },
@@ -213,7 +191,7 @@ ns.data = {
         -- micro button opens the window on the page last shown (Rewards the
         -- first time) and closes it when open, so Rewards is that click; the
         -- tabs are unnamed Frames, so the other pages run Lua with `/run`.
-        { key = "MenuLegacy", name = "Rings: Menu: Legacy",
+        { key = "Legacy", name = "Rings: Legacy",
             { id = "/click LegacyMicroButton",
                 label = "Rewards", icon = "UI-HUD-MicroMenu-Legacy-Up" },
             { id = "/run ToggleLegacyChallenges()", label = "Challenges",
@@ -225,6 +203,7 @@ ns.data = {
             { id = "/fluffy pet", label = "Fluffy: pet", addon = "Bo_Fluffy",
                 icon = "Interface\\Icons\\INV_Box_PetCarrier_01" },
             { "ring", "System" },
+            { "ring", "BoStuff", icon = 4644002 },   -- inv_10_jewelcrafting3_rainbowprism_color2
         },
         { key = "System", name = "Rings: System",
             { id = "/reload", label = "Reload", icon = 6383525 },
@@ -255,6 +234,19 @@ ns.data = {
             -- other clients hide it behind [mod], which a gamepad cannot press.
             { id = "/cast {{spell:818}}", icon = "Interface\\Icons\\Spell_Fire_Fire" },     -- Basic Campfire
         },
+        -- Windows, in two groups: the addons' windows, then the game's own,
+        -- which replace ConsolePort's main menu. A game window opens with a
+        -- secure `/click` of its Button, as ConsolePort does (also in combat).
+        -- The tabs of Social and Legacy are not named Buttons, so those
+        -- entries run Blizzard's Lua with `/run`, which the game refuses in
+        -- combat; the facts, with the files they come from, are in
+        -- data/client-facts-read.md.
+        -- Icons: a file or atlas the Forever UI code names; an entry that
+        -- opens a window shows the window's icon (its micro button's atlas,
+        -- the social window's portrait), not its tab's. The login check lists
+        -- any this client does not know.
+        -- Left out: Character (bound directly), Player Options (no ConsolePort
+        -- dependency), Whisper (needs a name), Quest Log, Group Finder, Game Menu.
         { key = "Panels", name = "Rings: Panels",
             { "ring", "AllTheThings", addon = "AllTheThings" },
             { id = "/dj", label = "Dungeon Journal", icon = "Interface\\Icons\\INV_Misc_Book_09",
@@ -262,7 +254,12 @@ ns.data = {
             { id = "/rxp toggle", label = "RXP Guide", icon = "Interface\\AddOns\\RXPGuides\\Textures\\rxp_logo-64",
                 addon = "RXPGuides" },
             { id = "/opie", label = "OPie Settings", icon = 134063 },
-            { "ring", "BoStuff", icon = 4644002 },   -- inv_10_jewelcrafting3_rainbowprism_color2
+            { id = "/click CollectionsMicroButton", label = "Collections",
+                icon = "UI-HUD-MicroMenu-Collections-Up" },
+            { id = "/click GameTimeFrame", label = "Calendar",
+                icon = "ui-hud-minimap-calendar-button" },
+            { "ring", "Social", icon = "Interface\\FriendsFrame\\Battlenet-Portrait" },
+            { "ring", "Legacy", icon = "UI-HUD-MicroMenu-Legacy-Up" },
         },
         -- Entries come from the game, not from here: one per action in the
         -- "Bo's stuff" menu (see Rings.lua).
@@ -280,6 +277,7 @@ ns.data = {
             { "zoneability", 0 },
             { "opie.autoquest", 1 },
             { "ring", "RaidSymbols", opie = true },   -- Target Markers
+            { "ring", "State", embed = true },
         },
         { key = "Emotes", name = "Rings: Emotes",
             { "ring", "EmotesRest", embed = false },

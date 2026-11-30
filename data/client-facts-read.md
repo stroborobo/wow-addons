@@ -251,7 +251,7 @@ read" say what that leaves open.
 - Not measured: what these two return for a path or atlas the client lacks
   (read from OPie's use, not from a run); a numeric file ID has no check here.
 
-## Icons of the windows the menu ring opens
+## Icons of the windows the Panels ring opens
 
 - Source: read in `.wow-ui-source/Interface/AddOns/`:
   - Micro buttons take their art from `LoadMicroButtonTextures(self, name)`,
@@ -294,12 +294,3 @@ read" say what that leaves open.
     `rotationMode = "jump"` using the slice switches to the nested ring
     instead (`:589-602`).
 - Not measured: any of this in game.
-
-## The Game Menu micro button's icon
-
-- Source: read: `LoadMicroButtonTextures(self, "GameMenu")`
-  (`Blizzard_MicroMenu/Mainline/MainMenuBarMicroButtons.lua:1964`, `:1977`)
-  sets the atlas `UI-HUD-MicroMenu-GameMenu-Up`, which is in
-  `.wow-resources/Resources/AtlasInfo.lua`. The Root entry "Menu" uses it,
-  although the Game Menu itself is not an entry of that ring.
-- Not measured: how it looks in a slice.

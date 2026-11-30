@@ -1,4 +1,4 @@
--- State.lua outside the game: which state action the menu ring offers (first
+-- State.lua outside the game: which state action the state ring offers (first
 -- match wins), that the Kindred conditionals follow the game's events, and
 -- that a missing or refusing OPie is reported, not ignored.
 -- Usage: direnv exec . lua tools/rings-state-smoke.lua   (exit 0 ok, 1 failed)
