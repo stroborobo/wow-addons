@@ -375,6 +375,9 @@ local function knowsSpell(id)
 end
 
 -- A path is a file the client has, or an atlas name (OPie takes both).
+-- Caution: an atlas listed in AtlasInfo can still point to a texture file the
+-- client does not ship (it shows green in game), and GetAtlasInfo answers for
+-- it all the same. Prefer atlases and paths Blizzard's UI code itself uses.
 local function knowsIcon(icon)
     return GetFileIDFromPath(icon) ~= nil or C_Texture.GetAtlasInfo(icon) ~= nil
 end

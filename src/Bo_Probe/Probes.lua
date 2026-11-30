@@ -332,7 +332,7 @@ ns.add("record", function(log, run)
         log(part[1], ok and "done" or ("ERROR " .. tostring(err)))
     end
 end)
-ns.menu("record", "record", "CGuy_Record")   -- a record dot (atlas, AtlasInfo.lua)
+ns.menu("record", "record", "Interface\\Icons\\INV_Misc_PocketWatch_01")   -- a timed measurement (Blizzard_TimeManager.xml:56)
 
 -- Trainer: everything a class trainer offers, also what needs a higher level
 -- and what is already learned. Stored once per class in the probe's store
