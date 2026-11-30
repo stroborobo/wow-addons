@@ -98,7 +98,7 @@ do
     local game = newGame()
     local runs = { login = 0, combat = 0, setup = 0 }
     boot(game, function(ns)
-        ns.fact("a", "login", "q", function() runs.login = runs.login + 1; return { x = 1, y = "z", n = {} } end)
+        ns.fact("a", "login", "q", function() runs.login = runs.login + 1; return { x = 1, y = "z", n = {}, no = false } end)
         ns.fact("bad", "login", "q", function() error("boom") end)
         ns.fact("c", "combat", "q", function(_, prepared)
             runs.combat = runs.combat + 1
@@ -109,16 +109,21 @@ do
     local facts = BoProbeDB.facts
     check("login fact runs at login", runs.login, 1)
     check("login answer stored flat", facts.a.answer.x == 1 and facts.a.answer.y == "z" and type(facts.a.answer.n), "string")
+    check("a false answer stays a boolean", facts.a.answer.no, false)
     check("record carries the build as Probe.lua formats it", facts.a.build, "9.9.9 (123) 16001")
     check("record carries a time", type(facts.a.time), "number")
     check("a raising fact stores its error", tostring(facts.bad.error):find("boom") ~= nil, true)
     check("a raising fact stores no answer", facts.bad.answer, nil)
     check("setup ran once at login", runs.setup, 1)
     check("combat fact has not run at login", runs.combat, 0)
+    -- the client sends the event before the lockdown starts
+    game.fire("PLAYER_REGEN_DISABLED")
+    check("combat fact does not run inside the event", runs.combat, 0)
     game.inCombat = true
+    game.clock.advance(0.1)
     game.fire("PLAYER_REGEN_DISABLED")
-    game.fire("PLAYER_REGEN_DISABLED")
-    check("combat fact runs at the first PLAYER_REGEN_DISABLED, once", runs.combat, 1)
+    game.clock.advance(0.1)
+    check("combat fact runs once the lockdown is on, once", runs.combat, 1)
     check("combat fact gets the setup result", facts.c.answer, "prepared")
     check("a blocked event during the fact is attributed to it", facts.c.blocked[1], "ADDON_ACTION_BLOCKED Bo_Probe Show()")
     game.clock.advance(1) -- the record listens until the next frame
@@ -127,6 +132,56 @@ do
     check("login facts do not rerun in combat", runs.login, 1)
     check("no listener without press facts", game.listener(), nil)
     check("no character name in a record", facts.a.name == nil and facts.a.character == nil, true)
+end
+
+-- the combat stage waits for the lockdown; a refused answer stays pending ----------
+
+do
+    local game = newGame()
+    local runs, answerLockdown = 0, true
+    boot(game, function(ns)
+        ns.fact("c", "combat", "q", function()
+            runs = runs + 1
+            return { inCombat = InCombatLockdown() and true or false, ["Show.lockdown"] = answerLockdown }
+        end)
+    end)
+    local frame, retry = 0.02, 0.05
+    -- the fight ends before the lockdown was ever seen: nothing is recorded
+    game.fire("PLAYER_REGEN_DISABLED")
+    game.clock.advance(1)
+    check("no lockdown at all: the fact does not run", runs, 0)
+    check("and records nothing", BoProbeDB.facts.c, nil)
+    -- the lockdown starts a few frames after the event
+    game.fire("PLAYER_REGEN_DISABLED")
+    game.clock.advance(frame)
+    game.clock.advance(frame)
+    check("lockdown still off after two frames: still waiting", runs, 0)
+    game.inCombat = true
+    game.clock.advance(retry)
+    check("lockdown on: the next look runs the fact", runs, 1)
+    check("and its record says inCombat true", BoProbeDB.facts.c.answer.inCombat, true)
+    game.inCombat = false
+    -- an answer that says lockdown false is refused and stays pending
+    BoProbeDB.facts.c = nil
+    runs = 0
+    local game2 = newGame()
+    boot(game2, function(ns)
+        ns.fact("c", "combat", "q", function()
+            runs = runs + 1
+            return { ["Show.lockdown"] = answerLockdown }
+        end)
+    end)
+    answerLockdown = false
+    game2.inCombat = true
+    game2.fire("PLAYER_REGEN_DISABLED")
+    game2.clock.advance(frame)
+    check("a lockdown=false answer ran", runs, 1)
+    check("but is never stored", BoProbeDB.facts.c, nil)
+    answerLockdown = true
+    game2.fire("PLAYER_REGEN_DISABLED")
+    game2.clock.advance(frame)
+    check("the fact is tried again in the next fight", runs, 2)
+    check("and a lockdown=true answer is stored", BoProbeDB.facts.c.answer["Show.lockdown"], true)
 end
 
 -- a failing setup is reported, the fact does not run ----------------------------

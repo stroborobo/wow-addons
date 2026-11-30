@@ -4,7 +4,9 @@
 -- answers land in BoProbeDB.facts, and tools/client-facts.lua turns them into
 -- data/client-facts.md. Stages say when a fact runs, once per session:
 --   login   at PLAYER_LOGIN
---   combat  at the first PLAYER_REGEN_DISABLED, the next fight anyway
+--   combat  in the first fight, once InCombatLockdown() is true: the client
+--           sends PLAYER_REGEN_DISABLED before the lockdown starts, so the
+--           stage waits a few frames for it (see runCombatStage)
 --   press   on the first gamepad button the player presses anyway, once out
 --           of combat and once in combat (opts.only limits it to one)
 -- fn(record, prepared, ctx) returns the answer: a string, number or boolean,
@@ -28,6 +30,7 @@ local current        -- the record that blocked events are attributed to
 local listener       -- the frame that hears gamepad buttons
 local listenerOn = false
 local startAfterCombat, stopAfterCombat = false, false
+local combatChecking = false -- a runCombatStage chain is waiting for the lockdown
 
 function ns.fact(id, stage, question, fn, opts)
     assert(STAGES[stage], "fact " .. tostring(id) .. ": unknown stage " .. tostring(stage))
@@ -36,6 +39,19 @@ function ns.fact(id, stage, question, fn, opts)
         setup = opts and opts.setup, only = opts and opts.only,
     }
 end
+
+-- Pure: true when a combat fact's answer says it was not measured in combat
+-- (a lockdown or inCombat flag that is false). tools/client-facts.lua holds
+-- the same rule for records written before the engine refused them; those
+-- hold the text "false", because normalize used to turn false into text.
+local function outOfCombat(answer)
+    if type(answer) ~= "table" then return false end
+    for k, v in pairs(answer) do
+        if (k == "inCombat" or tostring(k):match("lockdown$")) and (v == false or v == "false") then return true end
+    end
+    return false
+end
+ns.answerOutOfCombat = outOfCombat
 
 -- Pure: what a fact may store. Scalars stay, a table is copied flat, the
 -- rest becomes text, so SavedVariables holds nothing that cannot be read back.
@@ -46,7 +62,8 @@ local function normalize(answer)
     local flat = {}
     for k, v in pairs(answer) do
         local vk = type(v)
-        flat[tostring(k)] = (vk == "string" or vk == "number" or vk == "boolean") and v or tostring(v)
+        -- not "cond and v or ...": that turns false into the text "false"
+        if vk == "string" or vk == "number" or vk == "boolean" then flat[tostring(k)] = v else flat[tostring(k)] = tostring(v) end
     end
     return flat
 end
@@ -111,9 +128,16 @@ local function execute(def, situation, extra)
     elseif result ~= nil then
         ctx.set(result)
     end
+    -- Invalid stays invalid: an answer that says it was not measured in combat
+    -- is never kept, and the fact stays pending for the next fight.
+    if def.stage == "combat" and outOfCombat(record.answer) then
+        release(record)
+        return false
+    end
     save(def, situation, record)
     done[key(def, situation)] = true
     release(record)
+    return true
 end
 
 -- A fact that cannot run at all still leaves its reason as the answer.
@@ -254,6 +278,26 @@ table.insert(BoStuffMenu, {
 
 -- Stages -------------------------------------------------------------------
 
+-- PLAYER_REGEN_DISABLED arrives before InCombatLockdown() is true (measured
+-- 30 November: every step of the first combat facts said lockdown false). So
+-- the stage looks on the next frame and then every COMBAT_RETRY seconds, and
+-- runs only while the lockdown is on; after COMBAT_TRIES looks without it
+-- (the fight ended) it gives up and the facts stay pending for the next fight.
+local COMBAT_TRIES, COMBAT_RETRY = 5, 0.05
+
+local function runCombatStage(tries)
+    C_Timer.After(tries == 1 and 0 or COMBAT_RETRY, function()
+        if InCombatLockdown() then
+            combatChecking = false
+            for _, item in ipairs(pending("combat")) do execute(item.def, item.situation) end
+        elseif tries < COMBAT_TRIES then
+            runCombatStage(tries + 1)
+        else
+            combatChecking = false
+        end
+    end)
+end
+
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:SetScript("OnEvent", function(self, event, ...)
@@ -273,8 +317,10 @@ frame:SetScript("OnEvent", function(self, event, ...)
         for _, item in ipairs(pending("login")) do execute(item.def, item.situation) end
         if not BoProbeDB.factsOff then startListener() end
     elseif event == "PLAYER_REGEN_DISABLED" then
-        for _, item in ipairs(pending("combat")) do execute(item.def, item.situation) end
-        self:UnregisterEvent("PLAYER_REGEN_DISABLED")
+        if not combatChecking and #pending("combat") > 0 then
+            combatChecking = true
+            runCombatStage(1)
+        end
     elseif event == "PLAYER_REGEN_ENABLED" then
         if stopAfterCombat then stopListener() end
         if startAfterCombat and not BoProbeDB.factsOff then startListener() end
