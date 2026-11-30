@@ -136,9 +136,13 @@ Test commands run from the repo root in the dev shell (see Setup);
     such an entry.
   - Client facts: assumptions about the client, measured once in the game
     with no work for the player (`src/Bo_Probe/ClientFacts.lua`, engine
-    `Facts.lua`). Login facts run at login, combat facts at the first fight
-    of a session, press facts on the first gamepad press out of combat and
-    the first in combat. The package never injects input; it only listens to
+    `Facts.lua`). A fact is measured once per client build: one whose saved
+    answer (no error, a real combat answer for a combat fact) carries the
+    current build does not run again, so a fight after a reload provokes no
+    blocked actions; a new build, a missing record or an error makes it
+    pending. A pending login fact runs at login, a combat fact at the next
+    fight, a press fact on the first gamepad press out of combat and the
+    first in combat. The package never injects input; it only listens to
     what you press anyway. The Bo's stuff menu entry "Probe: facts listener on/off"
     turns the listener off at once (remembered across reloads) and back on. After a `/reload`,
     `lua tools/client-facts.lua` writes the answers to `data/client-facts.md`

@@ -2,7 +2,12 @@
 -- the game with as little work for the player as possible. A fact is
 -- ns.fact(id, stage, question, fn, opts); ClientFacts.lua lists them, the
 -- answers land in BoProbeDB.facts, and tools/client-facts.lua turns them into
--- data/client-facts.md. Stages say when a fact runs, once per session:
+-- data/client-facts.md. A fact is measured once per client build: at login,
+-- every fact (per situation) whose saved record has an answer, no error, is
+-- no refused combat answer and carries the current build (GetBuildInfo) is
+-- done and never runs again; a new build, a missing record or an error makes
+-- it pending. With nothing pending no listener is made. Stages say when a
+-- pending fact runs, once per session:
 --   login   at PLAYER_LOGIN
 --   combat  in the first fight, once InCombatLockdown() is true: the client
 --           sends PLAYER_REGEN_DISABLED before the lockdown starts, so the
@@ -150,6 +155,26 @@ local function fail(def, why)
     end
 end
 
+-- Pure: a saved record that settles its fact for this client build.
+local function measured(def, record, build)
+    return type(record) == "table" and record.build == build
+        and record.answer ~= nil and record.error == nil
+        and not (def.stage == "combat" and outOfCombat(record.answer))
+end
+
+-- Marks every fact measured on this build as done (see the header).
+local function markMeasured()
+    local build = ns.buildString()
+    for _, def in ipairs(defs) do
+        local record = BoProbeDB.facts[def.id]
+        for _, situation in ipairs(situations(def)) do
+            local saved = record
+            if def.stage == "press" then saved = type(record) == "table" and not record.time and record[situation] or nil end
+            if measured(def, saved, build) then done[key(def, situation)] = true end
+        end
+    end
+end
+
 local function pending(stage, situation)
     local list = {}
     for _, def in ipairs(defs) do
@@ -160,6 +185,14 @@ local function pending(stage, situation)
                 end
             end
         end
+    end
+    return list
+end
+
+local function pendingOf(def)
+    local list = {}
+    for _, s in ipairs(situations(def)) do
+        if not done[key(def, s)] then list[#list + 1] = s end
     end
     return list
 end
@@ -308,8 +341,10 @@ frame:SetScript("OnEvent", function(self, event, ...)
         self:RegisterEvent("PLAYER_REGEN_DISABLED")
         self:RegisterEvent("PLAYER_REGEN_ENABLED")
         for _, blocked in ipairs(BLOCKED) do self:RegisterEvent(blocked) end
+        markMeasured()
         for _, def in ipairs(defs) do
-            if def.setup then
+            -- nothing to prepare for a fact that is already measured
+            if def.setup and #pendingOf(def) > 0 then
                 local ok, result = pcall(def.setup)
                 if ok then prepared[def.id] = result else fail(def, "setup failed: " .. tostring(result)) end
             end

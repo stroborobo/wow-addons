@@ -184,6 +184,62 @@ do
     check("and a lockdown=true answer is stored", BoProbeDB.facts.c.answer["Show.lockdown"], true)
 end
 
+-- a fact measured on this build is not run again; another build runs it ---------
+
+do
+    local runs = { login = 0, combat = 0, press = 0, setup = 0 }
+    local function define(ns)
+        ns.fact("l", "login", "q", function() runs.login = runs.login + 1; return "ok" end)
+        ns.fact("c", "combat", "q", function() runs.combat = runs.combat + 1; return { inCombat = true } end,
+            { setup = function() runs.setup = runs.setup + 1 end })
+        ns.fact("p", "press", "q", function() runs.press = runs.press + 1; return "ok" end, { only = OUT })
+    end
+    local game = newGame()
+    boot(game, define)
+    game.press("PAD1")
+    game.inCombat = true
+    game.fire("PLAYER_REGEN_DISABLED")
+    game.clock.advance(0.1)
+    check("first build: every fact ran once", runs.login .. runs.combat .. runs.press, "111")
+    -- reload on the same build
+    local db = BoProbeDB
+    game = newGame()
+    boot(game, define, db)
+    game.press("PAD1")
+    game.inCombat = true
+    game.fire("PLAYER_REGEN_DISABLED")
+    game.clock.advance(0.1)
+    check("same build: nothing runs again", runs.login .. runs.combat .. runs.press, "111")
+    check("same build: no setup for a measured fact", runs.setup, 1)
+    check("same build: nothing pending, no listener", game.listener(), nil)
+    -- a client patch
+    _G.GetBuildInfo = function() return "9.9.10", "124", "x", 16001 end
+    game = newGame()
+    _G.GetBuildInfo = function() return "9.9.10", "124", "x", 16001 end
+    boot(game, define, db)
+    game.press("PAD1")
+    game.inCombat = true
+    game.fire("PLAYER_REGEN_DISABLED")
+    game.clock.advance(0.1)
+    check("new build: every fact runs again", runs.login .. runs.combat .. runs.press, "222")
+    check("new build: the record carries the new build", db.facts.l.build, "9.9.10 (124) 16001")
+    -- an error, or a refused combat answer, stays pending on the same build
+    db.facts.l.answer, db.facts.l.error = nil, "boom"
+    game = newGame()
+    _G.GetBuildInfo = function() return "9.9.10", "124", "x", 16001 end
+    boot(game, define, db)
+    check("an error record runs again", runs.login, 3)
+    db.facts.c.answer = { inCombat = false }
+    game = newGame()
+    _G.GetBuildInfo = function() return "9.9.10", "124", "x", 16001 end
+    boot(game, define, db)
+    game.inCombat = true
+    game.fire("PLAYER_REGEN_DISABLED")
+    game.clock.advance(0.1)
+    check("an out-of-combat answer to a combat fact runs again", runs.combat, 3)
+    _G.GetBuildInfo = function() return "9.9.9", "123", "x", 16001 end
+end
+
 -- a failing setup is reported, the fact does not run ----------------------------
 
 do
