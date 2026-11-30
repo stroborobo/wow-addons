@@ -546,7 +546,7 @@ local function update(byHand)
     end
     pending = false
     manual = false
-    if not BoCore.macrosLoaded() then
+    if not ns.macrosLoadedOrRetry(function() if ns.enabled() then update() end end) then
         pending = true
         return
     end
@@ -656,7 +656,7 @@ local function onAura()
 end
 
 frame:SetScript("OnEvent", function(_, event)
-    if not ns.enabled() then return end -- Quartermaster.lua; /qm still updates by hand
+    if not ns.enabled() then return end -- Quartermaster.lua
     if event == "PLAYER_REGEN_ENABLED" then
         if pending then queue() end
     elseif event == "UNIT_AURA" then

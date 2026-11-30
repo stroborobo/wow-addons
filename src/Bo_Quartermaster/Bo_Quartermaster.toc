@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Category-enUS: Bo's stuff
 ## Title: Quartermaster
-## Notes: One macro per class spell (highest rank, /startattack by rule), created once the character knows the spell, plus Bo's other macros (fixed bodies) and consumable macros (0C ...) with the best items in the bags; /qm
+## Notes: One macro per class spell (highest rank, /startattack by rule), created once the character knows the spell, plus Bo's other macros (fixed bodies) and consumable macros (0C ...) with the best items in the bags
 ## Version: 0.1
 ## Author: Bo
 ## X-License: ISC

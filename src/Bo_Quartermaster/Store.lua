@@ -11,6 +11,27 @@ function ns.characterStore(section)
     return BoCore.characterStore(BoQuartermasterDB, section)
 end
 
+-- The client loads the macro list some time after login, and a pass that
+-- finds it empty would create duplicates. Returns true when the macros are
+-- loaded; otherwise `retry` runs again in RETRY_EVERY seconds, RETRIES times,
+-- then one red line says nothing was done (nothing else retries it).
+local RETRIES, RETRY_EVERY = 15, 2
+local tries = 0
+
+function ns.macrosLoadedOrRetry(retry)
+    if BoCore.macrosLoaded() then
+        tries = 0
+        return true
+    end
+    tries = tries + 1
+    if tries < RETRIES then
+        C_Timer.After(RETRY_EVERY, retry)
+    elseif tries == RETRIES then
+        print("|cff88ccffQuartermaster:|r |cffff6666the client never loaded the macros, nothing done|r; /reload tries again")
+    end
+    return false
+end
+
 -- The macro window saves its text on close and reloads on UPDATE_MACROS, so a
 -- macro written while it is open replaces unsaved text. BoCore.ensureMacro
 -- leaves that to the caller; every writer here asks first. While the window

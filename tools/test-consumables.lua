@@ -297,6 +297,18 @@ loaded = false; macros = {}; ns.updateConsumables()
 check_("macros not loaded: nothing written", next(macros), nil)
 loaded = true; fire("PLAYER_REGEN_ENABLED"); clock.advance(2)
 check_("pending: the next regen pass writes", macros["0C Food"] ~= nil, true)
+loaded = false; macros = {}; ns.updateConsumables()
+loaded = true; clock.advance(2)
+check_("macros load a moment later: the retry writes", macros["0C Food"] ~= nil, true)
+loaded = false; macros = {}; printed = {}
+ns.updateConsumables()
+clock.advance(60)
+local never = 0
+for _, line in ipairs(printed) do if line:find("never loaded the macros", 1, true) then never = never + 1 end end
+check_("macros never load: one loud line, no endless retry", never, 1)
+check_("and nothing written", next(macros), nil)
+loaded = true; ns.updateConsumables()
+check_("a later pass works again", macros["0C Food"] ~= nil, true)
 BoCore.macrosLoaded = realMacrosLoaded
 
 -- Q2: no free slot: one line per name, printed once per session

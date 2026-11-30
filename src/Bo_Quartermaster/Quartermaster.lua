@@ -37,22 +37,19 @@ end
 
 ns.knownSpells = knownSpells -- the consumable macros offer conjure spells
 
--- Off on the options page: no automatic rewrites; /qm still runs by hand.
+-- Off on the options page: no automatic rewrites at all.
 function ns.enabled()
     return not BoQuartermasterDB or BoQuartermasterDB.enabled ~= false
 end
 
-local handRun = false -- a by-hand sync waits for the macro window: stays verbose
-local resumeSync -- below
+local sync -- below
 
-local function sync(verbose)
+local function resumeSync() sync() end
+
+function sync()
     if not ready then return end
-    if not verbose and not ns.enabled() then return end
-    if ns.deferWhileMacroWindowOpen(resumeSync) then
-        handRun = handRun or verbose == true
-        if verbose then print(PREFIX .. "macro window open, nothing done yet; runs when it closes") end
-        return
-    end
+    if not ns.enabled() then return end
+    if ns.deferWhileMacroWindowOpen(resumeSync) then return end
     if InCombatLockdown() then
         pending = true
         return
@@ -60,10 +57,7 @@ local function sync(verbose)
     pending = false
     -- Before the client has loaded the macros, every lookup misses and we
     -- would create duplicates.
-    if not BoCore.macrosLoaded() then
-        print(PREFIX .. "macros not loaded yet, nothing done; /qm retries")
-        return
-    end
+    if not ns.macrosLoadedOrRetry(resumeSync) then return end
     local known = knownSpells()
     local created, updated, full = {}, {}, {}
     local function write(name, body, icon, perCharacter)
@@ -79,9 +73,7 @@ local function sync(verbose)
             full[#full + 1] = name
         end
     end
-    local managed = {}
     for _, m in ipairs(ns.macros[CLASS] or {}) do
-        managed[m.spell] = true
         if known[m.spell] then
             write(m.name, m.body, ICON, m.level > ACCOUNT_UP_TO_LEVEL)
         end
@@ -97,26 +89,9 @@ local function sync(verbose)
     if #updated > 0 then print(PREFIX .. "updated " .. table.concat(updated, ", ")) end
     local unsaid = {}
     for _, name in ipairs(full) do
-        -- asked by hand (/qm): say it every time
-        if ns.firstNoRoom(name) or verbose then unsaid[#unsaid + 1] = name end
+        if ns.firstNoRoom(name) then unsaid[#unsaid + 1] = name end
     end
     if #unsaid > 0 then print(PREFIX .. "|cffff6666no room for|r " .. table.concat(unsaid, ", ")) end
-    if verbose then
-        -- Class spells the data doesn't know: new in Forever, or decided
-        -- against (spells on others, self-replacing, non-attack abilities).
-        local other = {}
-        for name, line in pairs(known) do
-            if line > 1 and not managed[name] then other[#other + 1] = name end
-        end
-        table.sort(other)
-        print(PREFIX .. #created + #updated .. " changed; not in the data: " .. table.concat(other, ", "))
-    end
-end
-
-function resumeSync()
-    local verbose = handRun
-    handRun = false
-    sync(verbose)
 end
 
 -- SPELLS_CHANGED fires in bursts; one sync a second later covers a burst.
@@ -129,17 +104,10 @@ local function queue()
     end)
 end
 
-local function runByHand()
-    ready = true
-    sync(true)
-    ns.updateConsumables()
-end
-
 -- Minimap button: click opens Options → AddOns → Bo's stuff, the settings
 -- of all of Bo's addons; drag moves it along the rim (angle saved per
 -- account). It lives here only because Quartermaster had it first. Macros
--- update on their own; /qm is left for the rare case the client hadn't
--- loaded them at login. Textures
+-- update on their own. Textures
 -- are the ones LibDBIcon uses for the round look.
 -- Right click opens a menu of actions Bo's other addons put into the global
 -- BoStuffMenu ({ text = ..., func = ... } each), so a command needs no
@@ -314,7 +282,7 @@ frame:SetScript("OnEvent", function(_, event, isLogin, isReload)
             local enabled = BoCore.booleanSetting(category, "BoQuartermaster_enabled", "enabled",
                 BoQuartermasterDB, "Update macros automatically", true)
             Settings.CreateCheckbox(category, enabled,
-                "Off: Quartermaster no longer changes macros on its own; /qm still updates them by hand.")
+                "Off: Quartermaster no longer changes macros.")
         end
     elseif event == "PLAYER_ENTERING_WORLD" then
         if not (isLogin or isReload) then return end
@@ -328,7 +296,3 @@ frame:SetScript("OnEvent", function(_, event, isLogin, isReload)
         queue()
     end
 end)
-
-SLASH_BOQUARTERMASTER1 = "/qm"
-SLASH_BOQUARTERMASTER2 = "/quartermaster"
-SlashCmdList.BOQUARTERMASTER = runByHand
