@@ -350,48 +350,6 @@ do
     check("facts do not run in Retail", BoProbeDB.facts, nil)
 end
 
--- the temporary buff-consolidate menu entry ---------------------------------------
-
-do
-    local function entry()
-        for _, item in ipairs(BoStuffMenu) do
-            if item.text == "Buffs: consolidate on/off" then return item end
-        end
-    end
-    local cvars = { consolidateBuffs = "0" }
-    local failSet
-    _G.C_CVar = {
-        GetCVar = function(n) return cvars[n] end,
-        SetCVar = function(n, v)
-            if failSet then error("invalid cvar") end
-            cvars[n] = v
-            return true
-        end,
-    }
-    local game = newGame()
-    _G.BoStuffMenu = nil
-    boot(game, function() end)
-    check("the entry is in the Bo's stuff menu", entry() ~= nil, true)
-    entry().func()
-    check("it turns the CVar on", cvars.consolidateBuffs, "1")
-    check("and says so in one line", game.said[#game.said]:find("consolidateBuffs is now 1 (was 0)", 1, true) ~= nil, true)
-    entry().func()
-    check("the next press turns it off", cvars.consolidateBuffs, "0")
-    failSet = true
-    local before = #game.said
-    entry().func()
-    check("a refused SetCVar is reported, not raised",
-        #game.said == before + 1 and game.said[#game.said]:find("failed: ", 1, true) ~= nil, true)
-    failSet = nil
-    cvars.consolidateBuffs = nil
-    before = #game.said
-    entry().func()
-    check("a missing CVar is said loudly and nothing is set", #game.said == before + 1
-        and game.said[#game.said]:find("does not exist in this client", 1, true) ~= nil
-        and cvars.consolidateBuffs == nil, true)
-    _G.C_CVar, _G.BoStuffMenu = nil, nil
-end
-
 -- the real list loads and registers ------------------------------------------------
 
 do

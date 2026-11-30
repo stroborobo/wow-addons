@@ -324,3 +324,19 @@ read" say what that leaves open.
     `rotationMode = "jump"` using the slice switches to the nested ring
     instead (`:589-602`).
 - Not measured: any of this in game.
+
+## `consolidateBuffs` does not exist in Forever, so Blizzard's "always collapsed" buff frame is unreachable
+
+- Observed (Bo, in game, Forever 1.60.1 (71139), 2026-12-01): a menu entry
+  that read the CVar printed that `consolidateBuffs` does not exist in this
+  client (`C_CVar.GetCVar` returned nil).
+- Read: the client's CVar list `.wow-resources/Resources/CVars.lua` has
+  `collapseExpandBuffs` (`:557`) and no `consolidateBuffs`.
+- Read: Forever's `Blizzard_BuffFrame/BuffFrame.lua` still reads it:
+  `CVarCallbackRegistry:SetCVarCachable` (`:10`), `IsExpanded()` returning
+  false while it is on (`:693`), `CollapseAndExpandButtonMixin:IsEnabled()`
+  (`:1462`), `ConsolidatedBuffsMixin:IsEnabled()` (`:1609`).
+- Read, so: with the CVar missing, that "always collapsed" path cannot be
+  switched on; the buff frame starts expanded on every load
+  (`self.isExpanded = true`, `:523`). Setting the CVar is no way to a
+  collapsed buff frame in Forever.

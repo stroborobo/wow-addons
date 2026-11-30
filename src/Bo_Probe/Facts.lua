@@ -309,32 +309,6 @@ table.insert(BoStuffMenu, {
     end,
 })
 
--- TEMPORARY, goes once Bo has looked at it (README, Working with Bo, rule 1).
--- Blizzard's own "always collapsed" buff frame: BuffFrame.lua reads the CVar
--- `consolidateBuffs` and collapses itself, no addon code touching BuffFrame.
--- The CVar is not in the client's CVar list (.wow-resources), so it may not
--- exist in Forever: say so loudly instead of doing nothing.
-local CONSOLIDATE = "consolidateBuffs"
-table.insert(BoStuffMenu, {
-    text = "Buffs: consolidate on/off",
-    func = function()
-        local was = C_CVar.GetCVar(CONSOLIDATE)
-        if was == nil then
-            print("|cffff4040Probe|r buffs: the CVar " .. CONSOLIDATE
-                .. " does not exist in this client; nothing changed")
-            return
-        end
-        local to = was == "1" and "0" or "1"
-        -- SetCVar refuses an invalid, read-only or secure CVar by raising an error
-        local ok, err = pcall(C_CVar.SetCVar, CONSOLIDATE, to)
-        if not ok then
-            print("|cffff4040Probe|r buffs: SetCVar " .. CONSOLIDATE .. " failed: " .. tostring(err))
-            return
-        end
-        say(CONSOLIDATE .. " is now " .. tostring(C_CVar.GetCVar(CONSOLIDATE)) .. " (was " .. was .. ")")
-    end,
-})
-
 -- Stages -------------------------------------------------------------------
 
 -- PLAYER_REGEN_DISABLED arrives before InCombatLockdown() is true (measured

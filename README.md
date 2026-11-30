@@ -308,6 +308,8 @@ Test commands run from the repo root in the dev shell (see Setup);
   Broken since the 12.x secret value and taint changes; Classic has no
   collapse button.
   - Changes on its own: collapses the buff frame on every loading screen.
+  - The CVar route is closed in Forever: `consolidateBuffs` does not exist
+    there (`data/client-facts-read.md`, "`consolidateBuffs` does not exist").
 
 ## Setup
 
