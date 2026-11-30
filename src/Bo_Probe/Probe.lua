@@ -41,6 +41,7 @@ local probes = {}
 -- A probe runs in Retail only with opts.retail: the Forever probes there broke
 -- Blizzard's own UI (Text to Speech, Cooldown Viewer: "attempt to call a nil
 -- value" by the thousand, gone with Probe off; which probe was never isolated).
+-- Today only perf and taintlog set it.
 function ns.add(name, fn, opts)
     probes[#probes + 1] = { name = name, fn = fn, retail = opts and opts.retail or false }
 end

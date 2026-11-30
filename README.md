@@ -128,6 +128,8 @@ Test commands run from the repo root in the dev shell (see Setup);
     game untouched, until the first press out of combat and the first in
     combat are recorded (then it stops); on the first gamepad press of a
     session, out of combat, it hides the mouse cursor (freelook on).
+    In Retail only the probes `perf` and `taintlog` run (the Forever ones
+    broke Blizzard's own UI there).
   - Open: the probes run at login by themselves; `record` (the client's
     answers for the simulator shim, about 0.75 MB) runs only from the
     Bo's stuff menu entry "Probe: record". Probes listed with `ns.menu` get
