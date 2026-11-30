@@ -147,7 +147,7 @@ check("unlisted green armour offered", shape():match("600:other@8") ~= nil, true
 check("trade goods not offered", shape():match("700") == nil, true)
 bags[0][8], bags[0][3] = nil, nil
 
-SlashCmdList.BOZAP("forget 1")
+ns.forgetDisenchant(100)
 check("forget the first entry", BoZapDB.list[100], nil)
 
 -- An item the item cache doesn't know yet is protected by its name from the

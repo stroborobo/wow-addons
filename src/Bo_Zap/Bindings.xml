@@ -1,0 +1,5 @@
+<Bindings>
+	<Binding name="BOZAP_TOGGLE" category="Zap">
+		SlashCmdList.BOZAP()
+	</Binding>
+</Bindings>

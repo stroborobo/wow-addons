@@ -671,6 +671,7 @@ local window = BoCore.panel({
 
 -- Without Enchanting there is nothing to disenchant with; the macro isn't
 -- written then either (Zap.lua).
+BINDING_NAME_BOZAP_TOGGLE = "Open or close Zap"
 function ns.toggleDisenchantWindow()
     if not IsPlayerSpell(SPELL) then
         print(PREFIX .. "needs Enchanting")

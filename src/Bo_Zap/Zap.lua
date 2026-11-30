@@ -11,8 +11,8 @@
 --   - Only bag items: the target is bag and slot, never an equipped item.
 -- The macro "0P Disenchant" only opens the window (/zap); the addon
 -- rewrites any other text in it, so a macro from an older version follows.
--- /zap opens the window, /zap list prints the list, /zap forget <number>
--- takes one off, /zap clear empties it.
+-- /zap and the key binding BOZAP_TOGGLE (Bindings.xml) open and close the
+-- window; the list is edited there.
 --
 -- Verified in the game: a Disenchant onto bag and slot takes that item,
 -- and the item a cast took is the one whose count went down between its
@@ -340,36 +340,10 @@ frame:SetScript("OnEvent", function(_, event, _, _, spellID)
     end
 end)
 
-local function sorted()
-    local ids = {}
-    for id in pairs(list()) do ids[#ids + 1] = id end
-    table.sort(ids)
-    return ids
-end
-
 SLASH_BOZAP1 = "/zap"
-SlashCmdList.BOZAP = function(msg)
-    local cmd, arg = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
-    local ids = sorted()
-    if cmd == "forget" then
-        local id = ids[tonumber(arg) or 0]
-        if not id then print(PREFIX .. "/zap forget <number from /zap>") return end
-        list()[id] = nil
-        print(PREFIX .. "disenchant list: - " .. (C_Item.GetItemNameByID(id) or id))
-    elseif cmd == "clear" then
-        ns.db().list = {}
-        print(PREFIX .. "disenchant list emptied")
-    elseif cmd == "" and ns.toggleDisenchantWindow then
-        ns.toggleDisenchantWindow()
-        return
-    else
-        if #ids == 0 then print(PREFIX .. "disenchant list is empty") end
-        for i, id in ipairs(ids) do print(PREFIX .. i .. ". " .. (C_Item.GetItemNameByID(id) or id)) end
-        return
-    end
-    update()
+SlashCmdList.BOZAP = function()
+    if ns.toggleDisenchantWindow then ns.toggleDisenchantWindow() end
 end
-
 
 ns.disenchantRows = rows
 ns.updateDisenchant = update

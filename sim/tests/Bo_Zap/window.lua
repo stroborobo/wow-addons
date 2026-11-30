@@ -267,7 +267,9 @@ test("forgetting by the X removes the row", function()
 end)
 
 test("nothing ready: the card disenchants by hand", function()
-    SlashCmdList.BOZAP("clear") -- empties the list and updates the window
+    BoZapDB.list = {}
+    frame():Hide()
+    SlashCmdList.BOZAP("") -- opens again: the list is read anew
     flush()
     local f = frame()
     assertEquals(nil, f.card.row)
