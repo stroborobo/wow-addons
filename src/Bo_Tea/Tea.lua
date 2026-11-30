@@ -5,8 +5,8 @@
 --     and an icon for players the game marks as newcomers
 --   - shift-click a chat tab: its text in a window to copy from
 --   - no minimize button on windows pulled out of the dock
---   - after /reload the chat comes back, without markers, each line with
---     its own time; talk older than 15 minutes stays out, and so do the
+--   - after /reload the chat comes back, before the lines this load printed
+--     already, without markers, each line with its own time; talk older than 15 minutes stays out, and so do the
 --     intro lines that every load prints again (see save)
 -- While BasicChatMods is loaded Tea stays off and says so: both rewriting
 -- the same lines would put two levels in front of a name.
@@ -209,15 +209,8 @@ local function rewrite(text, newcomer)
     return playerLevels(shortChannels(text:sub(1, stop)), newcomer) .. text:sub(stop + 1)
 end
 
-local restoring -- the time a restored line is from (GetTime() scale), while restoring
-
 local function onPush(_, entry)
     if type(entry) ~= "table" then return end
-    if restoring then
-        entry.timestamp = restoring -- fades by its own age
-        entry.teaRestored = true    -- not an intro line of this load
-        return
-    end
     local text = entry.message
     if type(text) ~= "string" or issecret(text) then return end
     local flag = senderFlag(entry.extraData)
@@ -359,6 +352,9 @@ local function save()
     chatDB.intro = intro
 end
 
+-- Restored lines go to the old end of the window (BackFillMessage), so they
+-- sit before every line this load printed already. They skip onPush: save()
+-- stored the text after the rewrite, so it is final.
 local function restore()
     local saved = chatDB.saved
     chatDB.saved = nil
@@ -368,15 +364,24 @@ local function restore()
         local cf = _G["ChatFrame" .. id]
         -- a window deleted and made anew in the same slot gets nothing
         if cf and GetChatWindowInfo(id) == f.name then
-            for _, l in ipairs(f.lines) do
+            local buffer = cf.historyBuffer
+            -- newest first: each line goes before the ones already there
+            for k = #f.lines, 1, -1 do
+                local l = f.lines[k]
                 local age = now - l.t
                 if not (TALK[l.e] and age > TALK_MAX_AGE) then
-                    restoring = clock - age
-                    -- restoring must not outlive a failing AddMessage, or
-                    -- every later line would skip its rewrite
-                    local ok, err = pcall(cf.AddMessage, cf, l.m, l.r, l.g, l.b, nil, nil, nil, l.e)
-                    restoring = nil
-                    if not ok then geterrorhandler()(err) end
+                    local before = buffer:GetNumElements()
+                    -- a failing call must not stop the other lines
+                    local ok, err = pcall(cf.BackFillMessage, cf, l.m, l.r, l.g, l.b, nil, nil, nil, l.e)
+                    if not ok then
+                        geterrorhandler()(err)
+                    elseif buffer:GetNumElements() == before then
+                        break -- the window is full: older lines would not fit either
+                    else
+                        local entry = buffer:GetEntryAtIndex(before + 1) -- the oldest
+                        entry.timestamp = clock - age -- fades by its own age
+                        entry.teaRestored = true      -- not an intro line of this load
+                    end
                 end
             end
         end

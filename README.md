@@ -273,7 +273,8 @@ Test commands run from the repo root in the dev shell (see Setup);
     names, the level before player names, an icon for newcomers, no minimize
     button on undocked windows; it saves the chat per character, whispers
     included, in its SavedVariables (`TeaChatDB`) from logout until the next
-    login, and replays it after `/reload`, leaving out talk older than 15
+    login, and puts it back after `/reload`, before the lines the load printed
+    already, leaving out talk older than 15
     minutes and the intro lines every load prints. The short channel names
     (`[T]`, `[P]`) need the English client; other languages get the
     numbered form (`[2]`).

@@ -10,10 +10,21 @@ local clock, now = 1000, 1700000000
 _G.GetTime = function() return clock end
 _G.time = function() return now end
 
--- the buffer as Blizzard's CircularBuffer behaves: index 1 is the newest
-local function buffer()
-    local b = { list = {} }
-    function b:PushFront(e) table.insert(self.list, 1, e) end
+-- the buffer as Blizzard's CircularBuffer behaves: index 1 is the newest,
+-- PushFront overwrites the oldest when full, PushBack adds at the old end
+-- and refuses (nil) when full
+local function buffer(max)
+    local b = { list = {}, max = max or 1000 }
+    function b:PushFront(e)
+        table.insert(self.list, 1, e)
+        if #self.list > self.max then table.remove(self.list) end
+        return 1
+    end
+    function b:PushBack(e)
+        if #self.list >= self.max then return nil end
+        table.insert(self.list, e)
+        return 1
+    end
     function b:GetNumElements() return #self.list end
     function b:GetEntryAtIndex(i) return self.list[i] end
     return b
@@ -31,6 +42,10 @@ local function chatFrame(id, name)
     function cf:AddMessage(m, r, g, b, ...)
         local extra = select("#", ...) > 0 and { ... } or nil
         self.historyBuffer:PushFront({ message = m, r = r, g = g, b = b, extraData = extra, timestamp = GetTime() })
+    end
+    function cf:BackFillMessage(m, r, g, b, ...)
+        local extra = select("#", ...) > 0 and { ... } or nil
+        self.historyBuffer:PushBack({ message = m, r = r, g = g, b = b, extraData = extra, timestamp = GetTime() })
     end
     function cf:newest() return self.historyBuffer.list[1] end
     cf.buttonFrame = { minimizeButton = { SetParent = function(b, p) b.parent = p end } }
@@ -191,23 +206,67 @@ check("body left as typed", general:newest().message,
 general:AddMessage("[2. Trade - City] Bob: no link", 1, 1, 1, 1, nil, nil, "CHAT_MSG_CHANNEL")
 check("line without sender link rewritten whole", general:newest().message, "[Tr] Bob: no link")
 
--- a failing AddMessage during restore must not leave later lines unrewritten
+-- a failing BackFillMessage during restore is reported and does not stop the other lines
 talk:AddMessage("boom", 1, 1, 1, 1, nil, nil, "CHAT_MSG_SAY")
 talk:AddMessage("fine", 1, 1, 1, 1, nil, nil, "CHAT_MSG_SAY")
 fire("PLAYER_LOGOUT")
 now, clock = now + 10, clock + 10
-local addMessage = talk.AddMessage
-function talk:AddMessage(m, ...)
-    if m == "boom" then error("boom in AddMessage") end
-    return addMessage(self, m, ...)
+local backFill = talk.BackFillMessage
+function talk:BackFillMessage(m, ...)
+    if m == "boom" then error("boom in BackFillMessage") end
+    return backFill(self, m, ...)
 end
 fresh()
-check("failed restore line reported", #errors == 1 and errors[1]:find("boom in AddMessage", 1, true) ~= nil, true)
+check("failed restore line reported", #errors == 1 and errors[1]:find("boom in BackFillMessage", 1, true) ~= nil, true)
 check("restore goes on after the failure", texts(talk), "fine")
 general:AddMessage("[2. Trade - City] |Hplayer:Bob-Realm:7:CHANNEL:2|h[Bob]|h: wts", 1, 1, 1, 1, nil, nil, "CHAT_MSG_CHANNEL")
 check("line after a failed restore still rewritten", general:newest().message,
     "[Tr] |Hplayer:Bob-Realm:7:CHANNEL:2|h[40:Bob]|h: wts")
-talk.AddMessage = addMessage
+talk.BackFillMessage = backFill
+
+-- the restored lines go before the lines this load printed already, in their
+-- saved order, each with its old time; a full window stops the restore
+local function saveTwo()
+    fresh()
+    local t0 = clock
+    for _, l in ipairs({ { "old A", 100 }, { "old B", 50 }, { "old C", 20 } }) do
+        clock = t0 - l[2]
+        general:AddMessage(l[1], 1, 1, 1, 1, nil, nil, "CHAT_MSG_CHANNEL")
+    end
+    clock = t0
+    fire("PLAYER_LOGOUT")
+    now, clock = now + 10, clock + 10
+end
+saveTwo()
+general.historyBuffer, talk.historyBuffer = buffer(), buffer()
+general:AddMessage("early print", 1, 1, 1)
+local early = general:newest()
+local earlyTime = early.timestamp
+load()
+check("restored lines before the earlier print, in saved order", texts(general), "old A | old B | old C | early print")
+local oldest = general.historyBuffer.list[4]
+check("the oldest restored line keeps its age", clock - oldest.timestamp, 110)
+check("restored lines are marked", oldest.teaRestored and general.historyBuffer.list[2].teaRestored, true)
+check("the earlier print is untouched", early.teaRestored == nil and early.timestamp == earlyTime, true)
+check("restored line keeps its color and event", oldest.r .. oldest.extraData[4], "1CHAT_MSG_CHANNEL")
+
+saveTwo()
+general.historyBuffer, talk.historyBuffer = buffer(2), buffer()
+general:AddMessage("early print", 1, 1, 1)
+early = general:newest()
+earlyTime = early.timestamp
+load()
+check("a full window: the newest saved line fits, the rest stays out", texts(general), "old C | early print")
+check("a full window: only the added line is stamped", general.historyBuffer.list[1] == early
+    and early.teaRestored == nil and early.timestamp == earlyTime and general.historyBuffer.list[2].teaRestored, true)
+
+-- a window made anew in the same slot gets nothing
+saveTwo()
+general.historyBuffer, talk.historyBuffer = buffer(), buffer()
+frames[1].name = "Other"
+load()
+check("a renamed window gets no lines", #general.historyBuffer.list, 0)
+frames[1].name = "General"
 
 -- a secret result of UnitIsPlayer is not used; a plain one is
 _G.issecretvalue = function(v) return v == "SECRET" end
