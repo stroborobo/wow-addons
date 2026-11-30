@@ -532,6 +532,11 @@ starts; `CLAUDE.md` points here.
      about windows), and name the source: read, measured or remembered. An
      agent whose context was summarized knows the code only from the
      summary; three wrong claims about our windows came from that.
+   - **Own addons first.** For behaviour seen in game, first check
+     "Addons" in this README for one of Bo's addons that does it (it also
+     says which third-party addon it replaces), then `src/`; only then
+     third-party addons. In a client's `Interface/AddOns`, Bo's addons are
+     symlinks to `src/`; a search there follows them only with `grep -R`.
 4. **Measure once, then know.** An assumption about the client that is
    needed more than once becomes a client fact with a probe
    (`src/Bo_Probe/ClientFacts.lua`) instead of being tested case by case.
