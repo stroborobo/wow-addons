@@ -12,7 +12,7 @@
 -- range; spell usability, tooltip and soft interact never showed a station
 -- (same probe).
 --
--- The bar can be dragged while unlocked ("/nearby unlock", "/nearby lock");
+-- The bar can be dragged while unlocked (the "Unlock bar" option);
 -- where it ends up is still being tried out, so it isn't fixed in the code.
 
 local POLL = 1     -- seconds
@@ -230,22 +230,11 @@ local function options()
     -- not saved: the bar is locked again after every login
     local movable = Settings.RegisterProxySetting(category, "BoNearby_movable", Settings.VarType.Boolean,
         "Unlock bar", false, function() return unlocked end, setUnlocked)
-    Settings.CreateCheckbox(category, movable, "While unlocked, the bar can be dragged (same as /nearby unlock).")
+    Settings.CreateCheckbox(category, movable, "While unlocked, the bar can be dragged.")
     layout:AddInitializer(CreateSettingsButtonInitializer("Position", "Reset", function()
         db.point = nil
         place()
     end, "Moves the bar back to its default place at the top right.", true))
-end
-
-SLASH_BONEARBY1 = "/nearby"
-SlashCmdList.BONEARBY = function(msg)
-    local word = msg:match("^%s*(%a+)")
-    if word == "unlock" or word == "lock" then
-        setUnlocked(word == "unlock")
-        print("|cff88ccffNearby|r: " .. (unlocked and "unlocked; /nearby lock when done" or "locked"))
-    else
-        print("|cff88ccffNearby|r: /nearby unlock, /nearby lock")
-    end
 end
 
 local frame = CreateFrame("Frame")

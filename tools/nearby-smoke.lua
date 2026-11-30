@@ -51,7 +51,6 @@ local function load(mine, professionsFail)
     local polls = 0
     _G.GetTime = function() polls = polls + 1; return clock.now end
     _G.UIParent = {}
-    _G.SlashCmdList = {}
     _G.wipe = function(t) for k in realPairs(t) do t[k] = nil end return t end
     _G.CreateSettingsButtonInitializer = function() end
     _G.Enum = { RecipeRequirementType = { SpellFocus = 1 } }

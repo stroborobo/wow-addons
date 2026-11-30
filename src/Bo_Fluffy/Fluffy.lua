@@ -109,12 +109,6 @@ f:SetScript("OnEvent", function(_, event, arg)
     end
 end)
 
-local function printStatus()
-    local name = state.guid and select(8, C_PetJournal.GetPetInfoByPetID(state.guid))
-    print(("Fluffy: %s%s"):format(name or "no pet remembered",
-        state.dismissed and " (dismissed, stays away)" or ""))
-end
-
 -- By hand, for when the game's own vanish was read as a dismiss: no pet out
 -- summons the remembered one and lets restore() keep it; a pet out is
 -- dismissed through the journal, so the hooks record the intent.
@@ -137,5 +131,5 @@ end
 SLASH_BOFLUFFY1 = "/fluffy"
 SlashCmdList.BOFLUFFY = function(arg)
     if not state then return end
-    if arg == "pet" then togglePet() else printStatus() end
+    if arg == "pet" then togglePet() end
 end
