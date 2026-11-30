@@ -86,9 +86,9 @@ Test commands run from the repo root in the dev shell (see Setup);
   stays away until you summon one.
   - Changes on its own: summons the last companion pet again whenever the
     game took it (after login, zoning, death, taxi, stealth, mount).
-  - Open: `/fluffy` shows the remembered pet. `/fluffy pet` summons the
-    remembered pet and makes Fluffy restore it again, or dismisses the pet
-    that is out so it stays away.
+  - Open: `/fluffy pet` (ring entry "Fluffy: pet") summons the remembered
+    pet and makes Fluffy restore it again, or dismisses the pet that is out
+    so it stays away.
   - Needs: Core.
   - Test: `lua tools/fluffy-smoke.lua`
 - **Glam**: readable text on the profession skill bars: Blizzard's standard
@@ -108,14 +108,14 @@ Test commands run from the repo root in the dev shell (see Setup);
   with Enchanting skill-ups, mob drops (solo only, once per corpse),
   fishing by zone, gathering nodes and money. Counts only, no raw lines.
   - Changes on its own: nothing.
-  - Open: `/magpie [filter]` prints the sources with most attempts.
+  - Open: nothing to open; the counts are in `BoMagpieDB`.
   - Needs: Core.
   - Test: `lua tools/magpie-smoke.lua`
 - **Nearby**: a small icon bar, like the buff bar, for the Cooking Fire,
   Anvil, Forge and other crafting stations in range. Only stations of your
   own professions show; no sound, no message.
   - Changes on its own: nothing.
-  - Open: `/nearby unlock` to drag the bar, `/nearby lock`.
+  - Open: Options → AddOns → Bo's stuff → Nearby, "Unlock bar" to drag the bar.
   - Needs: Core.
   - Test: `lua tools/nearby-smoke.lua`
 - **Probe**: runs the snippets in `src/Bo_Probe/Probes.lua` for an agent and
@@ -128,17 +128,16 @@ Test commands run from the repo root in the dev shell (see Setup);
     game untouched, until the first press out of combat and the first in
     combat are recorded (then it stops); on the first gamepad press of a
     session, out of combat, it hides the mouse cursor (freelook on).
-  - Open: `/probe`, `/probe NAME`; probes listed with `ns.menu` also run
-    from the right-click menu of the Bo's stuff minimap button
-    (Quartermaster), so a controller player needs no keyboard.
+  - Open: `/probe`, `/probe NAME` (pending decision: which probes stay);
+    probes listed with `ns.menu` also run from the right-click menu of the
+    Bo's stuff minimap button (Quartermaster).
   - Client facts: assumptions about the client, measured once in the game
     with no work for the player (`src/Bo_Probe/ClientFacts.lua`, engine
     `Facts.lua`). Login facts run at login, combat facts at the first fight
     of a session, press facts on the first gamepad press out of combat and
     the first in combat. The package never injects input; it only listens to
-    what you press anyway. `/probe facts off` turns the listener off at once
-    (remembered across reloads), `/probe facts on` back on; both are one
-    entry in the Bo's stuff menu, "Probe: facts listener on/off". After a `/reload`,
+    what you press anyway. The Bo's stuff menu entry "Probe: facts listener on/off"
+    turns the listener off at once (remembered across reloads) and back on. After a `/reload`,
     `lua tools/client-facts.lua` writes the answers to `data/client-facts.md`
     and prints what changed; `data/client-facts-read.md` holds facts that
     were read or remembered, by hand.
@@ -154,8 +153,9 @@ Test commands run from the repo root in the dev shell (see Setup);
     under one of these names (`0P Fishy`, `0C ...`, `<CL> <Spell>`) is
     rewritten too. While the macro window is open nothing is written; it
     follows when the window closes.
-  - Open: `/qm` reruns everything by hand. The option "Update macros
-    automatically" switched off leaves only `/qm`.
+  - Open: nothing to open; the option "Update macros automatically"
+    switched off stops all of it. Before the client has loaded the macros
+    it retries every 2 seconds, and says so in red if they never load.
   - Needs: Core.
   - Test: `lua tools/test-consumables.lua`, `lua tools/quartermaster-smoke.lua`
   - Macros: one per class spell (`<CL> <Spell>`, highest rank,
@@ -181,7 +181,7 @@ Test commands run from the repo root in the dev shell (see Setup);
   - Changes on its own: nothing; its dropdowns write only Rally's own saved
     values. On first open it loads Blizzard's group finder addon
     (`Blizzard_GroupFinder_VanillaStyle`) for its row templates.
-  - Open: `/rally` or a key binding, category "Rally".
+  - Open: `/rally` or the key binding "Open or close Rally" (category "Rally").
   - Needs: Core.
   - Test: `lua tools/rally-smoke.lua`, `tools/sim.sh --test Bo_Rally`
 - **Reflex**: if this, then that: rules join situations to actions, each a
@@ -211,17 +211,17 @@ Test commands run from the repo root in the dev shell (see Setup);
     "Rings: Class" (Ctrl-Shift-Right Shoulder) nests one ring per class
     (Warlock, Paladin, Mage, Shaman, Priest), each embedded and limited to
     its class, so only the played class's spells show; its spell IDs are
-    Classic IDs, unverified for this client (`/rings left` lists unknown
-    ones).
-  - Open: hold the binding. `/rings left` reports what is left out, also as
-    "Rings: what is left out" in the Bo's stuff menu; `/rings` sets the
-    rings again. The left-out report lists the entries the addon's own
+    Classic IDs, unverified for this client (the menu entry "Rings: what is
+    left out" lists unknown ones).
+  - Open: hold the binding. "Rings: what is left out" in the Bo's stuff
+    menu reports what is left out; the rings are set at login, `/reload`
+    sets them again. The left-out report lists the entries the addon's own
     rules dropped, and the spell IDs in the data this client does not know
     at all.
   - "Rings: Bo's stuff" (in Panels) lists the actions in `BoStuffMenu`, one
     entry each, so the controller reaches them; `/rings menu N` runs the
-    N-th. The list is read when the rings are set (login, `/rings`): actions
-    added to `BoStuffMenu` later appear after `/rings`.
+    N-th. The list is read when the rings are set at login: actions added
+    to `BoStuffMenu` later appear after `/reload`.
   - Needs: OPie.
   - Test: `lua tools/rings-smoke.lua`, `lua tools/test-rings-describe.lua`,
     `tools/sim.sh --test Bo_Rings`
@@ -258,8 +258,8 @@ Test commands run from the repo root in the dev shell (see Setup);
   - Changes on its own: keeps a macro named `0P Disenchant`. A macro of
     that name you made yourself gets its text rewritten; its icon stays.
     The Enabled setting switches only this off.
-  - Open: `/zap` or the macro `0P Disenchant`; `/zap list`, `/zap forget N`
-    and `/zap clear` edit the list.
+  - Open: `/zap`, the key binding "Open or close Zap" (category "Zap") or
+    the macro `0P Disenchant`; the window edits the list.
   - Needs: the Enchanting profession (without it there is no window and no
     macro); Core.
   - Test: `lua tools/disenchant-smoke.lua`, `tools/sim.sh --test Bo_Zap`
@@ -332,9 +332,9 @@ It runs every `tools/*-smoke.lua` and `tools/test-*.lua` and the Reflex
 trace replay. `tools/stubs.lua` holds the WoW API stubs those tests share.
 
 Two tests check the working rules of "Working with Bo" in the source:
-`tools/test-slash-commands.lua` (rule 1: every slash command is reachable
-from the Bo's stuff menu or a ring, or says why not, or is a listed gap)
-and `tools/test-pad-word.lua` (rule 6: no "pad" for the gamepad in our own
+`tools/test-slash-commands.lua` (rule 2: every slash command is a window
+toggle with a key binding, or is called by a ring or menu entry) and
+`tools/test-pad-word.lua` (rule 7: no "pad" for the gamepad in our own
 text).
 
 The other tools, each with usage in its header. Prefix them with
@@ -451,18 +451,31 @@ with what Probe recorded in the game.
 How Bo and the agents work on this repo. Every agent reads this before it
 starts; `CLAUDE.md` points here.
 
-1. **Bo holds the gamepad, not a keyboard.** Whatever Bo is to trigger by
-   hand in the game (a test step, a switch, a kill switch, a console
-   variable to try, also a reload) is an entry in the Bo's stuff menu
-   (`BoStuffMenu`, shown as the ring "Rings: Bo's stuff") before anyone
-   mentions it. Reports and instructions name the entry, never a slash
-   command to type. An entry nobody needs any more is removed.
+1. **What Bo is asked to do is in the ring.** Whenever an agent asks Bo to
+   trigger something in the game (a probe, a switch, a measurement, a
+   console variable to try, also a reload), an entry in the Bo's stuff menu
+   (`BoStuffMenu`, shown as the ring "Rings: Bo's stuff") exists before the
+   ask. Chat names the entry, never a command to type. The entry lives only
+   as long as the ask: once the measurement is evaluated, the entry goes,
+   and the probe behind it too.
    - The entry is `{ text = "Addon: what it does", func = ... }`, inserted
-     into the global `BoStuffMenu`. A slash command alone is not enough: on
-     the controller the keyboard is out of reach.
-   - `tools/test-slash-commands.lua` fails for a slash command that no menu
-     entry or ring entry reaches, unless its table names why not.
-2. **Look it up, don't guess.** Before using a function, console variable
+     into the global `BoStuffMenu`.
+2. **A slash command needs a reason.** Two reasons count, nothing else:
+   - Window: every window Bo opens and closes has one toggle action,
+     available as a slash command and as a key binding (`Bindings.xml` and
+     `BINDING_NAME_...`); which one Bo uses is Bo's choice, and rings call
+     the slash command. A window is a frame made with `BoCore.panel`
+     (`src/Bo_Core/Panel.lua`); bars, auras, HUD elements and Blizzard
+     Options pages are not.
+   - User: any other command form (also an argument of a window command)
+     exists only if a ring entry in `src/Bo_Rings/Data.lua` or a
+     `BoStuffMenu` entry calls that slash form. A menu entry that calls the
+     Lua function directly is no user of the slash form.
+   - Everything else is deleted, not made reachable. What should run
+     automatically gets no command as a way out; if it does not run, that
+     is a bug, reported loudly (a chat line saying what failed).
+   - `tools/test-slash-commands.lua` checks this.
+3. **Look it up, don't guess.** Before using a function, console variable
    or event of the game, or claiming how the client behaves: Blizzard's UI
    source and the client's lists (`.wow-ui-source`, `.wow-resources`), then
    the client facts (`data/client-facts.md`, `data/client-facts-read.md`).
@@ -480,18 +493,18 @@ starts; `CLAUDE.md` points here.
    - Before claiming how the client behaves, or asking Bo to test it, look
      in `data/client-facts.md` (measured) and `data/client-facts-read.md`
      (read or remembered).
-3. **Measure once, then know.** An assumption about the client that is
+4. **Measure once, then know.** An assumption about the client that is
    needed more than once becomes a client fact with a probe
    (`src/Bo_Probe/ClientFacts.lua`) instead of being tested case by case.
    - A new assumption worth keeping becomes a fact in `data/client-facts.md`
      (measured through `src/Bo_Probe/ClientFacts.lua`) or in
      `data/client-facts-read.md` (written down by hand with its source).
-4. **Ask Bo to test only what is worth testing.** Not what other addons
+5. **Ask Bo to test only what is worth testing.** Not what other addons
    do, not what was already checked. A test asks Bo for no more than
    playing and a reload. Nothing injects input.
-5. **Small packages.** Of something new, first a small version that shows
+6. **Small packages.** Of something new, first a small version that shows
    whether the approach holds.
-6. **One word per thing.** Gamepad, never "pad" (the d-pad keeps its
+7. **One word per thing.** Gamepad, never "pad" (the d-pad keeps its
    name). Never just "cursor": the mouse cursor, the gamepad cursor (the
    mouse cursor moved by the stick), the interface cursor (ConsolePort's
    marker that jumps between elements), Blizzard's navigation
@@ -501,15 +514,15 @@ starts; `CLAUDE.md` points here.
      README, `CLAUDE.md`, `data/*.md`, Lua comments and player-visible
      strings and shell comments and messages; its allow list names the
      leftovers.
-7. **One builder changes the code.** The builder is a session started in
+8. **One builder changes the code.** The builder is a session started in
    this repo. It works in its own worktree on a branch, runs
    `tools/test.sh --sim` and commits there only when that exits 0. The
    concept session (in Bo's notes) writes the task, reads the diff and
    merges the branch; the game loads `src/` of the main checkout through
    symlinks, so it sees only merged work.
-8. **Nothing is pushed** unless Bo says so. The repo is public: no
+9. **Nothing is pushed** unless Bo says so. The repo is public: no
    character, realm or account names and no WTF paths in committed files.
-9. **Read other addons' formats as text.** Before reading a format another
+10. **Read other addons' formats as text.** Before reading a format another
    addon saves (OPie's rings, a WeakAuras export), a tool renders it into
    text made for reading, and the agent works from that text:
    `tools/opie-describe.lua`, `tools/wa-describe.lua`. Read raw, such

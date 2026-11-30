@@ -1,4 +1,4 @@
--- Rule 6 of "Working with Bo" (README.md): "gamepad", never "pad". Fails
+-- Rule 7 of "Working with Bo" (README.md): "gamepad", never "pad". Fails
 -- when our own text says "pad" for the gamepad, and prints file:line.
 -- Scans the tracked text files: README.md, CLAUDE.md, data/*.md (whole
 -- lines, code spans included), the comments and string literals of Lua
@@ -156,7 +156,7 @@ assert(not hasPad("d-pad, gamepad, touchpad, PADLSHOULDER, C_GamePad, padding"),
 assert(scanned > 20, "scanned only " .. scanned .. " files")
 
 if #hits > 0 then
-    io.stderr:write("\"pad\" for the gamepad (README.md, Working with Bo, rule 6): say gamepad\n")
+    io.stderr:write("\"pad\" for the gamepad (README.md, Working with Bo, rule 7): say gamepad\n")
     for _, h in ipairs(hits) do io.stderr:write("  " .. h .. "\n") end
     os.exit(1)
 end
