@@ -207,6 +207,7 @@ ns.data = {
         },
         { key = "System", name = "Rings: System",
             { id = "/reload", label = "Reload", icon = 6383525 },
+            { id = "/opie", label = "OPie Settings", icon = 134063 },
         },
         { key = "Teleports", name = "Rings: Teleports",
             { "item", 6948 },
@@ -234,8 +235,7 @@ ns.data = {
             -- other clients hide it behind [mod], which a gamepad cannot press.
             { id = "/cast {{spell:818}}", icon = "Interface\\Icons\\Spell_Fire_Fire" },     -- Basic Campfire
         },
-        -- Windows, in two groups: the addons' windows, then the game's own,
-        -- which replace ConsolePort's main menu. A game window opens with a
+        -- Windows, which replace ConsolePort's main menu. A game window opens with a
         -- secure `/click` of its Button, as ConsolePort does (also in combat).
         -- The tabs of Social and Legacy are not named Buttons, so those
         -- entries run Blizzard's Lua with `/run`, which the game refuses in
@@ -247,19 +247,26 @@ ns.data = {
         -- any this client does not know.
         -- Left out: Character (bound directly), Player Options (no ConsolePort
         -- dependency), Whisper (needs a name), Quest Log, Group Finder, Game Menu.
+        -- Six slots, in this order; the count and the theme of each slot are
+        -- the same on every client, so a theme lies in the same direction.
         { key = "Panels", name = "Rings: Panels",
             { "ring", "AllTheThings", addon = "AllTheThings" },
+            { id = "/click CollectionsMicroButton", label = "Collections",
+                icon = "UI-HUD-MicroMenu-Collections-Up" },
+            { "ring", "Legacy", icon = "UI-HUD-MicroMenu-Legacy-Up" },
+            { "ring", "Social", icon = "Interface\\FriendsFrame\\Battlenet-Portrait" },
+            { id = "/click GameTimeFrame", label = "Calendar",
+                icon = "ui-hud-minimap-calendar-button" },
+            -- the Adventure Guide micro button's atlas (MainMenuBarMicroButtons.lua:1671)
+            { "ring", "Knowledge", icon = "UI-HUD-MicroMenu-AdventureGuide-Up" },
+        },
+        -- Dropped when neither addon is loaded (Rings.lua: an entry whose
+        -- ring has no entries left is left out).
+        { key = "Knowledge", name = "Rings: Knowledge",
             { id = "/dj", label = "Dungeon Journal", icon = "Interface\\Icons\\INV_Misc_Book_09",
                 addon = "ForeverDungeonJournal" },
             { id = "/rxp toggle", label = "RXP Guide", icon = "Interface\\AddOns\\RXPGuides\\Textures\\rxp_logo-64",
                 addon = "RXPGuides" },
-            { id = "/opie", label = "OPie Settings", icon = 134063 },
-            { id = "/click CollectionsMicroButton", label = "Collections",
-                icon = "UI-HUD-MicroMenu-Collections-Up" },
-            { id = "/click GameTimeFrame", label = "Calendar",
-                icon = "ui-hud-minimap-calendar-button" },
-            { "ring", "Social", icon = "Interface\\FriendsFrame\\Battlenet-Portrait" },
-            { "ring", "Legacy", icon = "UI-HUD-MicroMenu-Legacy-Up" },
         },
         -- Entries come from the game, not from here: one per action in the
         -- "Bo's stuff" menu (see Rings.lua).

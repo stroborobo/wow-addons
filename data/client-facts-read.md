@@ -258,8 +258,8 @@ read" say what that leaves open.
     which sets the atlas `UI-HUD-MicroMenu-<name>-Up`
     (`Blizzard_MicroMenu/Mainline/MainMenuBarMicroButtons.lua:32-38`): name
     `Collections` (`:1566`), `Legacy` (`:1052`), `Professions` (`:678`),
-    `GuildCommunities` (`:1224`; `GuildCommunities-GuildColor` with a guild
-    tabard, `:1417`). All four `-Up` atlases are in `AtlasInfo.lua` in
+    `AdventureGuide` (`:1671`, the Knowledge ring's icon), `GuildCommunities` (`:1224`; `GuildCommunities-GuildColor` with a guild
+    tabard, `:1417`). The `-Up` atlases are in `AtlasInfo.lua` in
     `.wow-resources` (`Legacy` as `-UP`).
   - The calendar button's texture is the atlas `ui-hud-minimap-calendar-button`
     (`Blizzard_Minimap/Camelot/GameTimeFrameTemplate.xml`, `GameTimeFrame.lua:6`).

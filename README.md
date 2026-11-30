@@ -220,10 +220,12 @@ Test commands run from the repo root in the dev shell (see Setup);
     its class, so only the played class's spells show; its spell IDs are
     Classic IDs, unverified for this client (the menu entry "Rings: what is
     left out" lists unknown ones).
-  - "Rings: Panels" holds the windows: the addons' (All The Things, Dungeon
-    Journal, RXP Guide, OPie Settings), then the game's own, which replace
-    ConsolePort's main menu: Collections, Calendar, and the rings Social and
-    Legacy with one entry per tab. Guild (in Social) shows only in a guild.
+  - "Rings: Panels" has six slots in a fixed order, so each theme lies in
+    the same direction on every client: All The Things, Collections, the
+    rings Legacy and Social (one entry per tab), Calendar, and the ring
+    Knowledge (Dungeon Journal, RXP Guide). Guild (in Social) shows only in
+    a guild. A slot whose entries are all left out is dropped and listed in
+    the left-out report; "Rings: System" holds Reload and OPie Settings.
     `State.lua` keeps the two OPie conditions `bostate` and `boguild` current
     from game events, through OPie's Kindred. "Rings: State" is embedded in
     "Rings: Quest Items" and shows one action, the one that fits now (leave

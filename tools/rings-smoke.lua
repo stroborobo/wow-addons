@@ -47,7 +47,7 @@ assert(loadfile("src/Bo_Rings/Data.lua"))("Bo_Rings", ns)
 assert(loadfile("src/Bo_Rings/Rings.lua"))("Bo_Rings", ns)
 check("nothing is set before login", #calls, 0)
 fire("PLAYER_LOGIN")
-check("login sets every ring, the Bo's stuff ring with its one entry", #calls, 37)
+check("login sets every ring, the Bo's stuff ring with its one entry", #calls, 38)
 check("through OPie's keeper", calls[1].self, OPie.CustomRings)
 check("a quiet login", #printed, 0)
 check("login gives OPie its settings through its slash command", table.concat(opieCommands, "; "), "set-gamepad-switch always")
@@ -75,8 +75,10 @@ local function labels(ring)
     return table.concat(t, ",")
 end
 check("Root has six entries, no menu ring", #root, 6)
-check("the game's windows come after the addons' in Panels", labels(byName.BoRingsPanels),
-    "BoRingsAllTheThings,Dungeon Journal,RXP Guide,OPie Settings,Collections,Calendar,BoRingsSocial,BoRingsLegacy")
+check("Panels has six slots in a fixed order", labels(byName.BoRingsPanels),
+    "BoRingsAllTheThings,Collections,BoRingsLegacy,BoRingsSocial,Calendar,BoRingsKnowledge")
+check("Knowledge holds the two addon windows", labels(byName.BoRingsKnowledge), "Dungeon Journal,RXP Guide")
+check("System holds reload, then OPie Settings", labels(byName.BoRingsSystem), "Reload,OPie Settings")
 check("Bo's stuff is in Util", labels(byName.BoRingsUtil), "Fluffy: pet,BoRingsSystem,BoRingsBoStuff")
 check("the state ring is embedded in Quest Items", byName.BoRingsQuestItems[#byName.BoRingsQuestItems].embed, true)
 check("the state ring", labels(byName.BoRingsState), "Leave Vehicle / Taxi,Leave Dungeon,Enter Dungeon,Leave Party")
@@ -147,7 +149,7 @@ local panels = byName.BoRingsPanels
 check("the addon rule is the addon's own: OPie never sees it", panels[1].addon, nil)
 check("nor the token source", panels[1].u, nil)
 check("nor the OPie flag", byName.BoRingsQuestItems[5].opie, nil)
-check("the typo is fixed", panels[4].label, "OPie Settings")
+check("the Knowledge slot has its icon", panels[6].icon, "UI-HUD-MicroMenu-AdventureGuide-Up")
 
 -- the class ring: one embedded ring per class, each limited to its class
 local class = byName.BoRingsClass
@@ -195,11 +197,11 @@ end)(), true)
 local data = ns.data
 local plan = ns.plan(data, { client = "forever", addons = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true, Bo_Fluffy = true } })
 check("all addons, no menu: only the empty menu ring's entry is left out", #plan.leftOut, 1)
-check("all addons, no menu: 36 rings", #plan.rings, 36)
+check("all addons, no menu: 37 rings", #plan.rings, 37)
 local menuPlan = ns.plan(data, { client = "forever", addons = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true, Bo_Fluffy = true },
     menu = { "Probe: one", "Probe: two" } })
 check("a menu of two: nothing left out", #menuPlan.leftOut, 0)
-check("a menu of two: 37 rings", #menuPlan.rings, 37)
+check("a menu of two: 38 rings", #menuPlan.rings, 38)
 local stuff
 for _, r in ipairs(menuPlan.rings) do if r.key == "BoStuff" then stuff = r.desc end end
 check("the menu ring has one entry per text", #stuff, 2)
@@ -208,13 +210,14 @@ check("labelled with the text", stuff[1].label .. "|" .. stuff[2].label, "Probe:
 check("tokens come from the index", stuff[1]._u .. "|" .. stuff[2]._u, "m1|m2")
 check("the addon's own menu field is not passed on", stuff.menu, nil)
 plan = ns.plan(data, { client = "forever", addons = {} })
-check("no addons: six entries left out", #plan.leftOut, 6)
-check("the ATT ring says why", plan.leftOut[4].why, "addon AllTheThings is not loaded")
+check("no addons: seven entries left out", #plan.leftOut, 7)
+check("the ATT ring says why", plan.leftOut[6].why, "addon AllTheThings is not loaded")
 check("no menu: the nesting entry is left out, with the reason", plan.leftOut[2].entry .. ": " .. plan.leftOut[2].why, "ring BoStuff: ring BoStuff has no entries left")
+check("no addons: Knowledge is dropped from Panels and reported, not set empty", plan.leftOut[7].entry .. ": " .. plan.leftOut[7].why, "ring Knowledge: ring Knowledge has no entries left")
 check("no addons: the ATT sub-ring is not set", #plan.rings, 35)
 local panelsDesc
 for _, r in ipairs(plan.rings) do if r.key == "Panels" then panelsDesc = r.desc end end
-check("no addons: Panels keeps only the OPie entry", #panelsDesc .. panelsDesc[1].label, "5OPie Settings")
+check("no addons: Panels drops the empty Knowledge slot", #panelsDesc .. panelsDesc[#panelsDesc].label, "4Calendar")
 
 local tiny = {
     rings = {
@@ -306,20 +309,22 @@ check("exactly those", table.concat(ns.unknownSpells({ rings = { { key = "A", na
 check("one entry in the Bo's stuff menu", #BoStuffMenu, 1)
 check("it reports what is left out", BoStuffMenu[1].text, "Rings: what is left out")
 ns.apply()
-check("applying again sets every ring again", #calls, 74)
+check("applying again sets every ring again", #calls, 76)
 check("the class ring last again", calls[#calls].name, "BoRingsClass")
 
 printed = {}
 loaded, unknownSpell = {}, { [3909] = true, [818] = true }
 BoStuffMenu[1].func()
-check("left out: the heading counts", printed[1], "Rings: left out by the addon's own rules (5)")
+check("left out: the heading counts", printed[1], "Rings: left out by the addon's own rules (6)")
 check("left out: Fluffy", printed[2], '  Util #1 macro /fluffy pet "Fluffy: pet": addon Bo_Fluffy is not loaded')
 check("left out: Zap", printed[3], '  TradeSkills #8 macro /zap "Zap": addon Bo_Zap is not loaded')
-check("left out: the ATT ring", printed[4], "  Panels #1 ring AllTheThings: addon AllTheThings is not loaded")
-check("left out: the RXP entry", printed[6], '  Panels #3 macro /rxp toggle "RXP Guide": addon RXPGuides is not loaded')
-check("left out: spells the client lacks", printed[7], "Rings: spell IDs this client does not know: 818, 3909")
+check("left out: the Dungeon Journal entry", printed[4], '  Knowledge #1 macro /dj "Dungeon Journal": addon ForeverDungeonJournal is not loaded')
+check("left out: the RXP entry", printed[5], '  Knowledge #2 macro /rxp toggle "RXP Guide": addon RXPGuides is not loaded')
+check("left out: the ATT ring", printed[6], "  Panels #1 ring AllTheThings: addon AllTheThings is not loaded")
+check("left out: the empty Knowledge ring", printed[7], "  Panels #6 ring Knowledge: ring Knowledge has no entries left")
+check("left out: spells the client lacks", printed[8], "Rings: spell IDs this client does not know: 818, 3909")
 check("the report is kept for the SavedVariables, with its time", BoRingsDB.leftOut.at, "2026-01-01 12:00")
-check("line for line as printed", BoRingsDB.leftOut.lines[7], printed[7])
+check("line for line as printed", BoRingsDB.leftOut.lines[8], printed[8])
 printed = {}
 loaded, unknownSpell = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true, Bo_Fluffy = true }, {}
 BoStuffMenu[1].func()
@@ -335,7 +340,7 @@ _G.BoStuffMenu = {
 local before = #calls
 printed = {}
 ns.apply()
-check("with a menu the rings are 37", #calls - before, 37)
+check("with a menu the rings are 38", #calls - before, 38)
 local setStuff
 for i = before + 1, #calls do if calls[i].name == "BoRingsBoStuff" then setStuff = calls[i].desc end end
 check("the menu ring is set with both entries", setStuff and #setStuff, 2)
@@ -366,7 +371,7 @@ check("the check finds both icons", #bad, 2)
 local report = ns.leftOutLines(reportPlan, {}, bad)
 check("the report has the icon heading", report[#report - 2], "Rings: icons this client does not know (2)")
 check("and one line per icon", report[#report - 1] .. "|" .. report[#report],
-    "  Social #4: friends-icon-tab-raid|  Panels #3: ui-hud-minimap-calendar-button")
+    "  Social #4: friends-icon-tab-raid|  Panels #4: ui-hud-minimap-calendar-button")
 check("a number is not checked", #ns.unknownIcons({ rings = { { key = "X", desc = { { icon = 1 } } } } }, function() return false end), 0)
 unknownIcon = {}
 check("no unknown icons: the report says so", ns.leftOutLines(reportPlan, {}, {})[#ns.leftOutLines(reportPlan, {}, {})], "Rings: this client knows every icon in the data")
@@ -379,7 +384,7 @@ local savedFile = _G.GetFileIDFromPath
 _G.GetFileIDFromPath = nil
 printed = {}
 fire("PLAYER_LOGIN")
-check("without GetFileIDFromPath the rings still load", #calls, 36)
+check("without GetFileIDFromPath the rings still load", #calls, 37)
 local notChecked = 0
 for _, line in ipairs(printed) do if line:find("icons not checked: GetFileIDFromPath is missing", 1, true) then notChecked = notChecked + 1 end end
 check("and login says so once", notChecked, 1)
