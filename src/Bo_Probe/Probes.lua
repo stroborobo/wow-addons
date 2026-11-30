@@ -129,17 +129,17 @@ local function recordGamePad(log)
     end
     log("gamepad cvars", #cvars > 0 and table.concat(cvars, " | ") or "C_Console.GetAllCommands missing")
     -- Bindings on gamepad buttons, as the binding system reports them.
-    local pad = {}
+    local gamepadBindings = {}
     for i = 1, GetNumBindings() do
         local result = { GetBinding(i) }
         for k = 3, #result do
             if tostring(result[k]):find("PAD") then
-                pad[#pad + 1] = tostring(result[k]) .. "=" .. tostring(result[1])
+                gamepadBindings[#gamepadBindings + 1] = tostring(result[k]) .. "=" .. tostring(result[1])
             end
         end
     end
-    table.sort(pad)
-    log("pad bindings", table.concat(pad, " | "))
+    table.sort(gamepadBindings)
+    log("gamepad bindings", table.concat(gamepadBindings, " | "))
 end
 
 local function recordShimmed(log)
