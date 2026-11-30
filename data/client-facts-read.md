@@ -36,3 +36,10 @@ assumption worth keeping becomes an entry: the claim, where it was read, and
 - Open: `Blizzard_UIParentPanelManager/Mainline/UIPanelWindows.lua` still lists
   `ProfessionsBookFrame`; that folder has no Camelot counterpart in this
   source, so whether the frame exists in the client is not settled by the read.
+
+## `C_Weather.GetCurrentWeather` returns `{ type, intensity }`
+
+- Source: measured in the game by the former weather probe of Bo_Probe
+  (Forever, November 2026), at login and on `WEATHER_CHANGED`: `type` was 0,
+  1 and 2, `intensity` from 0 to 1. What each `type` number stands for was
+  not recorded.
