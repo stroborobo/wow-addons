@@ -230,6 +230,30 @@ function ns.factsCommand(arg)
     end
 end
 
+-- Menu ---------------------------------------------------------------------
+
+-- In the Bo's stuff menu, and so in the "Rings: Bo's stuff" ring: with the
+-- gamepad in hand nobody types a slash command.
+BoStuffMenu = BoStuffMenu or {}
+table.insert(BoStuffMenu, {
+    text = "Probe: facts listener on/off",
+    func = function() ns.factsCommand(BoProbeDB.factsOff and "on" or "off") end,
+})
+
+-- An open question tried by hand: is GamePadOverlapMouseMs (default 2000,
+-- "Duration after gamepad+mouse input to switch to just one or the other")
+-- the delay before the mouse cursor hides on gamepad input?
+local OVERLAP, SHORT = "GamePadOverlapMouseMs", "100"
+table.insert(BoStuffMenu, {
+    text = "Probe: mouse overlap 100 ms / default",
+    func = function()
+        local default = C_CVar.GetCVarDefault(OVERLAP)
+        local to = C_CVar.GetCVar(OVERLAP) == SHORT and default or SHORT
+        C_CVar.SetCVar(OVERLAP, to)
+        say(OVERLAP .. " is now " .. tostring(C_CVar.GetCVar(OVERLAP)) .. " (default " .. tostring(default) .. ")")
+    end,
+})
+
 -- Stages -------------------------------------------------------------------
 
 local frame = CreateFrame("Frame")

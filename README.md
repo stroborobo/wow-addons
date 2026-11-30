@@ -137,7 +137,8 @@ Test commands run from the repo root in the dev shell (see Setup);
     of a session, press facts on the first gamepad press out of combat and
     the first in combat. The package never injects input; it only listens to
     what you press anyway. `/probe facts off` turns the listener off at once
-    (remembered across reloads), `/probe facts on` back on. After a `/reload`,
+    (remembered across reloads), `/probe facts on` back on; both are one
+    entry in the Bo's stuff menu, "Probe: facts listener on/off". After a `/reload`,
     `lua tools/client-facts.lua` writes the answers to `data/client-facts.md`
     and prints what changed; `data/client-facts-read.md` holds facts that
     were read or remembered, by hand.
