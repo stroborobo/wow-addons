@@ -44,6 +44,15 @@ read" say what that leaves open.
 - Open: `Blizzard_UIParentPanelManager/Mainline/UIPanelWindows.lua` still lists
   `ProfessionsBookFrame`; that folder has no Camelot counterpart in this
   source, so whether the frame exists in the client is not settled by the read.
+- `ProfessionMicroButton` is a named Button (`Blizzard_MicroMenu/Mainline/`
+  `MainMenuBarMicroButtons.xml`, `MainMenuBarMicroButtons.lua:673-687`); its
+  `OnClick` calls `ToggleProfessionsBook()`, which toggles `ProfessionsFrame`
+  when there is no `ProfessionsBookFrame`
+  (`Blizzard_ProfessionsBook/Blizzard_ProfessionsBook_Bootstrap.lua:7-16`), so
+  the entry is `/click ProfessionMicroButton`. A secure `/click` runs that
+  Blizzard code secure and opens the window in combat; an insecure
+  `button:Click()` from `/run` does not (see the combat refusal for panels
+  below). Not measured.
 
 ## `C_Weather.GetCurrentWeather` returns `{ type, intensity }`
 
@@ -145,6 +154,16 @@ read" say what that leaves open.
       (`Blizzard_LegacySystem.lua:654-657`); 1 Rewards, 2 Challenges, 3 Trees.
       `ToggleLegacySystemUI()` returns early unless the renown level is above
       0 (`Blizzard_LegacySystem_Bootstrap.lua`).
+    - `/click LegacyMicroButton` opens the page last shown: `OnLoad` selects
+      page 1, Rewards (`Blizzard_LegacySystem.lua:5-20`), `OnShow` does not
+      select a page (`:22-48`), and `SelectPage` only stores `currentPage`
+      (`:67-78`). So the first open shows Rewards; after another page was
+      shown, that page. The button closes an open window (`ToggleFrame`).
+      Below renown 1 the button is disabled with the tooltip
+      `LEGACY_MICRO_BUTTON_LOCKED_TOOLTIP`
+      (`MainMenuBarMicroButtons.lua:1094-1100`), so the click does nothing and
+      the player sees only that tooltip on hover. In combat it opens the
+      window like the other micro buttons (secure click, read). Not measured.
   - OPie's `uipanel` has no tab selection. In Forever it takes the "era" branch
     of `OPie/Libs/ActionBook/Handlers.lua` (list `:1643-1665`): no
     collections, calendar, currency or social entry, and reputation points at

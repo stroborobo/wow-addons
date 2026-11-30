@@ -228,11 +228,13 @@ ns.data = {
                 icon = "Interface\\ICONS\\INV_SideTab_Stats_c60" },
         },
         -- Achievements open as Challenges here, so there is no entry of their
-        -- own. The pages are Blizzard's: 1 Rewards, 2 Challenges, 3 Trees; the
-        -- tabs are unnamed Frames.
+        -- own. The pages are Blizzard's: 1 Rewards, 2 Challenges, 3 Trees. The
+        -- micro button opens the window on the page last shown (Rewards the
+        -- first time) and closes it when open, so Rewards is that click; the
+        -- tabs are unnamed Frames, so the other pages run Lua with `/run`.
         { key = "MenuLegacy", name = "Rings: Menu: Legacy",
-            { id = "/run if C_MajorFactions.GetCurrentRenownLevel(Constants.LegacyConsts.LEGACY_REWARD_TRACK_FACTION_ID)>0 then LegacySystemFrame_LoadUI() ShowUIPanel(LegacySystemFrame) EventRegistry:TriggerEvent(\"Legacy.SelectPage\",1) end",
-                label = "Rewards", u = "rewards", icon = "Interface\\Icons\\UI_Chat" },
+            { id = "/click LegacyMicroButton",
+                label = "Rewards", icon = "Interface\\Icons\\UI_Chat" },
             { id = "/run ToggleLegacyChallenges()", label = "Challenges",
                 icon = "Interface\\Icons\\achievement_guildperk_honorablemention" },
             { id = "/run if C_MajorFactions.GetCurrentRenownLevel(Constants.LegacyConsts.LEGACY_REWARD_TRACK_FACTION_ID)>0 then LegacySystemFrame_LoadUI() ShowUIPanel(LegacySystemFrame) EventRegistry:TriggerEvent(\"Legacy.SelectPage\",3) end",
@@ -253,10 +255,10 @@ ns.data = {
         },
         { key = "TradeSkills", name = "Rings: Trade Skills",
             -- OPie registers its own `profs` panel entry only for modern clients.
-            -- In Forever the micro button toggles ProfessionsFrame (Blizzard's
-            -- source); the book function is for clients that have the book.
-            -- The icon is the one that window shows.
-            { id = "/run local b=ProfessionMicroButton if b then b:Click() elseif ToggleProfessionsBook then ToggleProfessionsBook() end",
+            -- A secure click of the micro button, which opens the window in
+            -- combat too; it toggles ProfessionsFrame in Forever. The icon is
+            -- the one that window shows.
+            { id = "/click ProfessionMicroButton",
                 label = "Professions", icon = "Interface\\Icons\\INV_SideTab_Professions_c60" },
             { id = "/cast {{spell:3908/3909/3910/12180}}", icon = "Interface\\Icons\\Trade_Tailoring" },
             { id = "/cast {{spell:2108/3104/3811/10662}}", icon = "Interface\\Icons\\Trade_LeatherWorking" },
