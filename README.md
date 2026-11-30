@@ -277,8 +277,8 @@ Test commands run from the repo root in the dev shell (see Setup);
    addons linked into it by `./link.sh`: it copies them from the install.
    The simulator image is the flake input `wow-ui-sim`, pinned in
    `flake.lock`.
-5. `tools/pad.sh` needs OpenJoystickDriver (the `ojd` command, not in the
-   flake) and a `/reload` macro bound to a pad button (North by default).
+5. `tools/gamepad.sh` needs OpenJoystickDriver (the `ojd` command, not in the
+   flake) and a `/reload` macro bound to a gamepad button (North by default).
    `send` and `reload` refuse unless WoW is the frontmost app.
 6. Optional, only for Claude Code users: `.claude-plugin/` is a local
    plugin marketplace with the plugin `lua-lsp-direnv`, which starts the
@@ -340,9 +340,9 @@ tools/wtf-backup.sh _forever_             # archive WTF before a test session
 Controller, end to end in the game:
 
 ```sh
-tools/pad.sh start                 # virtual Xbox pad (stop, status)
-tools/pad.sh send frames.jsonl     # play inputs (WoW must be in front)
-tools/pad.sh reload                # reload macro, wait for Probe's save
+tools/gamepad.sh start                 # virtual Xbox gamepad (stop, status)
+tools/gamepad.sh send frames.jsonl     # play inputs (WoW must be in front)
+tools/gamepad.sh reload                # reload macro, wait for Probe's save
 ```
 
 Diva recordings, to compare speech recognizers:

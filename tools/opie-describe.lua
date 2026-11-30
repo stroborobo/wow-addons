@@ -130,7 +130,7 @@ local function groups(s)
     for inner in s:gmatch("%[([^%]]*)%]") do g[#g + 1] = inner end
     return g
 end
--- a condition about modifier keys or mouse buttons cannot work on a pad
+-- a condition about modifier keys or mouse buttons cannot work on a gamepad
 local function isModOrButton(group)
     for tok in group:gmatch("[^,/%s]+") do
         local t = tok:gsub(":.*", "")

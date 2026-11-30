@@ -1,13 +1,13 @@
 #!/bin/sh
-# The virtual Xbox pad for end-to-end tests in WoW (OpenJoystickDriver).
-# One pad stays connected and reads frames from a FIFO, so WoW doesn't see a
-# pad connect and disconnect for every test. Frames are JSON lines for
+# The virtual Xbox gamepad for end-to-end tests in WoW (OpenJoystickDriver).
+# One gamepad stays connected and reads frames from a FIFO, so WoW doesn't see a
+# gamepad connect and disconnect for every test. Frames are JSON lines for
 # `ojd virtual feed`: {"buttons":[...],"dpad":[...],"axes":{...},
 # "holdMilliseconds":N}.
 #
-#   tools/pad.sh start | stop | status
-#   tools/pad.sh send FRAMES.jsonl   # plays them, returns when they're done
-#   tools/pad.sh reload [BUTTON]     # presses the reload macro (default North)
+#   tools/gamepad.sh start | stop | status
+#   tools/gamepad.sh send FRAMES.jsonl   # plays them, returns when they're done
+#   tools/gamepad.sh reload [BUTTON]     # presses the reload macro (default North)
 #                                    # and waits until Probe's file is saved
 #
 # send and reload refuse unless WoW is the frontmost app: without focus WoW
@@ -25,7 +25,7 @@ probe_sv=${PROBE_SV:-$(account_sv Bo_Probe.lua)}
 
 running() { [ -f "$pidfile" ] && kill -0 "$(cat "$pidfile")" 2>/dev/null; }
 
-need_running() { running || { echo "pad not running: tools/pad.sh start" >&2; exit 1; }; }
+need_running() { running || { echo "gamepad not running: tools/gamepad.sh start" >&2; exit 1; }; }
 
 need_focus() {
     front=$(lsappinfo info -only name "$(lsappinfo front)" | sed -n 's/^"\(.*\)" ASN.*/\1/p')
@@ -41,24 +41,24 @@ start)
     mkdir -p "$dir"
     [ -p "$fifo" ] || mkfifo "$fifo"
     # Opening the FIFO read-write keeps it open between writers, so the feed
-    # never sees end of input and the pad stays connected.
+    # never sees end of input and the gamepad stays connected.
     nohup sh -c 'exec 3<>"$1"; exec ojd virtual feed --as game-controller-compatible <&3' sh "$fifo" \
         >"$dir/feed.log" 2>&1 &
     echo $! >"$pidfile"
     sleep 1
     running || { cat "$dir/feed.log" >&2; exit 1; }
-    echo "pad started (pid $(cat "$pidfile"))"
+    echo "gamepad started (pid $(cat "$pidfile"))"
     ;;
 stop)
     running && kill "$(cat "$pidfile")"
     rm -f "$pidfile"
-    echo "pad stopped"
+    echo "gamepad stopped"
     ;;
 status)
     running && echo "running (pid $(cat "$pidfile"))" || { echo "not running"; exit 1; }
     ;;
 send)
-    [ -f "${2:-}" ] || { echo "usage: tools/pad.sh send FRAMES.jsonl" >&2; exit 2; }
+    [ -f "${2:-}" ] || { echo "usage: tools/gamepad.sh send FRAMES.jsonl" >&2; exit 2; }
     need_running; need_focus
     cat "$2" >"$fifo"
     sleep "$(awk -v ms="$(duration_ms "$2")" 'BEGIN {print ms / 1000}')"

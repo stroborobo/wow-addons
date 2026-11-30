@@ -48,7 +48,7 @@ ns.data = {
         },
         -- One ring per class, each embedded in the class ring and limited to
         -- its class (`limit`), so only the played class's entries show. No
-        -- [mod] conditions: a pad cannot press modifiers inside a ring.
+        -- [mod] conditions: a gamepad cannot press modifiers inside a ring.
         -- The spell IDs are Classic IDs, unverified for this client:
         -- `/rings left` lists the ones the client does not know.
         { key = "Class", name = "Rings: Class", hotkey = "CTRL-SHIFT-PADRSHOULDER",
@@ -195,7 +195,7 @@ ns.data = {
             { id = "/cast {{spell:3273}}", icon = "Interface\\Icons\\Spell_Holy_SealOfSacrifice" },
             { id = "/cast {{spell:2550/51296}}", icon = 4620671 },
             -- Own entries, shown only when the character knows the spell. The
-            -- other clients hide these behind [mod], which a pad cannot press.
+            -- other clients hide these behind [mod], which a gamepad cannot press.
             { id = "/cast {{spell:31252}}", icon = "Interface\\Icons\\INV_Misc_Gem_BloodGem_01" },   -- Prospecting
             { id = "/cast {{spell:818}}", icon = "Interface\\Icons\\Spell_Fire_Fire" },     -- Basic Campfire
         },
