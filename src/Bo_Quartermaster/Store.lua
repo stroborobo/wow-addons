@@ -27,7 +27,7 @@ function ns.macrosLoadedOrRetry(retry)
     if tries < RETRIES then
         C_Timer.After(RETRY_EVERY, retry)
     elseif tries == RETRIES then
-        print("|cff88ccffQuartermaster:|r |cffff6666the client never loaded the macros, nothing done|r; /reload tries again")
+        print("|cff88ccffQuartermaster:|r |cffff6666the client never loaded the macros, nothing done|r; Reload tries again")
     end
     return false
 end

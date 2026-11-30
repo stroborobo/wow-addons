@@ -7,7 +7,8 @@
 --   (c) a row points at something that is gone: a slash command nobody
 --       registers, a binding missing from Bindings.xml or without its
 --       BINDING_NAME_ global, a ring entry or generated entry that is not in
---       the source.
+--       the source, or
+--   (d) a chat line (print) names a slash command no addon registers.
 -- The one allowed special row is PENDING: a command whose fate is undecided,
 -- printed on every run.
 -- Usage: lua tools/test-slash-commands.lua   (exit 1 on a failure)
@@ -139,6 +140,26 @@ table.sort(commands)
 for _, command in ipairs(commands) do
     if not reasons[command] then
         fail(command .. " is registered and is neither a window toggle, nor called by a ring or menu entry, nor pending: delete it")
+    end
+end
+
+-- A chat line that names a slash command Bo would have to type (rule 1: Bo
+-- is given the entry's name). Only the commands we register may appear.
+-- TODO(test): reads single-line print( ... ) calls; a call split over lines
+-- is not seen. Revisit if chat lines start to be built across lines.
+for path, text in pairs(lua) do
+    local n = 0
+    for line in (text .. "\n"):gmatch("([^\n]*)\n") do
+        n = n + 1
+        if line:find("print%(") and not line:match("^%s*%-%-") then
+            for literal in line:gmatch('"([^"]*)"') do
+                for word in literal:gmatch("[%s(;:]/(%a+)") do
+                    if not registered["/" .. word] then
+                        fail(path .. ":" .. n .. ": chat line names /" .. word .. ", which no addon registers: name the menu entry instead")
+                    end
+                end
+            end
+        end
     end
 end
 

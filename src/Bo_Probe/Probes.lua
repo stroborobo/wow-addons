@@ -405,7 +405,7 @@ ns.add("trainer", function()
             end
             done[class] = { npc = UnitName("npc"), date = date("%Y-%m-%d %H:%M"), services = services,
                 withIDs = true }
-            print("|cff88ccffProbe|r: trainer list stored for " .. class .. "; /reload to save")
+            print("|cff88ccffProbe|r: trainer list stored for " .. class .. "; Reload to save")
         end
         for filter, on in pairs(DEFAULTS) do
             SetTrainerServiceTypeFilter(filter, on)

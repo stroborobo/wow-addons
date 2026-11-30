@@ -110,7 +110,7 @@ local function runAll(trigger)
             end
         end
     end
-    print(string.format("|cff88ccffProbe|r: %d probes ran (%s); /reload to save", count, trigger))
+    print(string.format("|cff88ccffProbe|r: %d probes ran (%s); Reload to save", count, trigger))
 end
 
 -- Records events with their arguments for a while, into the run that started it.
