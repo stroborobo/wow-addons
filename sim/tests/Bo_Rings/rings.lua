@@ -38,18 +38,17 @@ test("the left-out report names the missing addons and checks the spells", funct
     local lines = runLeftOut()
     -- the menu ring is left out too while the simulator's menu is empty
     local empty = #(BoStuffMenu or {}) == 0
-    assertEquals(lines[1], "Rings: left out by the addon's own rules (" .. (empty and 7 or 6) .. ")")
+    assertEquals(lines[1], "Rings: left out by the addon's own rules (" .. (empty and 6 or 5) .. ")")
     assertTrue(lines[2]:find("addon Bo_Fluffy is not loaded", 1, true) ~= nil)
     assertTrue(lines[3]:find("addon Bo_Zap is not loaded", 1, true) ~= nil)
     assertTrue(lines[4]:find("addon AllTheThings is not loaded", 1, true) ~= nil)
     assertTrue(lines[5]:find("addon ForeverDungeonJournal is not loaded", 1, true) ~= nil)
     assertTrue(lines[6]:find("addon RXPGuides is not loaded", 1, true) ~= nil)
-    assertTrue(lines[7]:find("addon ConsolePort_Menu is not loaded", 1, true) ~= nil)
-    local last = lines[empty and 9 or 8]
+    local last = lines[empty and 8 or 7]
     assertTrue(last:find("^Rings: spell IDs this client does not know: ") ~= nil
         or last == "Rings: this client knows every spell ID in the data")
     -- the icon check runs (the shim answers GetFileIDFromPath), it does not crash the report
-    local icons = lines[(empty and 10 or 9)]
+    local icons = lines[(empty and 9 or 8)]
     assertTrue(icons ~= nil and icons:find("^Rings: .*icon") ~= nil)
     assertTrue(icons:find("not checked", 1, true) == nil)
 end)

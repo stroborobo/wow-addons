@@ -213,33 +213,9 @@ read" say what that leaves open.
   an insecure macro in combat. Clicking a hidden Button is a client rule; the
   Probe fact `click-hidden-button` measures it. Not measured.
 
-## Player Options: ConsolePort's secure `ConsolePortUnit` button opens the unit menu; the slash commands cover less
+## Unit actions without ConsolePort: which slash commands cover what
 
-- Source: read in the installed ConsolePort (`_forever_/Interface/AddOns/`):
-  - `ConsolePort_Menu/Frames.xml:3` defines `ConsolePortUnit`, a named
-    `SecureHandlerStateTemplate, SecureActionButtonTemplate` button; its
-    `PreClick` (`Controller/UnitMenu.lua`, `UnitMenuSecure:Wrap('PreClick')`)
-    reads the click button: `LeftButton` means the preferred unit, any other
-    name is taken as the unit, and `self::SetUnit(unit)` opens the menu when
-    the unit exists. ConsolePort's own binding is `CLICK ConsolePortUnit:target`
-    (`ConsolePort/Model/Gamepad/Switch.lua:115`); its menu entry has `ref =
-    UnitMenuSecure`, a secure click (`ConsolePort_Menu/Model/Buttons.lua`
-    "Player Options").
-  - The menu itself is ConsolePort's popup (`ConsolePort_Menu/View/Popup/`
-    `UnitMenu.lua`, built on `UnitPopupManager`), so its entries are the
-    game's unit popup entries, Whisper among them.
-  - The module is load-on-demand and ConsolePort loads it from its module list
-    (`ConsolePort/Controller/Modules.lua:26-31`, `ConsolePort_Menu.toc`:
-    `LoadOnDemand`, `RequiredDeps: ConsolePort`).
-- The entry is `/click ConsolePortUnit target 1`: the button is registered
-  for `AnyDown` only (`UnitMenu.lua`, `RegisterForClicks('AnyDown')`), and
-  OPie writes its own `/click` lines as `/click <name> <button> 1`
-  (`OPie/Libs/ActionBook/ActionBook.lua:248`) for the down click.
-- Not read: what `/click` does with its arguments (a C function, no Lua
-  source); that the macro form reaches the button's `PreClick` the way the
-  binding does; that the module is loaded when Bo_Rings reads the loaded
-  addons at login. Not measured.
-- Without ConsolePort, read in `.wow-ui-source/Interface/AddOns/`:
+- Source: read in `.wow-ui-source/Interface/AddOns/`:
   - `/invite` with an empty message invites the target
     (`Blizzard_ChatFrameBase/Mainline/SlashCommandsOverrides.lua:138-147`);
     `/trade` calls `InitiateTrade("target")`, `/inspect` calls
@@ -274,3 +250,21 @@ read" say what that leaves open.
   itself tests an unknown path with `GetFileIDFromPath(icon) == nil`.
 - Not measured: what these two return for a path or atlas the client lacks
   (read from OPie's use, not from a run); a numeric file ID has no check here.
+
+## Icons of the windows the menu ring opens
+
+- Source: read in `.wow-ui-source/Interface/AddOns/`:
+  - Micro buttons take their art from `LoadMicroButtonTextures(self, name)`,
+    which sets the atlas `UI-HUD-MicroMenu-<name>-Up`
+    (`Blizzard_MicroMenu/Mainline/MainMenuBarMicroButtons.lua:32-38`): name
+    `Collections` (`:1566`), `Legacy` (`:1052`), `Professions` (`:678`),
+    `GuildCommunities` (`:1224`; `GuildCommunities-GuildColor` with a guild
+    tabard, `:1417`). All four `-Up` atlases are in `AtlasInfo.lua` in
+    `.wow-resources` (`Legacy` as `-UP`).
+  - The calendar button's texture is the atlas `ui-hud-minimap-calendar-button`
+    (`Blizzard_Minimap/Camelot/GameTimeFrameTemplate.xml`, `GameTimeFrame.lua:6`).
+  - The social window has no micro button in Forever's code; its own icon is
+    `portraitIcon = Interface\FriendsFrame\Battlenet-Portrait`
+    (`Blizzard_SocialUI/Mainline/SocialUI.xml:6`).
+- Not measured: how each atlas looks in OPie's slice (size, the Up state is the
+  button's normal art); the login icon check reports any the client lacks.

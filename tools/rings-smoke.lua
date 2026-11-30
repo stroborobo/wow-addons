@@ -20,11 +20,11 @@ _G.date = function() return "2026-01-01 12:00" end
 local printed = {}
 _G.print = function(s) printed[#printed + 1] = s end
 
-local loaded, interface = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true, Bo_Fluffy = true, ConsolePort_Menu = true }, 16001
+local loaded, interface = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true, Bo_Fluffy = true }, 16001
 _G.C_AddOns = {
     GetNumAddOns = function() return 7 end,
-    GetAddOnInfo = function(i) return ({ "OPie", "AllTheThings", "ForeverDungeonJournal", "Bo_Zap", "RXPGuides", "Bo_Fluffy", "ConsolePort_Menu" })[i] end,
-    IsAddOnLoaded = function(i) return loaded[({ "OPie", "AllTheThings", "ForeverDungeonJournal", "Bo_Zap", "RXPGuides", "Bo_Fluffy", "ConsolePort_Menu" })[i]] or i == 1 end,
+    GetAddOnInfo = function(i) return ({ "OPie", "AllTheThings", "ForeverDungeonJournal", "Bo_Zap", "RXPGuides", "Bo_Fluffy" })[i] end,
+    IsAddOnLoaded = function(i) return loaded[({ "OPie", "AllTheThings", "ForeverDungeonJournal", "Bo_Zap", "RXPGuides", "Bo_Fluffy" })[i]] or i == 1 end,
 }
 _G.GetBuildInfo = function() return "1.60.1", "1", "Jan 1 2026", interface end
 local unknownSpell = {}
@@ -47,7 +47,7 @@ assert(loadfile("src/Bo_Rings/Data.lua"))("Bo_Rings", ns)
 assert(loadfile("src/Bo_Rings/Rings.lua"))("Bo_Rings", ns)
 check("nothing is set before login", #calls, 0)
 fire("PLAYER_LOGIN")
-check("login sets every ring, the menu ring with its one entry", #calls, 39)
+check("login sets every ring, the menu ring with its one entry", #calls, 38)
 check("through OPie's keeper", calls[1].self, OPie.CustomRings)
 check("a quiet login", #printed, 0)
 check("login gives OPie its settings through its slash command", table.concat(opieCommands, "; "), "set-gamepad-switch always")
@@ -75,12 +75,10 @@ local function labels(ring)
     return table.concat(t, ",")
 end
 check("the menu's top level", labels(menu),
-    "Collections,BoRingsMenuState,Player Options,Calendar,BoRingsMenuSocial,BoRingsMenuCharacter,BoRingsMenuLegacy")
+    "Collections,BoRingsMenuState,Calendar,BoRingsMenuSocial,BoRingsMenuLegacy")
 check("the state ring is embedded", menu[2].embed, true)
 check("the social tabs", labels(byName.BoRingsMenuSocial), "Friends,Recent Allies,Friend Requests,Raid,Guild")
-check("the character tabs", labels(byName.BoRingsMenuCharacter), "Character,Reputation,Skills,PvP,PvP,Currency,Statistics")
 check("the legacy tabs", labels(byName.BoRingsMenuLegacy), "Rewards,Challenges,Trees")
-check("Player Options is ConsolePort's unit menu", menu[3].id, "/click ConsolePortUnit target 1")
 local conditionsOk, longest = true, 0
 for name, ring in pairs(byName) do
     if name:find("^BoRingsMenu") then
@@ -194,13 +192,13 @@ end)(), true)
 
 -- plan: pure, rules by context
 local data = ns.data
-local plan = ns.plan(data, { client = "forever", addons = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true, Bo_Fluffy = true, ConsolePort_Menu = true } })
+local plan = ns.plan(data, { client = "forever", addons = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true, Bo_Fluffy = true } })
 check("all addons, no menu: only the empty menu ring's entry is left out", #plan.leftOut, 1)
-check("all addons, no menu: 38 rings", #plan.rings, 38)
-local menuPlan = ns.plan(data, { client = "forever", addons = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true, Bo_Fluffy = true, ConsolePort_Menu = true },
+check("all addons, no menu: 37 rings", #plan.rings, 37)
+local menuPlan = ns.plan(data, { client = "forever", addons = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true, Bo_Fluffy = true },
     menu = { "Probe: one", "Probe: two" } })
 check("a menu of two: nothing left out", #menuPlan.leftOut, 0)
-check("a menu of two: 39 rings", #menuPlan.rings, 39)
+check("a menu of two: 38 rings", #menuPlan.rings, 38)
 local stuff
 for _, r in ipairs(menuPlan.rings) do if r.key == "BoStuff" then stuff = r.desc end end
 check("the menu ring has one entry per text", #stuff, 2)
@@ -209,10 +207,10 @@ check("labelled with the text", stuff[1].label .. "|" .. stuff[2].label, "Probe:
 check("tokens come from the index", stuff[1]._u .. "|" .. stuff[2]._u, "m1|m2")
 check("the addon's own menu field is not passed on", stuff.menu, nil)
 plan = ns.plan(data, { client = "forever", addons = {} })
-check("no addons: seven entries left out", #plan.leftOut, 7)
+check("no addons: six entries left out", #plan.leftOut, 6)
 check("the ATT ring says why", plan.leftOut[3].why, "addon AllTheThings is not loaded")
 check("no menu: the nesting entry is left out, with the reason", plan.leftOut[6].entry .. ": " .. plan.leftOut[6].why, "ring BoStuff: ring BoStuff has no entries left")
-check("no addons: the ATT sub-ring is not set", #plan.rings, 37)
+check("no addons: the ATT sub-ring is not set", #plan.rings, 36)
 local panelsDesc
 for _, r in ipairs(plan.rings) do if r.key == "Panels" then panelsDesc = r.desc end end
 check("no addons: Panels keeps only the OPie entry", #panelsDesc .. panelsDesc[1].label, "1OPie Settings")
@@ -307,23 +305,22 @@ check("exactly those", table.concat(ns.unknownSpells({ rings = { { key = "A", na
 check("one entry in the Bo's stuff menu", #BoStuffMenu, 1)
 check("it reports what is left out", BoStuffMenu[1].text, "Rings: what is left out")
 ns.apply()
-check("applying again sets every ring again", #calls, 78)
+check("applying again sets every ring again", #calls, 76)
 check("the menu ring last again", calls[#calls].name, "BoRingsMenu")
 
 printed = {}
 loaded, unknownSpell = {}, { [3909] = true, [818] = true }
 BoStuffMenu[1].func()
-check("left out: the heading counts", printed[1], "Rings: left out by the addon's own rules (6)")
+check("left out: the heading counts", printed[1], "Rings: left out by the addon's own rules (5)")
 check("left out: Fluffy", printed[2], '  Util #1 macro /fluffy pet "Fluffy: pet": addon Bo_Fluffy is not loaded')
 check("left out: Zap", printed[3], '  TradeSkills #8 macro /zap "Zap": addon Bo_Zap is not loaded')
 check("left out: the ATT ring", printed[4], "  Panels #1 ring AllTheThings: addon AllTheThings is not loaded")
 check("left out: the RXP entry", printed[6], '  Panels #3 macro /rxp toggle "RXP Guide": addon RXPGuides is not loaded')
-check("left out: Player Options without ConsolePort_Menu", printed[7], '  Menu #3 macro /click ConsolePortUnit target 1 "Player Options": addon ConsolePort_Menu is not loaded')
-check("left out: spells the client lacks", printed[8], "Rings: spell IDs this client does not know: 818, 3909")
+check("left out: spells the client lacks", printed[7], "Rings: spell IDs this client does not know: 818, 3909")
 check("the report is kept for the SavedVariables, with its time", BoRingsDB.leftOut.at, "2026-01-01 12:00")
-check("line for line as printed", BoRingsDB.leftOut.lines[8], printed[8])
+check("line for line as printed", BoRingsDB.leftOut.lines[7], printed[7])
 printed = {}
-loaded, unknownSpell = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true, Bo_Fluffy = true, ConsolePort_Menu = true }, {}
+loaded, unknownSpell = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true, Bo_Fluffy = true }, {}
 BoStuffMenu[1].func()
 check("the entry reports too: nothing left out with the menu entry", printed[1], "Rings: nothing left out by the addon's own rules")
 check("and finds every spell", printed[2], "Rings: this client knows every spell ID in the data")
@@ -337,7 +334,7 @@ _G.BoStuffMenu = {
 local before = #calls
 printed = {}
 ns.apply()
-check("with a menu the rings are 39", #calls - before, 39)
+check("with a menu the rings are 38", #calls - before, 38)
 local setStuff
 for i = before + 1, #calls do if calls[i].name == "BoRingsBoStuff" then setStuff = calls[i].desc end end
 check("the menu ring is set with both entries", setStuff and #setStuff, 2)
@@ -353,7 +350,7 @@ _G.BoStuffMenu = nil
 calls = {}
 
 -- icons the client does not know: said loud at login, and in the report
-unknownIcon["Interface\\Calendar\\MeetingIcon"] = true
+unknownIcon["ui-hud-minimap-calendar-button"] = true
 unknownIcon["friends-icon-tab-raid"] = true
 printed = {}
 fire("PLAYER_LOGIN")
@@ -362,13 +359,13 @@ for _, line in ipairs(printed) do if line:find("icons this client does not know"
 check("login says how many icons are unknown", iconLine and iconLine:find("2 icons this client does not know", 1, true) ~= nil, true)
 check("and names the first", iconLine and iconLine:find("MenuSocial #4 friends-icon-tab-raid", 1, true) ~= nil, true)
 printed = {}
-local reportPlan = ns.plan(ns.data, { client = "forever", addons = { ConsolePort_Menu = true } })
+local reportPlan = ns.plan(ns.data, { client = "forever", addons = {} })
 local bad = ns.unknownIcons(reportPlan, function(icon) return not unknownIcon[icon] end)
 check("the check finds both icons", #bad, 2)
 local report = ns.leftOutLines(reportPlan, {}, bad)
 check("the report has the icon heading", report[#report - 2], "Rings: icons this client does not know (2)")
 check("and one line per icon", report[#report - 1] .. "|" .. report[#report],
-    "  MenuSocial #4: friends-icon-tab-raid|  Menu #4: Interface\\Calendar\\MeetingIcon")
+    "  MenuSocial #4: friends-icon-tab-raid|  Menu #3: ui-hud-minimap-calendar-button")
 check("a number is not checked", #ns.unknownIcons({ rings = { { key = "X", desc = { { icon = 1 } } } } }, function() return false end), 0)
 unknownIcon = {}
 check("no unknown icons: the report says so", ns.leftOutLines(reportPlan, {}, {})[#ns.leftOutLines(reportPlan, {}, {})], "Rings: this client knows every icon in the data")
@@ -381,7 +378,7 @@ local savedFile = _G.GetFileIDFromPath
 _G.GetFileIDFromPath = nil
 printed = {}
 fire("PLAYER_LOGIN")
-check("without GetFileIDFromPath the rings still load", #calls, 38)
+check("without GetFileIDFromPath the rings still load", #calls, 37)
 local notChecked = 0
 for _, line in ipairs(printed) do if line:find("icons not checked: GetFileIDFromPath is missing", 1, true) then notChecked = notChecked + 1 end end
 check("and login says so once", notChecked, 1)

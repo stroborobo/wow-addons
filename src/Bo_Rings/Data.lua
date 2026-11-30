@@ -160,25 +160,23 @@ ns.data = {
         },
         -- Replaces ConsolePort's main menu on Back (the gamepad's View key).
         -- A window opens with a secure `/click` of the game's own Button, as
-        -- ConsolePort does (also in combat). The tabs of Character, Social
-        -- and Legacy are not named Buttons, so those entries run Blizzard's
-        -- Lua with `/run`, which the game refuses in combat; the facts, with
-        -- the files they come from, are in data/client-facts-read.md.
-        -- Icons: a file or atlas the Forever UI code or an installed addon
-        -- names; the login check lists any this client does not know.
-        -- Left out: Whisper (needs a name), Quest Log, Group Finder, Game Menu.
+        -- ConsolePort does (also in combat). The tabs of Social and Legacy
+        -- are not named Buttons, so those entries run Blizzard's Lua with
+        -- `/run`, which the game refuses in combat; the facts, with the files
+        -- they come from, are in data/client-facts-read.md.
+        -- Icons: a file or atlas the Forever UI code names; an entry that
+        -- opens a window shows the window's icon (its micro button's atlas,
+        -- the social window's portrait), not its tab's. The login check lists
+        -- any this client does not know.
+        -- Left out: Character (bound directly), Player Options (no ConsolePort
+        -- dependency), Whisper (needs a name), Quest Log, Group Finder, Game Menu.
         { key = "Menu", name = "Rings: Menu", hotkey = "PADBACK",
             { id = "/click CollectionsMicroButton", label = "Collections",
-                icon = "Interface\\ICONS\\inv_misc_enggizmos_19" },
+                icon = "UI-HUD-MicroMenu-Collections-Up" },
             { "ring", "MenuState", embed = true },
-            -- ConsolePort's own secure button opens its unit menu (Whisper
-            -- and the rest); the same `target` it gets from its binding.
-            { id = "/click ConsolePortUnit target 1", label = "Player Options", addon = "ConsolePort_Menu",
-                icon = "Interface\\FriendsFrame\\Battlenet-Portrait" },
             { id = "/click GameTimeFrame", label = "Calendar",
-                icon = "Interface\\Calendar\\MeetingIcon" },
-            { "ring", "MenuSocial", icon = "friends-icon-tab-friends" },
-            { "ring", "MenuCharacter", icon = "Interface\\Paperdoll\\UI-PaperDoll-Slot-Relic" },
+                icon = "ui-hud-minimap-calendar-button" },
+            { "ring", "MenuSocial", icon = "Interface\\FriendsFrame\\Battlenet-Portrait" },
             { "ring", "MenuLegacy", icon = "UI-HUD-MicroMenu-Legacy-Up" },
         },
         -- One action, the one that fits now: State.lua sets `bostate`. The
@@ -197,7 +195,7 @@ ns.data = {
         -- unnamed, so every tab but Friends (the QuickJoin button opens that
         -- one) goes through SocialUIControl.
         { key = "MenuSocial", name = "Rings: Menu: Social",
-            { id = "/click QuickJoinToastButton", label = "Friends", icon = "friends-icon-tab-friends" },
+            { id = "/click QuickJoinToastButton", label = "Friends", icon = "Interface\\FriendsFrame\\Battlenet-Portrait" },
             { id = "/run SocialUIControl.OpenToTab(SocialUITabType.RecentAllies)", label = "Recent Allies", u = "allies",
                 icon = "friends-icon-tab-recentallies" },
             { id = "/run SocialUIControl.OpenToTab(SocialUITabType.FriendRequests)", label = "Friend Requests", u = "requests",
@@ -206,26 +204,7 @@ ns.data = {
                 icon = "friends-icon-tab-raid" },
             -- Shown only in a guild: State.lua sets `boguild`.
             { id = "/click GuildMicroButton", label = "Guild",
-                icon = "Interface\\ICONS\\Achievement_GuildPerk_EverybodysFriend", show = "[boguild]" },
-        },
-        -- The micro button opens the Character tab; the others have no named
-        -- Button (CharacterFrameModeTab1..6 are Frames).
-        { key = "MenuCharacter", name = "Rings: Menu: Character",
-            { id = "/click CharacterMicroButton", label = "Character",
-                icon = "Interface\\Paperdoll\\UI-PaperDoll-Slot-Relic" },
-            { id = '/run ToggleCharacter("ReputationFrame")', label = "Reputation",
-                icon = "Interface\\ICONS\\INV_SideTab_Reputation2_c60" },
-            { id = '/run ToggleCharacter("SkillsFrame")', label = "Skills",
-                icon = "Interface\\ICONS\\Ability_Racial_JackofAllTrades" },
-            -- The tab's icon depends on the faction.
-            { id = '/run ToggleCharacter("PVPRankFrame")', label = "PvP", u = "pvpa", show = "[alliance]",
-                icon = "Interface\\ICONS\\INV_SideTab_Honor_Alliance_c60" },
-            { id = '/run ToggleCharacter("PVPRankFrame")', label = "PvP", u = "pvph", show = "[horde]",
-                icon = "Interface\\ICONS\\INV_SideTab_Honor_Horde_c60" },
-            { id = '/run ToggleCharacter("TokenFrame")', label = "Currency",
-                icon = "Interface\\ICONS\\INV_SideTab_Currency_c60" },
-            { id = '/run ToggleCharacter("StatisticsFrame")', label = "Statistics",
-                icon = "Interface\\ICONS\\INV_SideTab_Stats_c60" },
+                icon = "UI-HUD-MicroMenu-GuildCommunities-Up", show = "[boguild]" },
         },
         -- Achievements open as Challenges here, so there is no entry of their
         -- own. The pages are Blizzard's: 1 Rewards, 2 Challenges, 3 Trees. The
@@ -234,7 +213,7 @@ ns.data = {
         -- tabs are unnamed Frames, so the other pages run Lua with `/run`.
         { key = "MenuLegacy", name = "Rings: Menu: Legacy",
             { id = "/click LegacyMicroButton",
-                label = "Rewards", icon = "Interface\\Icons\\UI_Chat" },
+                label = "Rewards", icon = "UI-HUD-MicroMenu-Legacy-Up" },
             { id = "/run ToggleLegacyChallenges()", label = "Challenges",
                 icon = "Interface\\Icons\\achievement_guildperk_honorablemention" },
             { id = "/run if C_MajorFactions.GetCurrentRenownLevel(Constants.LegacyConsts.LEGACY_REWARD_TRACK_FACTION_ID)>0 then LegacySystemFrame_LoadUI() ShowUIPanel(LegacySystemFrame) EventRegistry:TriggerEvent(\"Legacy.SelectPage\",3) end",
@@ -257,9 +236,9 @@ ns.data = {
             -- OPie registers its own `profs` panel entry only for modern clients.
             -- A secure click of the micro button, which opens the window in
             -- combat too; it toggles ProfessionsFrame in Forever. The icon is
-            -- the one that window shows.
+            -- the micro button's.
             { id = "/click ProfessionMicroButton",
-                label = "Professions", icon = "Interface\\Icons\\INV_SideTab_Professions_c60" },
+                label = "Professions", icon = "UI-HUD-MicroMenu-Professions-Up" },
             { id = "/cast {{spell:3908/3909/3910/12180}}", icon = "Interface\\Icons\\Trade_Tailoring" },
             { id = "/cast {{spell:2108/3104/3811/10662}}", icon = "Interface\\Icons\\Trade_LeatherWorking" },
             { id = "/cast {{spell:2018/3100/3538/9785}}", icon = 136241 },
