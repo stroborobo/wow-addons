@@ -471,6 +471,10 @@ starts; `CLAUDE.md` points here.
      exists only if a ring entry in `src/Bo_Rings/Data.lua` or a
      `BoStuffMenu` entry calls that slash form. A menu entry that calls the
      Lua function directly is no user of the slash form.
+   - Before listing something as missing or proposing to add it, ask
+     whether it has to exist at all, and who needs it. A list of gaps comes
+     with the agent's own judgement on each item, not as a to-do list; this
+     holds for reports passed on from another agent too.
    - Everything else is deleted, not made reachable. What should run
      automatically gets no command as a way out; if it does not run, that
      is a bug, reported loudly (a chat line saying what failed).
@@ -493,6 +497,12 @@ starts; `CLAUDE.md` points here.
    - Before claiming how the client behaves, or asking Bo to test it, look
      in `data/client-facts.md` (measured) and `data/client-facts-read.md`
      (read or remembered).
+   - The same holds for our own code. Before proposing a rule, a check or a
+     design, or claiming how one of our addons behaves, read the code
+     concerned (for example `src/Bo_Core/Panel.lua` before saying anything
+     about windows), and name the source: read, measured or remembered. An
+     agent whose context was summarized knows the code only from the
+     summary; three wrong claims about our windows came from that.
 4. **Measure once, then know.** An assumption about the client that is
    needed more than once becomes a client fact with a probe
    (`src/Bo_Probe/ClientFacts.lua`) instead of being tested case by case.
