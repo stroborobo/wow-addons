@@ -291,8 +291,34 @@ function ns.unknownSpells(data, knows)
     return unknown
 end
 
--- The left-out list as lines for the chat.
-function ns.leftOutLines(plan, unknown)
+-- The icons of the entries OPie gets that `knows(icon)` denies, as
+-- { { ring, index, icon }, ... }. Only icons given as a path or atlas name
+-- are checked; a file ID has no cheap check.
+function ns.unknownIcons(plan, knows)
+    local unknown = {}
+    for _, ring in ipairs(plan.rings) do
+        for i, entry in ipairs(ring.desc) do
+            local icon = entry.icon
+            if type(icon) == "string" and not knows(icon) then
+                unknown[#unknown + 1] = { ring = ring.key, index = i, icon = icon }
+            end
+        end
+    end
+    return unknown
+end
+
+-- The unknown icons as one line each, for the chat.
+local function iconLines(unknownIcons)
+    local lines = {}
+    for _, u in ipairs(unknownIcons) do
+        lines[#lines + 1] = string.format("  %s #%d: %s", u.ring, u.index, u.icon)
+    end
+    return lines
+end
+
+-- The left-out list as lines for the chat. `unknownIcons` (optional) is
+-- ns.unknownIcons' answer; nil leaves the icon check out of the report.
+function ns.leftOutLines(plan, unknown, unknownIcons)
     local lines = {}
     if #plan.leftOut == 0 then
         lines[1] = "Rings: nothing left out by the addon's own rules"
@@ -304,6 +330,14 @@ function ns.leftOutLines(plan, unknown)
     end
     lines[#lines + 1] = #unknown == 0 and "Rings: this client knows every spell ID in the data"
         or ("Rings: spell IDs this client does not know: " .. table.concat(unknown, ", "))
+    if unknownIcons then
+        if #unknownIcons == 0 then
+            lines[#lines + 1] = "Rings: this client knows every icon in the data"
+        else
+            lines[#lines + 1] = "Rings: icons this client does not know (" .. #unknownIcons .. ")"
+            for _, line in ipairs(iconLines(unknownIcons)) do lines[#lines + 1] = line end
+        end
+    end
     return lines
 end
 
@@ -324,6 +358,11 @@ end
 
 local function knowsSpell(id)
     return C_Spell.GetSpellName(id) ~= nil
+end
+
+-- A path is a file the client has, or an atlas name (OPie takes both).
+local function knowsIcon(icon)
+    return GetFileIDFromPath(icon) ~= nil or C_Texture.GetAtlasInfo(icon) ~= nil
 end
 
 -- Hands the rings to OPie, inner first: OPie builds a nested ring's entry
@@ -357,7 +396,7 @@ local function showLeftOut()
         print("|cffff4040Rings: the ring data is broken: " .. table.concat(errors or {}, "; ") .. "|r")
         return
     end
-    local lines = ns.leftOutLines(plan, ns.unknownSpells(ns.data, knowsSpell))
+    local lines = ns.leftOutLines(plan, ns.unknownSpells(ns.data, knowsSpell), ns.unknownIcons(plan, knowsIcon))
     for _, line in ipairs(lines) do
         print(line)
     end
@@ -394,6 +433,14 @@ local frame = CreateFrame("Frame")
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:SetScript("OnEvent", function()
     report(ns.apply())
+    -- A missing icon shows as a question mark in the ring: say so at login,
+    -- loud, not only in the left-out report.
+    local plan = ns.plan(ns.data, ns.context())
+    local badIcons = plan and ns.unknownIcons(plan, knowsIcon) or {}
+    if #badIcons > 0 then
+        print("|cffff4040Rings: " .. #badIcons .. " icons this client does not know (\"Rings: what is left out\" lists them): "
+            .. badIcons[1].ring .. " #" .. badIcons[1].index .. " " .. badIcons[1].icon .. (#badIcons > 1 and ", ..." or "") .. "|r")
+    end
     -- OPie's public API sets no options; its slash command does.
     local opie = SlashCmdList.OPIE
     for _, command in ipairs(ns.data.opie or {}) do

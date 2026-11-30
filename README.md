@@ -222,17 +222,23 @@ Test commands run from the repo root in the dev shell (see Setup);
     left out" lists unknown ones).
   - "Rings: Menu" replaces ConsolePort's main menu and is bound to Back
     (`PADBACK`): Collections, one state action (leave vehicle or taxi, enter
-    or leave the dungeon, leave party; only the one that fits now), Target
-    (invite, trade, inspect, follow), Calendar, and the rings Social, Character
-    and Legacy with one entry per tab. Guild shows only in a guild. `State.lua`
-    keeps the two OPie conditions `bostate` and `boguild` current from game
-    events, through OPie's Kindred. Windows open by a secure `/click` of the
-    game's Button where there is one; tabs run Blizzard's Lua and the game
-    refuses that in combat. Left out: Friend Requests (Forever's friends
-    window has no such tab), Whisper (needs a name), Quest Log, Group Finder,
-    Game Menu. What was read and what is unmeasured:
-    `data/client-facts-read.md`. ConsolePort binds Back too; free that
-    binding there (its Bindings settings) or the two compete.
+    or leave the dungeon, leave party; only the one that fits now), Player
+    Options (ConsolePort's own unit menu, `/click ConsolePortUnit target 1`;
+    left out without `ConsolePort_Menu`), Calendar, and the rings Social,
+    Character and Legacy with one entry per tab. Guild shows only in a guild.
+    `State.lua` keeps the two OPie conditions `bostate` and `boguild` current
+    from game events, through OPie's Kindred. A window opens by a secure
+    `/click` of the game's own Button, as ConsolePort does, which also works
+    in combat; the tabs of Character, Social and Legacy are not named
+    Buttons, so those entries run Blizzard's Lua with `/run`, which the game
+    refuses in combat. Left out: Whisper as an entry of its own (it is in the
+    unit menu), Quest Log, Group Finder, Game Menu. What was read, from which
+    file, and what is unmeasured: `data/client-facts-read.md`. ConsolePort
+    binds Back too; free that binding there or the two compete.
+  - Icons: each is a file or atlas the Forever UI code or an installed addon
+    names. At login every string icon is checked with `GetFileIDFromPath` and
+    `C_Texture.GetAtlasInfo`; one the client does not know gets a red chat
+    line and is listed in "Rings: what is left out".
   - Open: hold the binding. "Rings: what is left out" in the Bo's stuff
     menu reports what is left out; the rings are set at login, `/reload`
     sets them again. The left-out report lists the entries the addon's own

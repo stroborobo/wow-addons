@@ -159,75 +159,84 @@ ns.data = {
             { id = 15473 },   -- Shadowform
         },
         -- Replaces ConsolePort's main menu on Back (the gamepad's View key).
-        -- Windows open through a secure `/click` of a named Button where the
-        -- game has one (also works in combat); tabs have none, so they run
-        -- Blizzard's own Lua (`ToggleCharacter` and others), which the game
-        -- refuses in combat. See data/client-facts-read.md. Left out because
-        -- the Forever client has no way for a ring: Friend Requests (no such
-        -- tab), Whisper (needs a name), Quest Log, Group Finder, Game Menu.
+        -- A window opens with a secure `/click` of the game's own Button, as
+        -- ConsolePort does (also in combat). The tabs of Character, Social
+        -- and Legacy are not named Buttons, so those entries run Blizzard's
+        -- Lua with `/run`, which the game refuses in combat; the facts, with
+        -- the files they come from, are in data/client-facts-read.md.
+        -- Icons: a file or atlas the Forever UI code or an installed addon
+        -- names; the login check lists any this client does not know.
+        -- Left out: Whisper (needs a name), Quest Log, Group Finder, Game Menu.
         { key = "Menu", name = "Rings: Menu", hotkey = "PADBACK",
             { id = "/click CollectionsMicroButton", label = "Collections",
-                icon = "Interface\\Icons\\INV_Misc_Bag_10" },
+                icon = "Interface\\ICONS\\inv_misc_enggizmos_19" },
             { "ring", "MenuState", embed = true },
-            { "ring", "MenuTarget", icon = "Interface\\Icons\\Achievement_Character_Human_Male" },
+            -- ConsolePort's own secure button opens its unit menu (Whisper
+            -- and the rest); the same `target` it gets from its binding.
+            { id = "/click ConsolePortUnit target 1", label = "Player Options", addon = "ConsolePort_Menu",
+                icon = "Interface\\FriendsFrame\\Battlenet-Portrait" },
             { id = "/click GameTimeFrame", label = "Calendar",
-                icon = "Interface\\Icons\\INV_Misc_Note_06" },
-            { "ring", "MenuSocial", icon = "Interface\\Icons\\INV_Misc_GroupLooking" },
-            { "ring", "MenuCharacter", icon = "Interface\\Icons\\INV_Shirt_White_01" },
-            { "ring", "MenuLegacy", icon = "Interface\\Icons\\INV_Misc_Book_11" },
+                icon = "Interface\\Calendar\\MeetingIcon" },
+            { "ring", "MenuSocial", icon = "friends-icon-tab-friends" },
+            { "ring", "MenuCharacter", icon = "Interface\\Paperdoll\\UI-PaperDoll-Slot-Relic" },
+            { "ring", "MenuLegacy", icon = "UI-HUD-MicroMenu-Legacy-Up" },
         },
         -- One action, the one that fits now: State.lua sets `bostate`. The
         -- vehicle and taxi button is Blizzard's own (hidden unless it applies).
         { key = "MenuState", name = "Rings: Menu: State",
             { id = "/click MainMenuBarVehicleLeaveButton", label = "Leave Vehicle / Taxi",
-                icon = "Interface\\Icons\\Ability_Mount_RidingHorse", show = "[bostate:leave]" },
+                icon = "Interface\\Vehicles\\UI-Vehicles-Button-Exit-Up", show = "[bostate:leave]" },
             { id = "/run LFGTeleport(true)", label = "Leave Dungeon",
-                icon = "Interface\\Icons\\Spell_Arcane_TeleportOrgrimmar", show = "[bostate:dungeonout]" },
+                icon = "Interface\\ICONS\\Spell_Shadow_Teleport", show = "[bostate:dungeonout]" },
             { id = "/run LFGTeleport(false)", label = "Enter Dungeon",
-                icon = "Interface\\Icons\\Spell_Arcane_TeleportStormWind", show = "[bostate:dungeonin]" },
+                icon = "Interface\\ICONS\\Spell_Shadow_Teleport", show = "[bostate:dungeonin]" },
             { id = "/run C_PartyInfo.LeaveParty()", label = "Leave Party",
-                icon = "Interface\\Icons\\INV_Misc_GroupNeedMore", show = "[bostate:party]" },
+                icon = "Interface\\ICONS\\Spell_Shadow_Teleport", show = "[bostate:party]" },
         },
-        -- Player Options for the target, as the slash commands the game has.
-        { key = "MenuTarget", name = "Rings: Menu: Target",
-            { id = "/invite", label = "Invite", icon = "Interface\\Icons\\INV_Letter_15" },
-            { id = "/trade", label = "Trade", icon = "Interface\\Icons\\INV_Misc_Coin_01" },
-            { id = "/inspect", label = "Inspect", icon = "Interface\\Icons\\INV_Misc_Spyglass_02" },
-            { id = "/follow", label = "Follow", icon = "Interface\\Icons\\Ability_Tracking" },
-        },
+        -- Forever's social window is Blizzard's SocialUI: its tabs are
+        -- unnamed, so every tab but Friends (the QuickJoin button opens that
+        -- one) goes through SocialUIControl.
         { key = "MenuSocial", name = "Rings: Menu: Social",
-            { id = "/run ToggleFriendsFrame(1)", label = "Friends",
-                icon = "Interface\\Icons\\INV_Misc_GroupLooking" },
-            { id = "/run local h=FriendsTabHeader if not FriendsFrame:IsShown() then ToggleFriendsFrame(1) end if h and h.recentAlliesTabID then h:SelectTab(h.recentAlliesTabID) end",
-                label = "Recent Allies", icon = "Interface\\Icons\\INV_Misc_Note_03" },
-            { id = "/run ToggleFriendsFrame(2)", label = "Raid", icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01" },
+            { id = "/click QuickJoinToastButton", label = "Friends", icon = "friends-icon-tab-friends" },
+            { id = "/run SocialUIControl.OpenToTab(SocialUITabType.RecentAllies)", label = "Recent Allies", u = "allies",
+                icon = "friends-icon-tab-recentallies" },
+            { id = "/run SocialUIControl.OpenToTab(SocialUITabType.FriendRequests)", label = "Friend Requests", u = "requests",
+                icon = "friends-icon-tab-friendRequest" },
+            { id = "/run SocialUIControl.OpenToTab(SocialUITabType.RaidList)", label = "Raid", u = "raid",
+                icon = "friends-icon-tab-raid" },
             -- Shown only in a guild: State.lua sets `boguild`.
             { id = "/click GuildMicroButton", label = "Guild",
-                icon = "Interface\\Icons\\INV_Shirt_GuildTabard_01", show = "[boguild]" },
+                icon = "Interface\\ICONS\\Achievement_GuildPerk_EverybodysFriend", show = "[boguild]" },
         },
+        -- The micro button opens the Character tab; the others have no named
+        -- Button (CharacterFrameModeTab1..6 are Frames).
         { key = "MenuCharacter", name = "Rings: Menu: Character",
-            { id = '/run ToggleCharacter("PaperDollFrame")', label = "Character",
-                icon = "Interface\\Icons\\INV_Shirt_White_01" },
+            { id = "/click CharacterMicroButton", label = "Character",
+                icon = "Interface\\Paperdoll\\UI-PaperDoll-Slot-Relic" },
             { id = '/run ToggleCharacter("ReputationFrame")', label = "Reputation",
-                icon = "Interface\\Icons\\INV_Banner_01" },
+                icon = "Interface\\ICONS\\INV_SideTab_Reputation2_c60" },
             { id = '/run ToggleCharacter("SkillsFrame")', label = "Skills",
-                icon = "Interface\\Icons\\INV_Misc_Book_09" },
-            { id = '/run ToggleCharacter("PVPRankFrame")', label = "PvP",
-                icon = "Interface\\Icons\\INV_BannerPVP_01" },
+                icon = "Interface\\ICONS\\Ability_Racial_JackofAllTrades" },
+            -- The tab's icon depends on the faction.
+            { id = '/run ToggleCharacter("PVPRankFrame")', label = "PvP", u = "pvpa", show = "[alliance]",
+                icon = "Interface\\ICONS\\INV_SideTab_Honor_Alliance_c60" },
+            { id = '/run ToggleCharacter("PVPRankFrame")', label = "PvP", u = "pvph", show = "[horde]",
+                icon = "Interface\\ICONS\\INV_SideTab_Honor_Horde_c60" },
             { id = '/run ToggleCharacter("TokenFrame")', label = "Currency",
-                icon = "Interface\\Icons\\INV_Misc_Coin_02" },
+                icon = "Interface\\ICONS\\INV_SideTab_Currency_c60" },
             { id = '/run ToggleCharacter("StatisticsFrame")', label = "Statistics",
-                icon = "Interface\\Icons\\INV_Misc_Note_02" },
+                icon = "Interface\\ICONS\\INV_SideTab_Stats_c60" },
         },
         -- Achievements open as Challenges here, so there is no entry of their
-        -- own. The pages are Blizzard's: 1 Rewards, 2 Challenges, 3 Trees.
+        -- own. The pages are Blizzard's: 1 Rewards, 2 Challenges, 3 Trees; the
+        -- tabs are unnamed Frames.
         { key = "MenuLegacy", name = "Rings: Menu: Legacy",
             { id = "/run if C_MajorFactions.GetCurrentRenownLevel(Constants.LegacyConsts.LEGACY_REWARD_TRACK_FACTION_ID)>0 then LegacySystemFrame_LoadUI() ShowUIPanel(LegacySystemFrame) EventRegistry:TriggerEvent(\"Legacy.SelectPage\",1) end",
-                label = "Rewards", u = "rewards", icon = "Interface\\Icons\\INV_Misc_Gift_01" },
+                label = "Rewards", u = "rewards", icon = "Interface\\Icons\\UI_Chat" },
             { id = "/run ToggleLegacyChallenges()", label = "Challenges",
-                icon = "Interface\\Icons\\Achievement_Boss_Ragnaros" },
+                icon = "Interface\\Icons\\achievement_guildperk_honorablemention" },
             { id = "/run if C_MajorFactions.GetCurrentRenownLevel(Constants.LegacyConsts.LEGACY_REWARD_TRACK_FACTION_ID)>0 then LegacySystemFrame_LoadUI() ShowUIPanel(LegacySystemFrame) EventRegistry:TriggerEvent(\"Legacy.SelectPage\",3) end",
-                label = "Trees", u = "trees", icon = "Interface\\Icons\\INV_Misc_Herb_09" },
+                label = "Trees", u = "trees", icon = "Interface\\Icons\\achievement_guildperk_everybodysfriend" },
         },
         { key = "Util", name = "Rings: Util",
             { id = "/fluffy pet", label = "Fluffy: pet", addon = "Bo_Fluffy",
