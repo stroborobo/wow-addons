@@ -118,6 +118,22 @@ read" say what that leaves open.
 - Not measured: a secure `/click` of Blizzard's protected micro buttons from
   an OPie macro in combat. That stays a read fact (next section) until the
   in-game check confirms it.
+- Observed (Bo, in game, Forever, 2026-12-01) and read: Bo's macro
+  `/run if not MovePadFrame then MovePad_LoadUI(); MovePadFrame:Hide()end`
+  then `/click MovePadForward` works in combat.
+  - Read (`Blizzard_MovePad/Blizzard_MovePad.xml:29-31`): `MovePadForward`
+    is a `CheckButton` whose `startAction` is the global `MoveForwardStart`
+    (xml KeyValue). Its `OnClick` (`:11`) runs `OnMovePadCheckboxClick`
+    (`Blizzard_MovePad.lua:115-127`), which calls `self.startAction()`.
+  - So a `/click` from a macro on a hidden Blizzard button, whose `OnClick`
+    calls a movement function, runs in combat.
+  - Not found: whether `MoveForwardStart` is protected. The client's lists
+    (`.wow-resources/Resources/GlobalAPI.lua:6226` has the name) carry no
+    protected flag and the UI source has no note on it; any answer here is
+    remembered, not read. The observation therefore does not show that a
+    `/click` runs protected code in combat.
+  - This supports, but does not replace, the check of a micro button
+    (`/click` of a protected window button from an OPie macro in combat).
 
 ## Window tabs open without taint only through a secure `/click` on a named Button
 
