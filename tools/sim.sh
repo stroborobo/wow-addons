@@ -39,7 +39,10 @@ cp -R "$repo/sim/!BoSimShim" "$repo/sim/!BoSimShimSecure" "$OUT/addons/"
 # the like), one level deep.
 copy() {
     [ -d "$OUT/addons/$1" ] && return 0
-    src="$wow/_forever_/Interface/AddOns/$1"
+    # The repo's own addon first: the install links to one checkout (main), so
+    # a test run in a worktree would otherwise test main's code.
+    src="$repo/src/$1"
+    [ -d "$src" ] || src="$wow/_forever_/Interface/AddOns/$1"
     [ -d "$src" ] || { echo "no addon $1 in $wow/_forever_" >&2; exit 2; }
     cp -RL "$src" "$OUT/addons/"
 }

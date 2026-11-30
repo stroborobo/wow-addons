@@ -24,6 +24,12 @@ fill(C_Texture, "GetAtlasElementID", function(atlas)
     return C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas) and 1 or 0
 end)
 
+-- The client's file ID for a texture path, nil for a file it lacks. The
+-- simulator has no file list, so every path gets 1 (approximated).
+fill(_G, "GetFileIDFromPath", function(path)
+    return type(path) == "string" and path:find("[\\/]") and 1 or nil
+end)
+
 -- The client answers its own interface for every installed addon (16001
 -- for OPie, ConsolePort, Bo_Probe) and 0 for an unknown one.
 _G.C_AddOns = _G.C_AddOns or {}

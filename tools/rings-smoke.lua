@@ -375,6 +375,26 @@ check("no unknown icons: the report says so", ns.leftOutLines(reportPlan, {}, {}
 check("without the icon check the report has no icon line", ns.leftOutLines(reportPlan, {})[#ns.leftOutLines(reportPlan, {})]:find("icon", 1, true), nil)
 calls = {}
 
+-- a client without the icon functions: said once, loud; the rings still load
+-- and the report names the reason instead of failing
+local savedFile = _G.GetFileIDFromPath
+_G.GetFileIDFromPath = nil
+printed = {}
+fire("PLAYER_LOGIN")
+check("without GetFileIDFromPath the rings still load", #calls, 38)
+local notChecked = 0
+for _, line in ipairs(printed) do if line:find("icons not checked: GetFileIDFromPath is missing", 1, true) then notChecked = notChecked + 1 end end
+check("and login says so once", notChecked, 1)
+local notCheckedLines = ns.leftOutLines(reportPlan, {}, nil, "GetFileIDFromPath is missing")
+check("the report says why icons were not checked", notCheckedLines[#notCheckedLines], "Rings: icons not checked: GetFileIDFromPath is missing")
+_G.GetFileIDFromPath = savedFile
+_G.C_Texture = nil
+printed = {}
+fire("PLAYER_LOGIN")
+check("without C_Texture too", printed[#printed]:find("C_Texture.GetAtlasInfo is missing", 1, true) ~= nil, true)
+_G.C_Texture = { GetAtlasInfo = function() return nil end }
+calls = {}
+
 -- failures are reported
 printed = {}
 refuse = "A ring with this name already exists and cannot be modified"
