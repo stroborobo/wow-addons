@@ -249,7 +249,8 @@ Test commands run from the repo root in the dev shell (see Setup);
   - "Rings: Bo's stuff" (in Util) lists the actions in `BoStuffMenu`, one
     entry each, so the controller reaches them; `/rings menu N` runs the
     N-th. The list is read when the rings are set at login: actions added
-    to `BoStuffMenu` later appear after `/reload`.
+    to `BoStuffMenu` later appear after `/reload`. Each item is
+    `{ text, func, icon }`; the ring entry takes the icon from the item.
   - Needs: OPie.
   - Test: `lua tools/rings-smoke.lua`, `lua tools/rings-state-smoke.lua`,
     `lua tools/test-rings-describe.lua`,
@@ -490,8 +491,12 @@ starts; `CLAUDE.md` points here.
    ask. Chat names the entry, never a command to type. The entry lives only
    as long as the ask: once the measurement is evaluated, the entry goes,
    and the probe behind it too.
-   - The entry is `{ text = "Addon: what it does", func = ... }`, inserted
-     into the global `BoStuffMenu`.
+   - The entry is `{ text = "Addon: what it does", func = ..., icon = ... }`,
+     inserted into the global `BoStuffMenu`. A new entry brings its own icon,
+     distinct from the others (a file ID, a path under `Interface\Icons`, or
+     an atlas the client lists): the ring shows only the icon, the label is
+     cut off. An entry without one is reported at login and in "Rings: what
+     is left out".
 2. **A slash command needs a reason.** Two reasons count, nothing else:
    - Window: every window Bo opens and closes has one toggle action,
      available as a slash command and as a key binding (`Bindings.xml` and

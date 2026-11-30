@@ -110,7 +110,7 @@ end
 -- update on their own. Textures
 -- are the ones LibDBIcon uses for the round look.
 -- Right click opens a menu of actions Bo's other addons put into the global
--- BoStuffMenu ({ text = ..., func = ... } each), so a command needs no
+-- BoStuffMenu ({ text = ..., func = ..., icon = ... } each), so a command needs no
 -- typing: the touchpad reaches the button, the keyboard is out of reach.
 BoStuffMenu = BoStuffMenu or {}
 

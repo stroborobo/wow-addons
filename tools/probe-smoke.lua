@@ -50,6 +50,10 @@ if not entry then
     print("FAIL: no menu entry \"Probe: record\"")
     failed = true
 else
+    if not entry.icon then
+        print("FAIL: the entry \"Probe: record\" has no icon")
+        failed = true
+    end
     local said, real = {}, print
     print = function(s) said[#said + 1] = s end
     entry.func()

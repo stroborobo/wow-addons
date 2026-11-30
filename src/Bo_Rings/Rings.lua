@@ -185,13 +185,16 @@ end
 --                                              ring after its own inner
 --                                              rings); empty rings are
 --                                              not in it
---     leftOut = { { ring, index, entry, why }, ... } }
+--     leftOut = { { ring, index, entry, why }, ... },
+--     noIcon = { text, ... } }   (menu items that bring no icon)
 -- or nil and a list of problems when the data is broken. Fresh tables each
 -- call: OPie keeps and changes what it is given. OPie joins a ring's `_u`
 -- and an entry's `_u` into the entry's token, so the ring part ends in "_"
 -- and the keys have none: tokens are unique across all rings.
 -- context = { client = "forever", addons = { [addonName] = true, ... },
---             menu = { text, ... } }   (menu: nil or empty = no menu)
+--             menu = { { text = ..., icon = ... }, ... } }
+--             (menu: nil or empty = no menu; an item without an icon is
+--             still a ring entry, and is listed in plan.noIcon)
 function ns.plan(data, context)
     local errors = validate(data)
     if #errors > 0 then return nil, errors end
@@ -211,7 +214,7 @@ function ns.plan(data, context)
     end
     for _, key in ipairs(roots) do visit(key) end
 
-    local built, leftOut, kept, descs = {}, {}, {}, {}
+    local built, leftOut, kept, descs, noIcon = {}, {}, {}, {}, {}
     for _, key in ipairs(order) do
         local ring = byKey[key]
         local desc = { name = ring.name, _u = TOKEN_PREFIX .. key .. "_" }
@@ -220,8 +223,13 @@ function ns.plan(data, context)
         if ring.menu then
             -- the token comes from the index: the text may change or repeat
             entries = {}
-            for n, text in ipairs(context.menu or {}) do
-                entries[n] = { id = "/rings menu " .. n, label = tostring(text), u = "m" .. n }
+            for n, item in ipairs(context.menu or {}) do
+                local icon = item.icon
+                if icon == nil or icon == "" then
+                    icon = nil
+                    noIcon[#noIcon + 1] = tostring(item.text)
+                end
+                entries[n] = { id = "/rings menu " .. n, label = tostring(item.text), u = "m" .. n, icon = icon }
             end
         end
         for i, entry in ipairs(entries) do
@@ -256,7 +264,7 @@ function ns.plan(data, context)
             table.insert(rings, 1, { key = key, name = NAME_PREFIX .. key, desc = descs[key] })
         end
     end
-    return { rings = rings, leftOut = leftOut }
+    return { rings = rings, leftOut = leftOut, noIcon = noIcon }
 end
 
 -- Every spell ID the data names, sorted: plain spell entries and the
@@ -329,6 +337,9 @@ function ns.leftOutLines(plan, unknown, unknownIcons, iconsNotChecked)
             lines[#lines + 1] = string.format("  %s #%d %s: %s", l.ring, l.index, l.entry, l.why)
         end
     end
+    for _, text in ipairs(plan.noIcon or {}) do
+        lines[#lines + 1] = "Rings: Bo's stuff entry " .. text .. " has no icon"
+    end
     lines[#lines + 1] = #unknown == 0 and "Rings: this client knows every spell ID in the data"
         or ("Rings: spell IDs this client does not know: " .. table.concat(unknown, ", "))
     if iconsNotChecked then
@@ -355,7 +366,7 @@ function ns.context()
         if name and C_AddOns.IsAddOnLoaded(i) then addons[name] = true end
     end
     local menu = {}
-    for _, item in ipairs(BoStuffMenu or {}) do menu[#menu + 1] = item.text end
+    for _, item in ipairs(BoStuffMenu or {}) do menu[#menu + 1] = { text = item.text, icon = item.icon } end
     return { client = ns.clientOf((select(4, GetBuildInfo()))), addons = addons, menu = menu }
 end
 
@@ -436,7 +447,10 @@ end
 -- In the Bo's stuff menu, and so in the "Rings: Bo's stuff" ring: the check
 -- of a class ring's spell IDs is done per character and needs no typing.
 BoStuffMenu = BoStuffMenu or {}
-table.insert(BoStuffMenu, { text = "Rings: what is left out", func = showLeftOut })
+table.insert(BoStuffMenu, {
+    text = "Rings: what is left out", func = showLeftOut,
+    icon = "Interface\\Icons\\inv_misc_scrollunrolled01",   -- a list (CommunitiesFrame.xml:421)
+})
 
 SLASH_BORINGS1 = "/rings"
 SlashCmdList.BORINGS = function(msg)
@@ -453,6 +467,10 @@ frame:SetScript("OnEvent", function()
     local plan = ns.plan(ns.data, ns.context())
     local check, why = iconCheck()
     local badIcons = plan and check and ns.unknownIcons(plan, check) or {}
+    if plan and #plan.noIcon > 0 then
+        print("|cffff4040Rings: " .. #plan.noIcon .. " Bo's stuff entries have no icon (\"Rings: what is left out\" lists them): "
+            .. plan.noIcon[1] .. (#plan.noIcon > 1 and ", ..." or "") .. "|r")
+    end
     if not check then
         print("|cffff4040Rings: icons not checked: " .. why .. "|r")
     elseif #badIcons > 0 then

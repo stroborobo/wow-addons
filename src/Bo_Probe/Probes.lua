@@ -332,7 +332,7 @@ ns.add("record", function(log, run)
         log(part[1], ok and "done" or ("ERROR " .. tostring(err)))
     end
 end)
-ns.menu("record", "record")
+ns.menu("record", "record", "CGuy_Record")   -- a record dot (atlas, AtlasInfo.lua)
 
 -- Trainer: everything a class trainer offers, also what needs a higher level
 -- and what is already learned. Stored once per class in the probe's store

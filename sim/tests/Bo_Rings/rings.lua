@@ -28,6 +28,12 @@ test("OPie knows the first ring after login", function()
     assertTrue(OPie:IsKnownRingName("BoRingsSystem"))
 end)
 
+test("every Bo's stuff entry brings an icon", function()
+    for _, item in ipairs(BoStuffMenu) do
+        assertTrue(item.icon ~= nil and item.icon ~= "")
+    end
+end)
+
 test("the menu has the left-out entry", function()
     local texts = {}
     for _, item in ipairs(BoStuffMenu) do texts[item.text] = true end

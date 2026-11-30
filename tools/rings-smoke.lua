@@ -199,7 +199,7 @@ local plan = ns.plan(data, { client = "forever", addons = { AllTheThings = true,
 check("all addons, no menu: only the empty menu ring's entry is left out", #plan.leftOut, 1)
 check("all addons, no menu: 37 rings", #plan.rings, 37)
 local menuPlan = ns.plan(data, { client = "forever", addons = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true, Bo_Fluffy = true },
-    menu = { "Probe: one", "Probe: two" } })
+    menu = { { text = "Probe: one", icon = "Interface\\Icons\\One" }, { text = "Probe: two", icon = 123 } } })
 check("a menu of two: nothing left out", #menuPlan.leftOut, 0)
 check("a menu of two: 38 rings", #menuPlan.rings, 38)
 local stuff
@@ -209,6 +209,19 @@ check("each entry is a macro for its index", stuff[1].id .. "|" .. stuff[2].id, 
 check("labelled with the text", stuff[1].label .. "|" .. stuff[2].label, "Probe: one|Probe: two")
 check("tokens come from the index", stuff[1]._u .. "|" .. stuff[2]._u, "m1|m2")
 check("the addon's own menu field is not passed on", stuff.menu, nil)
+check("each entry gets its item's icon", stuff[1].icon .. "|" .. stuff[2].icon, "Interface\\Icons\\One|123")
+check("every item brought an icon", #menuPlan.noIcon, 0)
+local noIconPlan = ns.plan(data, { client = "forever", addons = {},
+    menu = { { text = "Probe: one", icon = "x" }, { text = "Probe: bare" }, { text = "Probe: empty", icon = "" } } })
+check("items without an icon are listed", table.concat(noIconPlan.noIcon, "|"), "Probe: bare|Probe: empty")
+local noIconStuff
+for _, r in ipairs(noIconPlan.rings) do if r.key == "BoStuff" then noIconStuff = r.desc end end
+check("and still are ring entries", noIconStuff and #noIconStuff, 3)
+local reported = ns.leftOutLines(noIconPlan, {})
+local sayings = {}
+for _, l in ipairs(reported) do if l:find("has no icon", 1, true) then sayings[#sayings + 1] = l end end
+check("the report says so, one line each", table.concat(sayings, "|"),
+    "Rings: Bo's stuff entry Probe: bare has no icon|Rings: Bo's stuff entry Probe: empty has no icon")
 plan = ns.plan(data, { client = "forever", addons = {} })
 check("no addons: seven entries left out", #plan.leftOut, 7)
 check("the ATT ring says why", plan.leftOut[6].why, "addon AllTheThings is not loaded")
@@ -308,6 +321,7 @@ check("exactly those", table.concat(ns.unknownSpells({ rings = { { key = "A", na
 -- menu entry
 check("one entry in the Bo's stuff menu", #BoStuffMenu, 1)
 check("it reports what is left out", BoStuffMenu[1].text, "Rings: what is left out")
+check("and brings its own icon", BoStuffMenu[1].icon, "Interface\\Icons\\inv_misc_scrollunrolled01")
 ns.apply()
 check("applying again sets every ring again", #calls, 76)
 check("the class ring last again", calls[#calls].name, "BoRingsClass")
@@ -334,8 +348,8 @@ check("and finds every spell", printed[2], "Rings: this client knows every spell
 -- the Bo's stuff menu: the rings take its texts when they are set
 local ran = {}
 _G.BoStuffMenu = {
-    { text = "Probe: one", func = function() ran[#ran + 1] = 1 end },
-    { text = "Probe: two", func = function() ran[#ran + 1] = 2 end },
+    { text = "Probe: one", func = function() ran[#ran + 1] = 1 end, icon = "Interface\\Icons\\One" },
+    { text = "Probe: two", func = function() ran[#ran + 1] = 2 end, icon = 123 },
 }
 local before = #calls
 printed = {}

@@ -350,6 +350,18 @@ do
     check("facts do not run in Retail", BoProbeDB.facts, nil)
 end
 
+-- every menu entry of the facts engine brings an icon (the Bo's stuff ring shows it)
+do
+    local game = newGame()
+    _G.BoStuffMenu = nil
+    boot(game, function() end)
+    local missing = 0
+    for _, item in ipairs(BoStuffMenu) do if not item.icon then missing = missing + 1 end end
+    check("the facts engine adds two menu entries", #BoStuffMenu, 2)
+    check("and each has an icon", missing, 0)
+    _G.BoStuffMenu = nil
+end
+
 -- the real list loads and registers ------------------------------------------------
 
 do

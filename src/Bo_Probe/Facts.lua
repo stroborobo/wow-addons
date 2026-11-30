@@ -293,6 +293,7 @@ BoStuffMenu = BoStuffMenu or {}
 table.insert(BoStuffMenu, {
     text = "Probe: facts listener on/off",
     func = function() ns.factsCommand(BoProbeDB.factsOff and "on" or "off") end,
+    icon = "Interface\\Icons\\inv_misc_spyglass_03",   -- watching (ClubFinder.xml:1287)
 })
 
 -- An open question tried by hand: is GamePadOverlapMouseMs (default 2000,
@@ -301,6 +302,7 @@ table.insert(BoStuffMenu, {
 local OVERLAP, SHORT = "GamePadOverlapMouseMs", "100"
 table.insert(BoStuffMenu, {
     text = "Probe: mouse overlap 100 ms / default",
+    icon = "ClickCast-Icon-Mouse",   -- a mouse (atlas, AtlasInfo.lua)
     func = function()
         local default = C_CVar.GetCVarDefault(OVERLAP)
         local to = C_CVar.GetCVar(OVERLAP) == SHORT and default or SHORT
