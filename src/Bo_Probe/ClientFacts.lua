@@ -137,6 +137,39 @@ ns.fact("secure-button-in-combat", "combat",
 
 -- press ----------------------------------------------------------------------
 
+-- A named, hidden, plain Button of the addon that counts its OnClick calls;
+-- the menu rings press the game's hidden buttons (QuickJoinToastButton,
+-- MainMenuBarVehicleLeaveButton) with /click, so the principle is measured on
+-- a button of our own that nothing else touches.
+ns.fact("click-hidden-button", "press",
+    "Does Button:Click() and /click on a loaded but hidden Button run its OnClick, out of combat and in combat?",
+    function(record, button)
+        local answer = { inCombat = InCombatLockdown() and true or false }
+        answer.hidden = not button:IsShown()
+        local n = button.clicks
+        step(record, answer, "Click", button.Click, button)
+        answer["Click.ranOnClick"] = button.clicks == n + 1
+        n = button.clicks
+        local slash = _G.SlashCmdList and _G.SlashCmdList.CLICK
+        if slash then
+            step(record, answer, "slashClick", slash, "BoProbeHiddenButton")
+            answer["slashClick.ranOnClick"] = button.clicks == n + 1
+        else
+            answer.slashClick = "SlashCmdList.CLICK is missing"
+        end
+        return answer
+    end,
+    {
+        setup = function()
+            local button = CreateFrame("Button", "BoProbeHiddenButton", UIParent)
+            button.clicks = 0
+            button:SetScript("OnClick", function(self) self.clicks = self.clicks + 1 end)
+            button:SetSize(1, 1)
+            button:Hide()
+            return button
+        end,
+    })
+
 ns.fact("gamepad-press-seen", "press",
     "Which button name does the first gamepad press bring, and is the listener still propagating?",
     function(_, _, ctx)

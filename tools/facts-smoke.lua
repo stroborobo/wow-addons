@@ -357,9 +357,9 @@ do
     assert(loadfile("src/Bo_Probe/ClientFacts.lua"))("Bo_Probe", { fact = function(id, stage)
         ids[#ids + 1] = id .. ":" .. stage
     end })
-    check("ClientFacts.lua registers the eight facts", table.concat(ids, " "),
+    check("ClientFacts.lua registers the nine facts", table.concat(ids, " "),
         "icon-file-4644002:login freelook-api:login cvar-gamepad-cursor:login blizzard-navigation:login " ..
-        "own-frame-in-combat:combat secure-button-in-combat:combat gamepad-press-seen:press freelook-on-press:press")
+        "own-frame-in-combat:combat secure-button-in-combat:combat click-hidden-button:press gamepad-press-seen:press freelook-on-press:press")
 end
 
 finish()
