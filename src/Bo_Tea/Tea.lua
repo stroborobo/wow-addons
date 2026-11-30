@@ -6,8 +6,9 @@
 --   - shift-click a chat tab: its text in a window to copy from
 --   - no minimize button on windows pulled out of the dock
 --   - after /reload the chat comes back, before the lines this load printed
---     already, without markers, each line with its own time; talk older than 15 minutes stays out, and so do the
---     intro lines that every load prints again (see save)
+--     already, without markers, each line with its own time; talk older
+--     than 15 minutes stays out, and so do the intro lines that every load
+--     prints again (see save)
 -- While BasicChatMods is loaded Tea stays off and says so: both rewriting
 -- the same lines would put two levels in front of a name.
 local ADDON = ...
