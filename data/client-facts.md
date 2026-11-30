@@ -50,20 +50,14 @@ Which parts of Blizzard's gamepad navigation (SmartNavigation, GamepadMode) exis
 Does a plain, unprotected frame of the addon accept Show, Hide, SetPoint and SetSize in combat?
 
 - Stage: combat
-- Source: measured
-- Answer: `Hide.IsShown=false; Hide.blocked=0; Hide.lockdown=false; Hide=ok; SetPoint.blocked=0; SetPoint.lockdown=false; SetPoint=ok; SetSize.blocked=0; SetSize.lockdown=false; SetSize=ok; Show.IsShown=true; Show.blocked=0; Show.lockdown=false; Show=ok; inCombat=false`
-- Measured: 2026-11-30, client 1.60.1 (71139) 16001
-- Blocked events: none
+- Source: not measured in combat (the record says the lockdown was off; the next fight measures it)
 
 ## secure-button-in-combat
 
 What happens to a hidden SecureActionButtonTemplate button on Show, Hide, SetPoint and SetAttribute in combat, and when a second one is created?
 
 - Stage: combat
-- Source: measured
-- Answer: `CreateSecondButton.blocked=0; CreateSecondButton.lockdown=false; CreateSecondButton=ok; Hide.IsShown=false; Hide.blocked=0; Hide.lockdown=false; Hide=ok; SetAttribute.blocked=0; SetAttribute.lockdown=false; SetAttribute=ok; SetPoint.blocked=0; SetPoint.lockdown=false; SetPoint=ok; Show.IsShown=true; Show.blocked=0; Show.lockdown=false; Show=ok; inCombat=false`
-- Measured: 2026-11-30, client 1.60.1 (71139) 16001
-- Blocked events: none
+- Source: not measured in combat (the record says the lockdown was off; the next fight measures it)
 
 ## gamepad-press-seen
 
@@ -71,7 +65,7 @@ Which button name does the first gamepad press bring, and is the listener still 
 
 - Stage: press
 - Source: measured
-- Answer (out-of-combat): `button=PADDUP; inCombat=false; propagate=true`
+- Answer (out-of-combat): `button=PADDDOWN; inCombat=false; propagate=true`
 - Measured (out-of-combat): 2026-11-30, client 1.60.1 (71139) 16001
 - Blocked events (out-of-combat): none
 - Source: measured
