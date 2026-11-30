@@ -3,9 +3,10 @@
 -- left shoulder, tokens OPie accepts and keeps unique), the addon's own
 -- rules (`addon`, `client`) leave entries out and say so, everything else is
 -- passed through unchanged; a `menu` ring has one macro entry per action of
--- the Bo's stuff menu, /rings menu N runs that action; /rings sets the rings again and
--- /rings left reports what is left out and which spells the client lacks; an OPie without
--- the API, one that refuses and broken data are reported, not ignored.
+-- the Bo's stuff menu, /rings menu N runs that action; the menu entry "Rings:
+-- what is left out" reports what is left out and which spells the client lacks;
+-- an OPie without the API, one that refuses and broken data are reported, not
+-- ignored.
 -- Usage: direnv exec . lua tools/rings-smoke.lua   (exit 0 ok, 1 failed)
 local stubs = dofile("tools/stubs.lua")
 local check, finish = stubs.checker()
@@ -15,8 +16,6 @@ _G.SlashCmdList = {}
 -- OPie's slash command, as the game has it once OPie is loaded
 local opieCommands = {}
 SlashCmdList.OPIE = function(args) opieCommands[#opieCommands + 1] = args end
-local combat = false
-_G.InCombatLockdown = function() return combat end
 _G.date = function() return "2026-01-01 12:00" end
 local printed = {}
 _G.print = function(s) printed[#printed + 1] = s end
@@ -271,22 +270,16 @@ check("the list is sorted", ids[1] < ids[#ids], true)
 check("exactly those", table.concat(ns.unknownSpells({ rings = { { key = "A", name = "A", hotkey = "CTRL-X",
     { id = "/cast {{spell:1/2}}" }, { id = 3 } } } }, function(id) return id == 2 end), ","), "1,3")
 
--- menu and slash command
+-- menu entry
 check("one entry in the Bo's stuff menu", #BoStuffMenu, 1)
 check("it reports what is left out", BoStuffMenu[1].text, "Rings: what is left out")
-SlashCmdList.BORINGS("")
-check("/rings sets every ring again", #calls, 68)
+ns.apply()
+check("applying again sets every ring again", #calls, 68)
 check("the class ring last again", calls[#calls].name, "BoRingsClass")
-check("and says so", printed[#printed], "Rings: rings set again")
-
-combat = true
-SlashCmdList.BORINGS()
-check("not in combat", #calls, 68)
-combat = false
 
 printed = {}
 loaded, unknownSpell = {}, { [31252] = true, [818] = true }
-SlashCmdList.BORINGS("left")
+BoStuffMenu[1].func()
 check("left out: the heading counts", printed[1], "Rings: left out by the addon's own rules (5)")
 check("left out: Fluffy", printed[2], '  Util #3 macro /fluffy pet "Fluffy: pet": addon Bo_Fluffy is not loaded')
 check("left out: Zap", printed[3], '  TradeSkills #8 macro /zap "Zap": addon Bo_Zap is not loaded')
@@ -298,8 +291,8 @@ check("the report is kept for the SavedVariables, with its time", BoRingsDB.left
 check("line for line as printed", BoRingsDB.leftOut.lines[7], printed[7])
 printed = {}
 loaded, unknownSpell = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true, Bo_Fluffy = true }, {}
-SlashCmdList.BORINGS("left")
-check("/rings left reports too: nothing left out with the menu entry", printed[1], "Rings: nothing left out by the addon's own rules")
+BoStuffMenu[1].func()
+check("the entry reports too: nothing left out with the menu entry", printed[1], "Rings: nothing left out by the addon's own rules")
 check("and finds every spell", printed[2], "Rings: this client knows every spell ID in the data")
 
 -- the Bo's stuff menu: the rings take its texts when they are set
@@ -310,8 +303,8 @@ _G.BoStuffMenu = {
 }
 local before = #calls
 printed = {}
-SlashCmdList.BORINGS("")
-check("with a menu /rings sets 34 rings", #calls - before, 34)
+ns.apply()
+check("with a menu the rings are 34", #calls - before, 34)
 local setStuff
 for i = before + 1, #calls do if calls[i].name == "BoRingsBoStuff" then setStuff = calls[i].desc end end
 check("the menu ring is set with both entries", setStuff and #setStuff, 2)
@@ -329,7 +322,7 @@ calls = {}
 -- failures are reported
 printed = {}
 refuse = "A ring with this name already exists and cannot be modified"
-SlashCmdList.BORINGS()
+fire("PLAYER_LOGIN")
 local last = printed[#printed]
 check("a refusal is reported", last:find("OPie did not take the ring", 1, true) ~= nil, true)
 check("with OPie's reason", last:find("cannot be modified", 1, true) ~= nil, true)

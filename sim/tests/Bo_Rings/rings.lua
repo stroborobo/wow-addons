@@ -2,7 +2,7 @@
 --
 -- What the simulator can do: OPie takes the first ring of the real data at
 -- login (so it accepts that ring's description and tokens), the menu has the
--- left-out entry and /rings left runs against the simulator's client
+-- left-out entry runs against the simulator's client
 -- (interface 16001, only OPie loaded, so AllTheThings counts as
 -- missing).
 --
@@ -13,11 +13,13 @@
 -- tools/rings-smoke.lua against a fake OPie, and in the game.
 -- Run: tools/sim.sh --test Bo_Rings
 
--- The slash command with that argument, called with print captured.
-local function runRings(arg)
+-- The "Rings: what is left out" menu entry, called with print captured.
+local function runLeftOut()
     local lines, real = {}, print
     print = function(...) lines[#lines + 1] = table.concat({ ... }, " ") end
-    SlashCmdList.BORINGS(arg)
+    for _, item in ipairs(BoStuffMenu) do
+        if item.text == "Rings: what is left out" then item.func() end
+    end
     print = real
     return lines
 end
@@ -32,17 +34,8 @@ test("the menu has the left-out entry", function()
     assertTrue(texts["Rings: what is left out"])
 end)
 
-test("/rings either works or names the ring OPie refused", function()
-    local lines, real = {}, print
-    print = function(...) lines[#lines + 1] = table.concat({ ... }, " ") end
-    SlashCmdList.BORINGS("")
-    print = real
-    assertEquals(#lines, 1)
-    assertTrue(lines[1] == "Rings: rings set again" or lines[1]:find("BoRingsSystem", 1, true) ~= nil)
-end)
-
 test("the left-out report names the missing addons and checks the spells", function()
-    local lines = runRings("left")
+    local lines = runLeftOut()
     -- the menu ring is left out too while the simulator's menu is empty
     local empty = #(BoStuffMenu or {}) == 0
     assertEquals(lines[1], "Rings: left out by the addon's own rules (" .. (empty and 6 or 5) .. ")")

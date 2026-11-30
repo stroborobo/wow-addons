@@ -12,7 +12,7 @@
 -- through it; every ring has to be nested by some root.
 -- A ring with `menu = true` has no entries of its own: the plan makes one
 -- macro entry per text of the context's `menu` (the "Bo's stuff" menu), and
--- `/rings menu N` runs the N-th action.
+-- `/rings menu N` runs the N-th action (the macros of that ring call it).
 --
 -- The first part is pure (data and context in, rings out) so that
 -- tools/rings-describe.lua and the tests run it outside the game; the game's
@@ -343,21 +343,12 @@ function ns.apply(context)
     return true
 end
 
-local function report(ok, why, done)
-    if ok then
-        if done then print("Rings: " .. done) end
-    else
+-- Loud when OPie refuses a ring: the rings are set once, at login, and a
+-- failure is fixed in the data or by /reload.
+local function report(ok, why)
+    if not ok then
         print("|cffff4040Rings: OPie did not take the ring: " .. why .. "|r")
     end
-end
-
-local function again()
-    if InCombatLockdown() then
-        print("Rings: not in combat")
-        return
-    end
-    local ok, why = ns.apply()
-    report(ok, why, "rings set again")
 end
 
 local function showLeftOut()
@@ -396,13 +387,7 @@ table.insert(BoStuffMenu, { text = "Rings: what is left out", func = showLeftOut
 SLASH_BORINGS1 = "/rings"
 SlashCmdList.BORINGS = function(msg)
     local menuArg = msg and msg:lower():match("^%s*menu%s*(%S*)")
-    if menuArg then
-        runMenu(menuArg)
-    elseif msg and msg:lower():match("^%s*left") then
-        showLeftOut()
-    else
-        again()
-    end
+    if menuArg then runMenu(menuArg) end
 end
 
 local frame = CreateFrame("Frame")
