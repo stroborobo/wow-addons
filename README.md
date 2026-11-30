@@ -469,6 +469,45 @@ APIs the simulator lacks and are never linked into the game. Tests in
 manual clock; where the simulator has no state of its own, they stub the API
 with what Probe recorded in the game.
 
+## Working with Bo
+
+How Bo and the agents work on this repo. Every agent reads this before it
+starts; `CLAUDE.md` points here.
+
+1. **Bo holds the gamepad, not a keyboard.** Whatever Bo is to trigger by
+   hand in the game (a test step, a switch, a kill switch, a console
+   variable to try, also a reload) is an entry in the Bo's stuff menu
+   (`BoStuffMenu`, shown as the ring "Rings: Bo's stuff") before anyone
+   mentions it. Reports and instructions name the entry, never a slash
+   command to type. An entry nobody needs any more is removed.
+2. **Look it up, don't guess.** Before using a function, console variable
+   or event of the game, or claiming how the client behaves: Blizzard's UI
+   source and the client's lists (`.wow-ui-source`, `.wow-resources`), then
+   the client facts (`data/client-facts.md`, `data/client-facts-read.md`).
+   Every claim says where it comes from: measured, read or remembered.
+3. **Measure once, then know.** An assumption about the client that is
+   needed more than once becomes a client fact with a probe
+   (`src/Bo_Probe/ClientFacts.lua`) instead of being tested case by case.
+4. **Ask Bo to test only what is worth testing.** Not what other addons
+   do, not what was already checked. A test asks Bo for no more than
+   playing and a reload. Nothing injects input.
+5. **Small packages.** Of something new, first a small version that shows
+   whether the approach holds.
+6. **One word per thing.** Gamepad, never "pad" (the d-pad keeps its
+   name). Never just "cursor": the mouse cursor, the gamepad cursor (the
+   mouse cursor moved by the stick), the interface cursor (ConsolePort's
+   marker that jumps between elements), Blizzard's navigation
+   (`Blizzard_GamepadSmartNavigation`). Freelook: the mouse cursor is
+   hidden and centred, the stick turns the camera.
+7. **One builder changes the code.** The builder is a session started in
+   this repo. It works in its own worktree on a branch, runs
+   `tools/test.sh --sim` and commits there only when that exits 0. The
+   concept session (in Bo's notes) writes the task, reads the diff and
+   merges the branch; the game loads `src/` of the main checkout through
+   symlinks, so it sees only merged work.
+8. **Nothing is pushed** unless Bo says so. The repo is public: no
+   character, realm or account names and no WTF paths in committed files.
+
 ## Patches to other addons
 
 `patches/` holds local fixes to third-party addons, as unified diffs against
