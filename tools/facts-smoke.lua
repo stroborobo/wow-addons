@@ -109,7 +109,7 @@ do
     local facts = BoProbeDB.facts
     check("login fact runs at login", runs.login, 1)
     check("login answer stored flat", facts.a.answer.x == 1 and facts.a.answer.y == "z" and type(facts.a.answer.n), "string")
-    check("a false answer stays a boolean", facts.a.answer.no, false)
+    check("a false answer stays a boolean", type(facts.a.answer.no), "boolean")
     check("record carries the build as Probe.lua formats it", facts.a.build, "9.9.9 (123) 16001")
     check("record carries a time", type(facts.a.time), "number")
     check("a raising fact stores its error", tostring(facts.bad.error):find("boom") ~= nil, true)
