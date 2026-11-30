@@ -76,7 +76,7 @@ local function labels(ring)
 end
 check("Root has six entries, no menu ring", #root, 6)
 check("Panels has six slots in a fixed order", labels(byName.BoRingsPanels),
-    "BoRingsAllTheThings,Collections,BoRingsLegacy,BoRingsSocial,Calendar,BoRingsKnowledge")
+    "Collections,BoRingsAllTheThings,BoRingsKnowledge,Calendar,BoRingsLegacy,BoRingsSocial")
 check("Knowledge holds the two addon windows", labels(byName.BoRingsKnowledge), "Dungeon Journal,RXP Guide")
 check("System holds reload, then OPie Settings", labels(byName.BoRingsSystem), "Reload,OPie Settings")
 check("Bo's stuff is in Util", labels(byName.BoRingsUtil), "Fluffy: pet,BoRingsSystem,BoRingsBoStuff")
@@ -146,10 +146,10 @@ check("an OPie condition is passed through", byName.BoRingsQuestItems[1].show, "
 check("the extension entry is written as OPie reads it", byName.BoRingsQuestItems[2][1] .. " " .. byName.BoRingsQuestItems[2][2], "opie.ext xact")
 check("embed stays", root[3].embed, false)
 local panels = byName.BoRingsPanels
-check("the addon rule is the addon's own: OPie never sees it", panels[1].addon, nil)
-check("nor the token source", panels[1].u, nil)
+check("the addon rule is the addon's own: OPie never sees it", panels[2].addon, nil)
+check("nor the token source", panels[2].u, nil)
 check("nor the OPie flag", byName.BoRingsQuestItems[5].opie, nil)
-check("the Knowledge slot has its icon", panels[6].icon, "UI-HUD-MicroMenu-AdventureGuide-Up")
+check("the Knowledge slot has its icon", panels[3].icon, "UI-HUD-MicroMenu-AdventureGuide-Up")
 
 -- the class ring: one embedded ring per class, each limited to its class
 local class = byName.BoRingsClass
@@ -217,7 +217,7 @@ check("no addons: Knowledge is dropped from Panels and reported, not set empty",
 check("no addons: the ATT sub-ring is not set", #plan.rings, 35)
 local panelsDesc
 for _, r in ipairs(plan.rings) do if r.key == "Panels" then panelsDesc = r.desc end end
-check("no addons: Panels drops the empty Knowledge slot", #panelsDesc .. panelsDesc[#panelsDesc].label, "4Calendar")
+check("no addons: Panels drops the empty Knowledge slot", #panelsDesc .. panelsDesc[#panelsDesc][2], "4BoRingsSocial")
 
 local tiny = {
     rings = {
@@ -320,8 +320,8 @@ check("left out: Fluffy", printed[2], '  Util #1 macro /fluffy pet "Fluffy: pet"
 check("left out: Zap", printed[3], '  TradeSkills #8 macro /zap "Zap": addon Bo_Zap is not loaded')
 check("left out: the Dungeon Journal entry", printed[4], '  Knowledge #1 macro /dj "Dungeon Journal": addon ForeverDungeonJournal is not loaded')
 check("left out: the RXP entry", printed[5], '  Knowledge #2 macro /rxp toggle "RXP Guide": addon RXPGuides is not loaded')
-check("left out: the ATT ring", printed[6], "  Panels #1 ring AllTheThings: addon AllTheThings is not loaded")
-check("left out: the empty Knowledge ring", printed[7], "  Panels #6 ring Knowledge: ring Knowledge has no entries left")
+check("left out: the ATT ring", printed[6], "  Panels #2 ring AllTheThings: addon AllTheThings is not loaded")
+check("left out: the empty Knowledge ring", printed[7], "  Panels #3 ring Knowledge: ring Knowledge has no entries left")
 check("left out: spells the client lacks", printed[8], "Rings: spell IDs this client does not know: 818, 3909")
 check("the report is kept for the SavedVariables, with its time", BoRingsDB.leftOut.at, "2026-01-01 12:00")
 check("line for line as printed", BoRingsDB.leftOut.lines[8], printed[8])
@@ -371,7 +371,7 @@ check("the check finds both icons", #bad, 2)
 local report = ns.leftOutLines(reportPlan, {}, bad)
 check("the report has the icon heading", report[#report - 2], "Rings: icons this client does not know (2)")
 check("and one line per icon", report[#report - 1] .. "|" .. report[#report],
-    "  Social #4: friends-icon-tab-raid|  Panels #4: ui-hud-minimap-calendar-button")
+    "  Social #4: friends-icon-tab-raid|  Panels #2: ui-hud-minimap-calendar-button")
 check("a number is not checked", #ns.unknownIcons({ rings = { { key = "X", desc = { { icon = 1 } } } } }, function() return false end), 0)
 unknownIcon = {}
 check("no unknown icons: the report says so", ns.leftOutLines(reportPlan, {}, {})[#ns.leftOutLines(reportPlan, {}, {})], "Rings: this client knows every icon in the data")

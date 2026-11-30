@@ -250,15 +250,15 @@ ns.data = {
         -- Six slots, in this order; the count and the theme of each slot are
         -- the same on every client, so a theme lies in the same direction.
         { key = "Panels", name = "Rings: Panels",
-            { "ring", "AllTheThings", addon = "AllTheThings" },
             { id = "/click CollectionsMicroButton", label = "Collections",
                 icon = "UI-HUD-MicroMenu-Collections-Up" },
-            { "ring", "Legacy", icon = "UI-HUD-MicroMenu-Legacy-Up" },
-            { "ring", "Social", icon = "Interface\\FriendsFrame\\Battlenet-Portrait" },
-            { id = "/click GameTimeFrame", label = "Calendar",
-                icon = "ui-hud-minimap-calendar-button" },
+            { "ring", "AllTheThings", addon = "AllTheThings" },
             -- the Adventure Guide micro button's atlas (MainMenuBarMicroButtons.lua:1671)
             { "ring", "Knowledge", icon = "UI-HUD-MicroMenu-AdventureGuide-Up" },
+            { id = "/click GameTimeFrame", label = "Calendar",
+                icon = "ui-hud-minimap-calendar-button" },
+            { "ring", "Legacy", icon = "UI-HUD-MicroMenu-Legacy-Up" },
+            { "ring", "Social", icon = "Interface\\FriendsFrame\\Battlenet-Portrait" },
         },
         -- Dropped when neither addon is loaded (Rings.lua: an entry whose
         -- ring has no entries left is left out).

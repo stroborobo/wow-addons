@@ -50,7 +50,7 @@ test("the left-out report names the missing addons and checks the spells", funct
     assertTrue(has("addon ForeverDungeonJournal is not loaded"))
     assertTrue(has("addon RXPGuides is not loaded"))
     -- no addon: the Knowledge slot is dropped from Panels, not set empty
-    assertTrue(has("Panels #6 ring Knowledge: ring Knowledge has no entries left"))
+    assertTrue(has("Panels #3 ring Knowledge: ring Knowledge has no entries left"))
     local last = lines[empty and 9 or 8]
     assertTrue(last:find("^Rings: spell IDs this client does not know: ") ~= nil
         or last == "Rings: this client knows every spell ID in the data")
