@@ -220,6 +220,19 @@ Test commands run from the repo root in the dev shell (see Setup);
     its class, so only the played class's spells show; its spell IDs are
     Classic IDs, unverified for this client (the menu entry "Rings: what is
     left out" lists unknown ones).
+  - "Rings: Menu" replaces ConsolePort's main menu and is bound to Back
+    (`PADBACK`): Collections, one state action (leave vehicle or taxi, enter
+    or leave the dungeon, leave party; only the one that fits now), Target
+    (invite, trade, inspect, follow), Calendar, and the rings Social, Character
+    and Legacy with one entry per tab. Guild shows only in a guild. `State.lua`
+    keeps the two OPie conditions `bostate` and `boguild` current from game
+    events, through OPie's Kindred. Windows open by a secure `/click` of the
+    game's Button where there is one; tabs run Blizzard's Lua and the game
+    refuses that in combat. Left out: Friend Requests (Forever's friends
+    window has no such tab), Whisper (needs a name), Quest Log, Group Finder,
+    Game Menu. What was read and what is unmeasured:
+    `data/client-facts-read.md`. ConsolePort binds Back too; free that
+    binding there (its Bindings settings) or the two compete.
   - Open: hold the binding. "Rings: what is left out" in the Bo's stuff
     menu reports what is left out; the rings are set at login, `/reload`
     sets them again. The left-out report lists the entries the addon's own
@@ -230,7 +243,8 @@ Test commands run from the repo root in the dev shell (see Setup);
     N-th. The list is read when the rings are set at login: actions added
     to `BoStuffMenu` later appear after `/reload`.
   - Needs: OPie.
-  - Test: `lua tools/rings-smoke.lua`, `lua tools/test-rings-describe.lua`,
+  - Test: `lua tools/rings-smoke.lua`, `lua tools/rings-state-smoke.lua`,
+    `lua tools/test-rings-describe.lua`,
     `tools/sim.sh --test Bo_Rings`
   - `lua tools/rings-describe.lua --all-addons` prints the data as a tree in
     the layout of `opie-describe`, for a client and loaded addons (options in

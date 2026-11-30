@@ -43,7 +43,7 @@ assert(loadfile("src/Bo_Rings/Data.lua"))("Bo_Rings", ns)
 assert(loadfile("src/Bo_Rings/Rings.lua"))("Bo_Rings", ns)
 check("nothing is set before login", #calls, 0)
 fire("PLAYER_LOGIN")
-check("login sets every ring, the menu ring with its one entry", #calls, 34)
+check("login sets every ring, the menu ring with its one entry", #calls, 40)
 check("through OPie's keeper", calls[1].self, OPie.CustomRings)
 check("a quiet login", #printed, 0)
 check("login gives OPie its settings through its slash command", table.concat(opieCommands, "; "), "set-gamepad-switch always")
@@ -56,11 +56,39 @@ check("labelled with the entry's text", stuffAtLogin and stuffAtLogin[1].label, 
 local byName, index = {}, {}
 for i, c in ipairs(calls) do byName[c.name], index[c.name] = c.desc, i end
 local root = byName.BoRingsRoot
-check("the class ring is the last ring set", calls[#calls].name, "BoRingsClass")
+check("the menu ring is the last ring set", calls[#calls].name, "BoRingsMenu")
 check("the root has its binding", root.hotkey, "CTRL-SHIFT-PADLSHOULDER")
 local hotkeys = 0
 for _, c in ipairs(calls) do if c.desc.hotkey then hotkeys = hotkeys + 1 end end
-check("only the root and the class ring are bound", hotkeys, 2)
+check("only the root, the class ring and the menu ring are bound", hotkeys, 3)
+-- the menu ring: on the gamepad's Back key, every tab one entry, conditions
+-- only on what State.lua keeps current, macros short enough for a macro
+local menu = byName.BoRingsMenu
+check("the menu ring is on Back", menu.hotkey, "PADBACK")
+local function labels(ring)
+    local t = {}
+    for _, e in ipairs(ring) do t[#t + 1] = e.label or e[2] end
+    return table.concat(t, ",")
+end
+check("the menu's top level", labels(menu),
+    "Collections,BoRingsMenuState,BoRingsMenuTarget,Calendar,BoRingsMenuSocial,BoRingsMenuCharacter,BoRingsMenuLegacy")
+check("the state ring is embedded", menu[2].embed, true)
+check("the social tabs", labels(byName.BoRingsMenuSocial), "Friends,Recent Allies,Raid,Guild")
+check("the character tabs", labels(byName.BoRingsMenuCharacter), "Character,Reputation,Skills,PvP,Currency,Statistics")
+check("the legacy tabs", labels(byName.BoRingsMenuLegacy), "Rewards,Challenges,Trees")
+check("the target options", labels(byName.BoRingsMenuTarget), "Invite,Trade,Inspect,Follow")
+local conditionsOk, longest = true, 0
+for name, ring in pairs(byName) do
+    if name:find("^BoRingsMenu") then
+        for _, e in ipairs(ring) do
+            if e.show and not (e.show:match("^%[bostate:%a+%]$") or e.show == "[boguild]") then conditionsOk = false end
+            if e.id and #e.id > longest then longest = #e.id end
+        end
+    end
+end
+check("menu conditions are ones State.lua sets", conditionsOk, true)
+check("every menu macro fits in 255 characters", longest <= 255, true)
+check("Guild shows only in a guild", byName.BoRingsMenuSocial[4].show, "[boguild]")
 check("the class ring has its own binding", byName.BoRingsClass.hotkey, "CTRL-SHIFT-PADRSHOULDER")
 check("the class ring keeps its name", byName.BoRingsClass.name, "Rings: Class")
 check("the root keeps its name", root.name, "Rings: Root")
@@ -164,11 +192,11 @@ end)(), true)
 local data = ns.data
 local plan = ns.plan(data, { client = "forever", addons = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true, Bo_Fluffy = true } })
 check("all addons, no menu: only the empty menu ring's entry is left out", #plan.leftOut, 1)
-check("all addons, no menu: 33 rings", #plan.rings, 33)
+check("all addons, no menu: 39 rings", #plan.rings, 39)
 local menuPlan = ns.plan(data, { client = "forever", addons = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true, Bo_Fluffy = true },
     menu = { "Probe: one", "Probe: two" } })
 check("a menu of two: nothing left out", #menuPlan.leftOut, 0)
-check("a menu of two: 34 rings", #menuPlan.rings, 34)
+check("a menu of two: 40 rings", #menuPlan.rings, 40)
 local stuff
 for _, r in ipairs(menuPlan.rings) do if r.key == "BoStuff" then stuff = r.desc end end
 check("the menu ring has one entry per text", #stuff, 2)
@@ -180,7 +208,7 @@ plan = ns.plan(data, { client = "forever", addons = {} })
 check("no addons: six entries left out", #plan.leftOut, 6)
 check("the ATT ring says why", plan.leftOut[3].why, "addon AllTheThings is not loaded")
 check("no menu: the nesting entry is left out, with the reason", plan.leftOut[6].entry .. ": " .. plan.leftOut[6].why, "ring BoStuff: ring BoStuff has no entries left")
-check("no addons: the ATT sub-ring is not set", #plan.rings, 32)
+check("no addons: the ATT sub-ring is not set", #plan.rings, 38)
 local panelsDesc
 for _, r in ipairs(plan.rings) do if r.key == "Panels" then panelsDesc = r.desc end end
 check("no addons: Panels keeps only the OPie entry", #panelsDesc .. panelsDesc[1].label, "1OPie Settings")
@@ -275,8 +303,8 @@ check("exactly those", table.concat(ns.unknownSpells({ rings = { { key = "A", na
 check("one entry in the Bo's stuff menu", #BoStuffMenu, 1)
 check("it reports what is left out", BoStuffMenu[1].text, "Rings: what is left out")
 ns.apply()
-check("applying again sets every ring again", #calls, 68)
-check("the class ring last again", calls[#calls].name, "BoRingsClass")
+check("applying again sets every ring again", #calls, 80)
+check("the menu ring last again", calls[#calls].name, "BoRingsMenu")
 
 printed = {}
 loaded, unknownSpell = {}, { [3909] = true, [818] = true }
@@ -305,7 +333,7 @@ _G.BoStuffMenu = {
 local before = #calls
 printed = {}
 ns.apply()
-check("with a menu the rings are 34", #calls - before, 34)
+check("with a menu the rings are 40", #calls - before, 40)
 local setStuff
 for i = before + 1, #calls do if calls[i].name == "BoRingsBoStuff" then setStuff = calls[i].desc end end
 check("the menu ring is set with both entries", setStuff and #setStuff, 2)

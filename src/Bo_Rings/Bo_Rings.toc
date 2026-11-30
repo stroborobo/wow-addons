@@ -10,3 +10,4 @@
 ## SavedVariables: BoRingsDB
 Data.lua
 Rings.lua
+State.lua
