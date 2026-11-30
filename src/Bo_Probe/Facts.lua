@@ -225,8 +225,6 @@ function ns.factsCommand(arg)
         BoProbeDB.factsOff = nil
         startListener()
         say("listener on")
-    else
-        say(string.format("listener %s; /probe facts off|on", (listenerOn and not BoProbeDB.factsOff) and "on" or "off"))
     end
 end
 

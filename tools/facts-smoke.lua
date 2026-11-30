@@ -1,7 +1,7 @@
 -- Bo_Probe's client-facts engine (src/Bo_Probe/Facts.lua) against stubs of
 -- the game: stages run once and at the right time, answers and errors are
 -- stored, blocked events are attributed, and the gamepad listener propagates
--- before it takes input, stops when done and on /probe facts off.
+-- before it takes input, stops when done and when switched off.
 -- Usage: direnv exec . lua tools/facts-smoke.lua   (exit 0 ok, 1 failed)
 -- The stubs take and refuse what Blizzard's documentation says: the frame
 -- methods need booleans, and SetPropagateKeyboardInput (HasRestrictions) is
@@ -187,28 +187,28 @@ do
     check("no protected call was made in combat", game.combatCalls, 0)
 end
 
--- /probe facts off survives a reload, on turns it back on -------------------------
+-- facts off survives a reload, on turns it back on -------------------------
 
 do
     local game = newGame()
     local log = {}
-    boot(game, function(ns) pressDefs(ns, log) end)
+    local ns = boot(game, function(ns) pressDefs(ns, log) end)
     local listener = game.listener()
-    SlashCmdList.BOPROBE("facts off")
+    ns.factsCommand("off")
     check("facts off stops the listener at once", listener.padOn, false)
     check("facts off is remembered", BoProbeDB.factsOff, true)
     game.press("PAD1")
     check("no press fact runs while off", #log, 0)
     local db = BoProbeDB
     local game2 = newGame()
-    boot(game2, function(ns) pressDefs(ns, {}) end, db)
+    local ns2 = boot(game2, function(ns) pressDefs(ns, {}) end, db)
     check("after a reload the listener is not even created", game2.listener(), nil)
-    SlashCmdList.BOPROBE("facts on")
+    ns2.factsCommand("on")
     check("facts on enables the listener", game2.listener() and game2.listener().padOn, true)
     check("facts on clears the flag", BoProbeDB.factsOff, nil)
     -- off during combat: no call in combat, stopped afterwards
     game2.inCombat = true
-    SlashCmdList.BOPROBE("facts off")
+    ns2.factsCommand("off")
     check("facts off in combat makes no protected call", game2.combatCalls, 0)
     game2.press("PAD1")
     check("facts off in combat: presses are ignored", BoProbeDB.facts.seen, nil)

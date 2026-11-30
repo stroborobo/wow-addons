@@ -171,13 +171,8 @@ function ns.menu(name, text)
 end
 
 SLASH_BOPROBE1 = "/probe"
--- "/probe" runs the default probes, "/probe NAME" also the on-demand one,
--- "/probe facts off|on" switches the client-facts listener (Facts.lua).
+-- "/probe" runs the default probes, "/probe NAME" also the on-demand one.
 SlashCmdList.BOPROBE = function(msg)
-    local name, rest = (msg or ""):match("^%s*(%S+)%s*(.-)%s*$")
-    if name == "facts" then
-        ns.factsCommand(rest)
-        return
-    end
+    local name = (msg or ""):match("^%s*(%S+)")
     runAll(name or "slash")
 end
