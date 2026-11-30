@@ -1,5 +1,5 @@
 -- A remote eye for an agent outside the game. Probes written in Probes.lua run
--- at login and on /probe; what they log lands in BoProbeDB, which the client
+-- at login; what they log lands in BoProbeDB, which the client
 -- writes to SavedVariables only on /reload or logout. So the loop is: agent
 -- edits Probes.lua, player types /reload, agent reads the SavedVariables file.
 -- Trimming to MAX_RUNS happens when a run starts, so it needs no restart.
@@ -163,16 +163,10 @@ frame:SetScript("OnEvent", function()
     runAll("login")
 end)
 
--- Entries in the Bo's stuff minimap menu (Quartermaster): the same as typing
--- "/probe NAME", for probes Probes.lua lists with ns.menu.
+-- Entries in the Bo's stuff minimap menu (Quartermaster): a menu entry runs
+-- all probes again with the probe's name as the run's trigger, for probes
+-- Probes.lua lists with ns.menu.
 BoStuffMenu = BoStuffMenu or {}
 function ns.menu(name, text)
     table.insert(BoStuffMenu, { text = "Probe: " .. text, func = function() runAll(name) end })
-end
-
-SLASH_BOPROBE1 = "/probe"
--- "/probe" runs the default probes, "/probe NAME" also the on-demand one.
-SlashCmdList.BOPROBE = function(msg)
-    local name = (msg or ""):match("^%s*(%S+)")
-    runAll(name or "slash")
 end

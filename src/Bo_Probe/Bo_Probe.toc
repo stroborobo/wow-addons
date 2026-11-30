@@ -1,7 +1,7 @@
 ## Interface: 11509, 16001, 20506, 30405, 40402, 50504, 110207, 120000, 120001, 120100, 120105
 ## Category-enUS: Bo's stuff
 ## Title: Probe
-## Notes: Runs test snippets for an agent and saves what they log; /probe reruns them
+## Notes: Runs test snippets for an agent and saves what they log
 ## Version: 0.1
 ## Author: Bo
 ## X-License: ISC

@@ -1,5 +1,5 @@
 -- Runs Bo_Probe outside the game with minimal WoW API stubs, to catch errors in
--- Probe.lua or Probes.lua before a /reload. Usage: lua tools/probe-smoke.lua
+-- Probe.lua or Probes.lua before a reload. Usage: lua tools/probe-smoke.lua
 -- Stubs only what the framework itself calls; a probe that uses other API
 -- shows up as an ERROR line, which is expected here.
 local t = 0
@@ -39,5 +39,29 @@ local last = run.lines[#run.lines] or ""
 if not last:find("smoke: \"ERROR\"") then
     print("FAIL: a failing probe was not caught and logged")
     failed = true
+end
+
+-- "record" runs only from its menu entry, and the chat line says to reload
+local entry
+for _, item in ipairs(BoStuffMenu or {}) do
+    if item.text == "Probe: record" then entry = item end
+end
+if not entry then
+    print("FAIL: no menu entry \"Probe: record\"")
+    failed = true
+else
+    local said, real = {}, print
+    print = function(s) said[#said + 1] = s end
+    entry.func()
+    print = real
+    local newest = BoProbeDB.runs[#BoProbeDB.runs]
+    if newest.trigger ~= "record" then
+        print("FAIL: the entry ran with trigger " .. tostring(newest.trigger))
+        failed = true
+    end
+    if not (said[1] and said[1]:find("Reload to save", 1, true)) then
+        print("FAIL: the chat line does not tell Bo to Reload: " .. tostring(said[1]))
+        failed = true
+    end
 end
 os.exit(failed and 1 or 0)

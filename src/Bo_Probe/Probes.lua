@@ -1,8 +1,8 @@
 -- The probes an agent changes between runs. Each ns.add(name, fn) runs at
--- login and on /probe; log(...) writes one line into BoProbeDB. Only probes
+-- login; log(...) writes one line into BoProbeDB. Only probes
 -- that still answer an open question stay here; a finished one is deleted
--- (git keeps it). A probe that is heavy or rarely needed runs only on
--- "/probe <name>" (run.trigger is that name). Whatever Bo presses by hand
+-- (git keeps it). A probe that is heavy or rarely needed runs only on its
+-- menu entry (ns.menu; run.trigger is the probe's name). Whatever Bo presses by hand
 -- (menu entries, probe windows) also prints a short line to chat, so Bo
 -- sees that something happened. A probe window closes on
 -- Escape (UISpecialFrames).
@@ -11,7 +11,7 @@ local _, ns = ...
 -- Real-client answers for the simulator shim (sim/!BoSimShim) and for
 -- comparing wow-ui-sim with the client: gamepad mappings and configs, the
 -- APIs the shim fakes, widget methods and script types, and an inventory of
--- every API name. Only on "/probe record": one run is about 0.75 MB of
+-- every API name. Only on the menu entry "Probe: record": one run is about 0.75 MB of
 -- SavedVariables, and it only reads (getters, hidden frames it creates).
 local DUMP_DEPTH = 8
 
@@ -332,6 +332,7 @@ ns.add("record", function(log, run)
         log(part[1], ok and "done" or ("ERROR " .. tostring(err)))
     end
 end)
+ns.menu("record", "record")
 
 -- Trainer: everything a class trainer offers, also what needs a higher level
 -- and what is already learned. Stored once per class in the probe's store
@@ -347,7 +348,7 @@ end)
 -- name that several spell IDs share. A stored list without IDs is redone.
 local trainerStarted = false
 ns.add("trainer", function()
-    if trainerStarted then return end -- /probe runs it again: one frame is enough
+    if trainerStarted then return end -- a rerun (menu entry): one frame is enough
     trainerStarted = true
     local frame = CreateFrame("Frame")
     frame:RegisterEvent("TRAINER_SHOW")
@@ -659,7 +660,7 @@ local WATCH_MAX = 200
 
 local watching = false
 ns.add("watch", function()
-    if watching then return end -- /probe reruns probes; one watcher is enough
+    if watching then return end -- a rerun (menu entry): one watcher is enough
     watching = true
     local store = ns.store("watch")
     local function topic(name)

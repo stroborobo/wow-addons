@@ -1,7 +1,7 @@
 -- Rule 2 of "Working with Bo" (README.md): a slash command needs a reason,
 -- either Window or User, nothing else. Fails when
 --   (a) an addon under src/ registers a slash command (SLASH_<NAME>1 =
---       "/x") that WINDOWS, USERS and PENDING below do not name,
+--       "/x") that WINDOWS and USERS below do not name,
 --   (b) a window (a frame made with BoCore.panel) has no row in WINDOWS, or
 --       its row lacks a slash command or a key binding, or
 --   (c) a row points at something that is gone: a slash command nobody
@@ -9,8 +9,6 @@
 --       BINDING_NAME_ global, a ring entry or generated entry that is not in
 --       the source, or
 --   (d) a chat line (print) names a slash command no addon registers.
--- The one allowed special row is PENDING: a command whose fate is undecided,
--- printed on every run.
 -- Usage: lua tools/test-slash-commands.lua   (exit 1 on a failure)
 --
 -- TODO(test): the forms of a command (its arguments) are named by hand in
@@ -31,11 +29,6 @@ local WINDOWS = {
 local USERS = {
     { form = "/fluffy pet", ring = "/fluffy pet" },
     { form = "/rings menu N", file = "src/Bo_Rings/Rings.lua", has = 'id = "/rings menu "' },
-}
-
--- Pending decision: command -> why it is still here.
-local PENDING = {
-    ["/probe"] = "Bo and the concept session decide which on-demand probes stay",
 }
 
 local root = (arg[0]:match("^(.*)/tools/[^/]*$")) or "."
@@ -132,14 +125,12 @@ for _, row in ipairs(USERS) do
     end
 end
 
-for command in pairs(PENDING) do claim(command, "pending") end
-
 local commands = {}
 for command in pairs(registered) do commands[#commands + 1] = command end
 table.sort(commands)
 for _, command in ipairs(commands) do
     if not reasons[command] then
-        fail(command .. " is registered and is neither a window toggle, nor called by a ring or menu entry, nor pending: delete it")
+        fail(command .. " is registered and is neither a window toggle nor called by a ring or menu entry: delete it")
     end
 end
 
@@ -166,7 +157,6 @@ end
 assert(#commands >= 4 and #windowNames >= 2, "scanner found " .. #commands .. " commands and "
     .. #windowNames .. " windows: it is broken")
 
-for command, why in pairs(PENDING) do print("pending decision: " .. command .. ": " .. why) end
 if #failures > 0 then
     io.stderr:write("slash commands (README.md, Working with Bo, rule 2):\n")
     for _, f in ipairs(failures) do io.stderr:write("  " .. f .. "\n") end
