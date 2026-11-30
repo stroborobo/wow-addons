@@ -71,13 +71,19 @@ function ns.remember(store, max, ...)
     end
 end
 
-local function newRun(trigger)
+-- The client build as one string; Facts.lua stamps its answers with it too.
+local function buildString()
     local version, build, _, interface = GetBuildInfo()
+    return string.format("%s (%s) %s", tostring(version), tostring(build), tostring(interface))
+end
+ns.buildString = buildString
+
+local function newRun(trigger)
     local run = {
         trigger = trigger,
         time = time(),
         clock = GetTime(),
-        build = string.format("%s (%s) %s", tostring(version), tostring(build), tostring(interface)),
+        build = buildString(),
         project = WOW_PROJECT_ID,
         lines = {},
     }
@@ -165,8 +171,13 @@ function ns.menu(name, text)
 end
 
 SLASH_BOPROBE1 = "/probe"
--- "/probe" runs the default probes, "/probe NAME" also the on-demand one.
+-- "/probe" runs the default probes, "/probe NAME" also the on-demand one,
+-- "/probe facts off|on" switches the client-facts listener (Facts.lua).
 SlashCmdList.BOPROBE = function(msg)
-    local name = msg and msg:match("^%s*(%S+)")
+    local name, rest = (msg or ""):match("^%s*(%S+)%s*(.-)%s*$")
+    if name == "facts" then
+        ns.factsCommand(rest)
+        return
+    end
     runAll(name or "slash")
 end

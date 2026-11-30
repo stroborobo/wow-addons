@@ -123,11 +123,26 @@ Test commands run from the repo root in the dev shell (see Setup);
   `/reload` or logout.
   - Changes on its own: sets the console variable `taintLog` to 2 at every
     login; at a class trainer, shows all of its filters for a second;
-    records what the probes log (action bars, spellbook, watched events).
+    records what the probes log (action bars, spellbook, watched events);
+    a listener takes gamepad button input at login and passes it on to the
+    game untouched, until the first press out of combat and the first in
+    combat are recorded (then it stops); on the first gamepad press of a
+    session, out of combat, it hides the mouse cursor (freelook on).
   - Open: `/probe`, `/probe NAME`; probes listed with `ns.menu` also run
     from the right-click menu of the Bo's stuff minimap button
     (Quartermaster), so a controller player needs no keyboard.
-  - Test: `lua tools/probe-smoke.lua`
+  - Client facts: assumptions about the client, measured once in the game
+    with no work for the player (`src/Bo_Probe/ClientFacts.lua`, engine
+    `Facts.lua`). Login facts run at login, combat facts at the first fight
+    of a session, press facts on the first gamepad press out of combat and
+    the first in combat. The package never injects input; it only listens to
+    what you press anyway. `/probe facts off` turns the listener off at once
+    (remembered across reloads), `/probe facts on` back on. After a `/reload`,
+    `lua tools/client-facts.lua` writes the answers to `data/client-facts.md`
+    and prints what changed; `data/client-facts-read.md` holds facts that
+    were read or remembered, by hand.
+  - Test: `lua tools/probe-smoke.lua`, `lua tools/facts-smoke.lua`,
+    `lua tools/test-client-facts.lua`
 - **Quartermaster**: class spell macros and consumable macros, kept current;
   home of the Bo's stuff minimap button (click: options, right click:
   actions of other addons).
@@ -402,6 +417,12 @@ what is remembered from another client was wrong more than once (a
 required argument, a window that does not exist here). The stub a test
 uses for such a function takes and refuses what the documentation says.
 Not found there: say so and treat the call as unverified.
+
+Before an agent claims how the client behaves, or asks Bo to test it, it
+looks in `data/client-facts.md` (measured) and `data/client-facts-read.md`
+(read or remembered). A new assumption worth keeping becomes a fact there:
+measured through `src/Bo_Probe/ClientFacts.lua`, or written down by hand
+with its source.
 
 Before an agent reads a format another addon saves (OPie's rings, a
 WeakAuras export), a tool renders it into text made for reading, and the

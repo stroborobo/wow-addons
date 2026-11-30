@@ -9,4 +9,6 @@
 ## SavedVariables: BoProbeDB
 
 Probe.lua
+Facts.lua
+ClientFacts.lua
 Probes.lua

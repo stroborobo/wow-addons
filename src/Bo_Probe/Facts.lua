@@ -1,0 +1,267 @@
+-- Client facts: assumptions about how the client behaves, measured once in
+-- the game with as little work for the player as possible. A fact is
+-- ns.fact(id, stage, question, fn, opts); ClientFacts.lua lists them, the
+-- answers land in BoProbeDB.facts, and tools/client-facts.lua turns them into
+-- data/client-facts.md. Stages say when a fact runs, once per session:
+--   login   at PLAYER_LOGIN
+--   combat  at the first PLAYER_REGEN_DISABLED, the next fight anyway
+--   press   on the first gamepad button the player presses anyway, once out
+--           of combat and once in combat (opts.only limits it to one)
+-- fn(record, prepared, ctx) returns the answer: a string, number or boolean,
+-- or a flat table of those. prepared is what opts.setup() returned at login
+-- (things a combat fact needs made out of combat). ctx.set(answer) replaces
+-- the answer later; ctx.after(delay, f) runs f(record) after delay seconds
+-- and takes its return value as the answer; press facts also get ctx.button,
+-- ctx.inCombat and ctx.listener.
+-- The package never injects input: the listener only hears what the player
+-- presses anyway and lets it propagate to the game.
+local _, ns = ...
+
+local OUT, IN = "out-of-combat", "in-combat"
+local STAGES = { login = true, combat = true, press = true }
+local BLOCKED = { "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "MACRO_ACTION_BLOCKED" }
+
+local defs = {}
+local done = {}      -- ["id/situation"] = true, this session only
+local prepared = {}  -- setup results by id
+local current        -- the record that blocked events are attributed to
+local listener       -- the frame that hears gamepad buttons
+local listenerOn = false
+local startAfterCombat, stopAfterCombat = false, false
+
+function ns.fact(id, stage, question, fn, opts)
+    assert(STAGES[stage], "fact " .. tostring(id) .. ": unknown stage " .. tostring(stage))
+    defs[#defs + 1] = {
+        id = id, stage = stage, question = question, fn = fn,
+        setup = opts and opts.setup, only = opts and opts.only,
+    }
+end
+
+-- Pure: what a fact may store. Scalars stay, a table is copied flat, the
+-- rest becomes text, so SavedVariables holds nothing that cannot be read back.
+local function normalize(answer)
+    local kind = type(answer)
+    if kind == "string" or kind == "number" or kind == "boolean" then return answer end
+    if kind ~= "table" then return tostring(answer) end
+    local flat = {}
+    for k, v in pairs(answer) do
+        local vk = type(v)
+        flat[tostring(k)] = (vk == "string" or vk == "number" or vk == "boolean") and v or tostring(v)
+    end
+    return flat
+end
+ns.normalizeFact = normalize
+
+-- The situations a fact is answered in: press facts per situation, the
+-- others once (nil).
+local function situations(def)
+    if def.stage ~= "press" then return { false } end
+    return def.only and { def.only } or { OUT, IN }
+end
+
+local function key(def, situation) return def.id .. "/" .. tostring(situation) end
+
+local function save(def, situation, record)
+    local facts = BoProbeDB.facts
+    if def.stage ~= "press" then
+        facts[def.id] = record
+        return
+    end
+    local per = facts[def.id]
+    -- a record here (it has a time) is from when the fact had another stage
+    if type(per) ~= "table" or per.time then per = {} end
+    facts[def.id] = per
+    per[situation] = record
+end
+
+local function newRecord()
+    return { time = time(), build = ns.buildString(), blocked = {} }
+end
+
+-- Blocked events fire while the call runs; the record keeps listening until
+-- the next frame in case the client delivers them late.
+local function release(record)
+    C_Timer.After(0, function()
+        if current == record then current = nil end
+    end)
+end
+
+local function execute(def, situation, extra)
+    local record = newRecord()
+    current = record
+    local ctx = extra or {}
+    function ctx.set(answer)
+        record.answer, record.error = normalize(answer), nil
+    end
+    function ctx.after(delay, f)
+        C_Timer.After(delay, function()
+            current = record
+            local ok, result = pcall(f, record)
+            if ok then
+                ctx.set(result)
+            else
+                record.answer, record.error = nil, tostring(result)
+            end
+            release(record)
+        end)
+    end
+    local ok, result = pcall(def.fn, record, prepared[def.id], ctx)
+    if not ok then
+        record.error = tostring(result)
+    elseif result ~= nil then
+        ctx.set(result)
+    end
+    save(def, situation, record)
+    done[key(def, situation)] = true
+    release(record)
+end
+
+-- A fact that cannot run at all still leaves its reason as the answer.
+local function fail(def, why)
+    for _, situation in ipairs(situations(def)) do
+        local record = newRecord()
+        record.error = why
+        save(def, situation, record)
+        done[key(def, situation)] = true
+    end
+end
+
+local function pending(stage, situation)
+    local list = {}
+    for _, def in ipairs(defs) do
+        if def.stage == stage then
+            for _, s in ipairs(situations(def)) do
+                if (not situation or s == situation) and not done[key(def, s)] then
+                    list[#list + 1] = { def = def, situation = s }
+                end
+            end
+        end
+    end
+    return list
+end
+
+local function say(text)
+    print("|cff88ccffProbe|r facts: " .. text)
+end
+
+-- Listener -----------------------------------------------------------------
+
+local stopListener
+
+local function onPress(_, button)
+    local frame = listener
+    if not listenerOn or BoProbeDB.factsOff then return end
+    local inCombat = InCombatLockdown() and true or false
+    local situation = inCombat and IN or OUT
+    for _, item in ipairs(pending("press", situation)) do
+        execute(item.def, item.situation, { button = button, inCombat = inCombat, listener = frame })
+    end
+    if #pending("press") == 0 then stopListener() end
+end
+
+-- Makes the listener pass input on, then turns it on: in that order, so a
+-- press is never taken without being handed on. Returns nil, why when it
+-- cannot be sure; then nothing is enabled.
+local function enableListener()
+    if not listener then
+        local frame = CreateFrame("Frame")
+        for _, method in ipairs({ "SetPropagateKeyboardInput", "GetPropagateKeyboardInput", "EnableGamePadButton" }) do
+            if type(frame[method]) ~= "function" then return nil, method .. " is missing" end
+        end
+        frame:SetScript("OnGamePadButtonDown", function(...)
+            local ok, err = pcall(onPress, ...)
+            if not ok then geterrorhandler()(err) end
+        end)
+        listener = frame
+    end
+    local ok, err = pcall(listener.SetPropagateKeyboardInput, listener, true)
+    if not ok then return nil, "SetPropagateKeyboardInput failed: " .. tostring(err) end
+    local readOk, on = pcall(listener.GetPropagateKeyboardInput, listener)
+    if not readOk or on ~= true then return nil, "propagate is not on after setting it: " .. tostring(on) end
+    ok, err = pcall(listener.EnableGamePadButton, listener, true)
+    if not ok then return nil, "EnableGamePadButton failed: " .. tostring(err) end
+    listenerOn = true
+    return true
+end
+
+local function startListener()
+    if listenerOn or #pending("press") == 0 then return end
+    if InCombatLockdown() then
+        startAfterCombat = true
+        return
+    end
+    startAfterCombat = false
+    local ok, why = enableListener()
+    if not ok then
+        for _, item in ipairs(pending("press")) do fail(item.def, "listener not enabled: " .. why) end
+        say("listener not enabled: " .. why)
+    end
+end
+
+-- Not in combat: the call is kept for the first calm moment, and the handler
+-- ignores presses meanwhile (they still propagate).
+function stopListener()
+    startAfterCombat = false
+    if not listenerOn then return end
+    if InCombatLockdown() then
+        stopAfterCombat = true
+        return
+    end
+    if pcall(listener.EnableGamePadButton, listener, false) then
+        listenerOn, stopAfterCombat = false, false
+    else
+        stopAfterCombat = true
+    end
+end
+
+function ns.factsCommand(arg)
+    if ns.isRetail then
+        say("not in Retail")
+    elseif arg == "off" then
+        BoProbeDB.factsOff = true
+        stopListener()
+        say("listener off")
+    elseif arg == "on" then
+        BoProbeDB.factsOff = nil
+        startListener()
+        say("listener on")
+    else
+        say(string.format("listener %s; /probe facts off|on", (listenerOn and not BoProbeDB.factsOff) and "on" or "off"))
+    end
+end
+
+-- Stages -------------------------------------------------------------------
+
+local frame = CreateFrame("Frame")
+frame:RegisterEvent("PLAYER_LOGIN")
+frame:SetScript("OnEvent", function(self, event, ...)
+    if event == "PLAYER_LOGIN" then
+        if ns.isRetail then return end
+        BoProbeDB = type(BoProbeDB) == "table" and BoProbeDB or {}
+        BoProbeDB.facts = type(BoProbeDB.facts) == "table" and BoProbeDB.facts or {}
+        self:RegisterEvent("PLAYER_REGEN_DISABLED")
+        self:RegisterEvent("PLAYER_REGEN_ENABLED")
+        for _, blocked in ipairs(BLOCKED) do self:RegisterEvent(blocked) end
+        for _, def in ipairs(defs) do
+            if def.setup then
+                local ok, result = pcall(def.setup)
+                if ok then prepared[def.id] = result else fail(def, "setup failed: " .. tostring(result)) end
+            end
+        end
+        for _, item in ipairs(pending("login")) do execute(item.def, item.situation) end
+        if not BoProbeDB.factsOff then startListener() end
+    elseif event == "PLAYER_REGEN_DISABLED" then
+        for _, item in ipairs(pending("combat")) do execute(item.def, item.situation) end
+        self:UnregisterEvent("PLAYER_REGEN_DISABLED")
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        if stopAfterCombat then stopListener() end
+        if startAfterCombat and not BoProbeDB.factsOff then startListener() end
+    elseif current then
+        local args = {}
+        for i = 1, select("#", ...) do
+            local ok, text = pcall(tostring, (select(i, ...)))
+            args[i] = ok and text or "?"
+        end
+        current.blocked[#current.blocked + 1] = event .. (#args > 0 and (" " .. table.concat(args, " ")) or "")
+    end
+end)
