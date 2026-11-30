@@ -60,15 +60,18 @@ check("labelled with the entry's text", stuffAtLogin and stuffAtLogin[1].label, 
 local byName, index = {}, {}
 for i, c in ipairs(calls) do byName[c.name], index[c.name] = c.desc, i end
 local root = byName.BoRingsRoot
-check("the menu ring is the last ring set", calls[#calls].name, "BoRingsMenu")
+local order = {}
+for i, c in ipairs(calls) do order[c.name] = i end
+check("the menu ring is set before Root nests it", order.BoRingsMenu < order.BoRingsRoot, true)
 check("the root has its binding", root.hotkey, "CTRL-SHIFT-PADLSHOULDER")
 local hotkeys = 0
 for _, c in ipairs(calls) do if c.desc.hotkey then hotkeys = hotkeys + 1 end end
-check("only the root, the class ring and the menu ring are bound", hotkeys, 3)
--- the menu ring: on the gamepad's Back key, every tab one entry, conditions
+check("only the root and the class ring are bound", hotkeys, 2)
+-- the menu ring: a nested ring in Root, every tab one entry, conditions
 -- only on what State.lua keeps current, macros short enough for a macro
 local menu = byName.BoRingsMenu
-check("the menu ring is on Back", menu.hotkey, "PADBACK")
+check("the menu ring has no key", menu.hotkey, nil)
+check("Root nests the menu ring after Panels", root[4][2] .. "," .. root[5][2], "BoRingsPanels,BoRingsMenu")
 local function labels(ring)
     local t = {}
     for _, e in ipairs(ring) do t[#t + 1] = e.label or e[2] end
@@ -306,7 +309,7 @@ check("one entry in the Bo's stuff menu", #BoStuffMenu, 1)
 check("it reports what is left out", BoStuffMenu[1].text, "Rings: what is left out")
 ns.apply()
 check("applying again sets every ring again", #calls, 76)
-check("the menu ring last again", calls[#calls].name, "BoRingsMenu")
+check("the class ring last again", calls[#calls].name, "BoRingsClass")
 
 printed = {}
 loaded, unknownSpell = {}, { [3909] = true, [818] = true }

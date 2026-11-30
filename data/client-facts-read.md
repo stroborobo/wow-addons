@@ -268,3 +268,38 @@ read" say what that leaves open.
     (`Blizzard_SocialUI/Mainline/SocialUI.xml:6`).
 - Not measured: how each atlas looks in OPie's slice (size, the Up state is the
   button's normal art); the login icon check reports any the client lacks.
+
+## OPie: how a gamepad uses a ring and its nested rings
+
+- Source: read in the installed OPie (`_forever_/Interface/AddOns/OPie`, REV
+  4.145; `OPieCore.lua` is not UTF-8, search it with `grep -a`):
+  - `InteractionMode` 1 Quick (default), 2 Relaxed, 3 Mouse-less
+    (`OPieCore.lua:25`, applied in `OR_SyncRingRE` `:940-985`). Quick: hold the
+    ring key, releasing it uses the slice. Relaxed: the ring stays open after
+    release; a pointer click uses or closes. Mouse-less: per-slice bindings
+    (`SliceBindingString`).
+  - Pressing the ring key again closes the ring (`ReOpenAction=2`, `:25`,
+    `:409-412`).
+  - Per-ring options live in `RingOptions["<ring>#<option>"]` (`:847-858`),
+    set with `OPie:SetOption(option, value, ring)` (`:1631-1648`); the
+    `SetRing` data carries only `offset`, `name`, `hotkey`, `internal`,
+    `noOpportunisticCA`, `noPersistentCA`, `sortScope` (`:994-996`).
+  - The stick selects a slice only with `PadSupportMode` `freelook` or
+    `freelook1` (global, default `none`; `:38`, `:1042-1052`, `:1834-1868`).
+    OPie does not read the D-pad itself.
+  - A nested-ring slice runs the nested ring's current action; a nested ring
+    is entered with `OpenNestedRingButton` (default `BUTTON3`) and rotated with
+    `ScrollNestedRingUp/DownButton` (default mouse wheel), all global and any
+    binding name (`:33-34`, `:345-353`, `:700-707`). With the slice property
+    `rotationMode = "jump"` using the slice switches to the nested ring
+    instead (`:589-602`).
+- Not measured: any of this in game.
+
+## The Game Menu micro button's icon
+
+- Source: read: `LoadMicroButtonTextures(self, "GameMenu")`
+  (`Blizzard_MicroMenu/Mainline/MainMenuBarMicroButtons.lua:1964`, `:1977`)
+  sets the atlas `UI-HUD-MicroMenu-GameMenu-Up`, which is in
+  `.wow-resources/Resources/AtlasInfo.lua`. The Root entry "Menu" uses it,
+  although the Game Menu itself is not an entry of that ring.
+- Not measured: how it looks in a slice.

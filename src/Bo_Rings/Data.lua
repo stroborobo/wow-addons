@@ -43,6 +43,7 @@ ns.data = {
             { "ring", "Teleports" },
             { "ring", "TradeSkills", embed = false },
             { "ring", "Panels" },
+            { "ring", "Menu", icon = "UI-HUD-MicroMenu-GameMenu-Up" },
             { "ring", "QuestItems", embed = false },
             { "ring", "Emotes", embed = false },
         },
@@ -158,7 +159,8 @@ ns.data = {
         { key = "ClassPriest", name = "Rings: Class: Priest", limit = "PRIEST",
             { id = 15473 },   -- Shadowform
         },
-        -- Replaces ConsolePort's main menu on Back (the gamepad's View key).
+        -- Replaces ConsolePort's main menu. It has no key of its own: it is a
+        -- nested ring in Root (after Panels), where the D-pad rotates it.
         -- A window opens with a secure `/click` of the game's own Button, as
         -- ConsolePort does (also in combat). The tabs of Social and Legacy
         -- are not named Buttons, so those entries run Blizzard's Lua with
@@ -170,7 +172,7 @@ ns.data = {
         -- any this client does not know.
         -- Left out: Character (bound directly), Player Options (no ConsolePort
         -- dependency), Whisper (needs a name), Quest Log, Group Finder, Game Menu.
-        { key = "Menu", name = "Rings: Menu", hotkey = "PADBACK",
+        { key = "Menu", name = "Rings: Menu",
             { id = "/click CollectionsMicroButton", label = "Collections",
                 icon = "UI-HUD-MicroMenu-Collections-Up" },
             { "ring", "MenuState", embed = true },

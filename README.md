@@ -220,8 +220,9 @@ Test commands run from the repo root in the dev shell (see Setup);
     its class, so only the played class's spells show; its spell IDs are
     Classic IDs, unverified for this client (the menu entry "Rings: what is
     left out" lists unknown ones).
-  - "Rings: Menu" replaces ConsolePort's main menu and is bound to Back
-    (`PADBACK`): Collections, one state action (leave vehicle or taxi, enter
+  - "Rings: Menu" replaces ConsolePort's main menu. It has no key of its
+    own: it is a nested ring in Root, after Panels, so the D-pad rotates it
+    while Root is held. Its entries: Collections, one state action (leave vehicle or taxi, enter
     or leave the dungeon, leave party; only the one that fits now), Calendar,
     and the rings Social and Legacy with one entry per tab. Guild shows only
     in a guild.
@@ -232,8 +233,8 @@ Test commands run from the repo root in the dev shell (see Setup);
     Buttons, so those entries run Blizzard's Lua with `/run`, which the game
     refuses in combat. Left out: Character (bound directly), Player Options
     (no ConsolePort dependency), Whisper, Quest Log, Group Finder, Game Menu. What was read, from which
-    file, and what is unmeasured: `data/client-facts-read.md`. ConsolePort
-    binds Back too; free that binding there or the two compete.
+    file, and what is unmeasured: `data/client-facts-read.md`. Nothing here
+    binds Back.
   - Icons: each is a file or atlas the Forever UI code or an installed addon
     names. At login every string icon is checked with `GetFileIDFromPath` and
     `C_Texture.GetAtlasInfo`; one the client does not know gets a red chat
