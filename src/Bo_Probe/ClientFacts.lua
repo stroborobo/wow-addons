@@ -137,12 +137,14 @@ ns.fact("secure-button-in-combat", "combat",
 
 -- press ----------------------------------------------------------------------
 
--- A named, hidden, plain Button of the addon that counts its OnClick calls;
--- the menu rings press the game's hidden buttons (QuickJoinToastButton,
--- MainMenuBarVehicleLeaveButton) with /click, so the principle is measured on
--- a button of our own that nothing else touches.
+-- A named, hidden, plain (non-secure) Button of the addon that counts its
+-- OnClick calls. This measures Button:Click() on such a button only. It says
+-- nothing about a secure `/click` of Blizzard's protected buttons (the micro
+-- buttons): `/click` is not in SlashCmdList (Blizzard registers it with
+-- SlashCommandUtil.CheckAddSecureSlashCommand), so the slashClick half
+-- reports "SlashCmdList.CLICK is missing" in Forever, by design.
 ns.fact("click-hidden-button", "press",
-    "Does Button:Click() and /click on a loaded but hidden Button run its OnClick, out of combat and in combat?",
+    "Does Button:Click() on a loaded but hidden, plain (non-secure) Button run its OnClick, out of combat and in combat?",
     function(record, button)
         local answer = { inCombat = InCombatLockdown() and true or false }
         answer.hidden = not button:IsShown()

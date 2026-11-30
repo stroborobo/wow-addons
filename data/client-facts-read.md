@@ -105,6 +105,20 @@ read" say what that leaves open.
 - Not read: what an addon sees of the refusal (an event or only the message);
   the source shows the message call, nothing else. Not measured.
 
+## `/click` is not in `SlashCmdList`; the probe's click fact measures only `:Click()` on a plain button
+
+- Source: read in `.wow-ui-source/Interface/AddOns/` (build 1.60.1.70862):
+  `Blizzard_ChatFrameBase/Shared/SlashCommands.lua:726` registers it with
+  `SlashCommandUtil.CheckAddSecureSlashCommand(SLASH_COMMAND.CLICK, ...)`,
+  not through `SlashCmdList`. So the probe's `slashClick` half of
+  `click-hidden-button` reports "SlashCmdList.CLICK is missing" by design.
+- Measured (`data/client-facts.md`, `click-hidden-button`): `:Click()` on a
+  plain, hidden, non-secure Button of our own runs its `OnClick`, in and out
+  of combat; nothing is blocked.
+- Not measured: a secure `/click` of Blizzard's protected micro buttons from
+  an OPie macro in combat. That stays a read fact (next section) until the
+  in-game check confirms it.
+
 ## Window tabs open without taint only through a secure `/click` on a named Button
 
 - Source: read in `.wow-ui-source/Interface/AddOns/` (Forever uses the

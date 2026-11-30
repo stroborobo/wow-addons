@@ -65,17 +65,31 @@ What happens to a hidden SecureActionButtonTemplate button on Show, Hide, SetPoi
 - Measured: 2026-11-30, client 1.60.1 (71139) 16001
 - Blocked events: `ADDON_ACTION_BLOCKED Bo_Probe UNKNOWN()`, `ADDON_ACTION_BLOCKED Bo_Probe UNKNOWN()`, `ADDON_ACTION_BLOCKED Bo_Probe UNKNOWN()`, `ADDON_ACTION_BLOCKED Bo_Probe UNKNOWN()`
 
+## click-hidden-button
+
+Does Button:Click() on a loaded but hidden, plain (non-secure) Button run its OnClick, out of combat and in combat?
+
+- Stage: press
+- Source: measured
+- Answer (out-of-combat): `Click.blocked=0; Click.lockdown=false; Click.ranOnClick=true; Click=ok; hidden=true; inCombat=false; slashClick=SlashCmdList.CLICK is missing`
+- Measured (out-of-combat): 2026-12-01, client 1.60.1 (71139) 16001
+- Blocked events (out-of-combat): none
+- Source: measured
+- Answer (in-combat): `Click.blocked=0; Click.lockdown=true; Click.ranOnClick=true; Click=ok; hidden=true; inCombat=true; slashClick=SlashCmdList.CLICK is missing`
+- Measured (in-combat): 2026-12-01, client 1.60.1 (71139) 16001
+- Blocked events (in-combat): none
+
 ## gamepad-press-seen
 
 Which button name does the first gamepad press bring, and is the listener still propagating?
 
 - Stage: press
 - Source: measured
-- Answer (out-of-combat): `button=PADDUP; inCombat=false; propagate=true`
+- Answer (out-of-combat): `button=PADLSHOULDER; inCombat=false; propagate=true`
 - Measured (out-of-combat): 2026-11-30, client 1.60.1 (71139) 16001
 - Blocked events (out-of-combat): none
 - Source: measured
-- Answer (in-combat): `button=PADRSTICK; inCombat=true; propagate=true`
+- Answer (in-combat): `button=PADRSHOULDER; inCombat=true; propagate=true`
 - Measured (in-combat): 2026-11-30, client 1.60.1 (71139) 16001
 - Blocked events (in-combat): none
 
@@ -85,6 +99,6 @@ What do IsGamePadFreelookEnabled answer before, right after and 0.2 s after SetG
 
 - Stage: press
 - Source: measured
-- Answer (out-of-combat): `after200ms=true; before=false; call=ok; right=true`
+- Answer (out-of-combat): `before=true; skipped=freelook was already on (mouse cursor not shown)`
 - Measured (out-of-combat): 2026-11-30, client 1.60.1 (71139) 16001
 - Blocked events (out-of-combat): none
