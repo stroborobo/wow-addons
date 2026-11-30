@@ -137,7 +137,8 @@ for _, path in ipairs(tracked) do
     elseif path:match("%.sh$") then
         kind = "sh"
     end
-    if kind then
+    -- this file spells out the word it looks for
+    if kind and path ~= "tools/test-pad-word.lua" then
         scanned = scanned + 1
         local src = lines(path)
         local prose = kind == "md" and src or kind == "lua" and luaProse(src) or shellProse(src)
