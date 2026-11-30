@@ -99,12 +99,12 @@ check("every entry has its own valid token", good, true)
 
 -- entries OPie decides on pass through unchanged
 local util, trade = byName.BoRingsUtil, byName.BoRingsTradeSkills
-check("a plain spell stays a spell entry", util[1].id, 1231411)
-check("the Fluffy entry is a slash command with its icon", util[3].id .. " " .. util[3].icon, "/fluffy pet Interface\\Icons\\INV_Box_PetCarrier_01")
-check("it comes before the System ring", util[4][2], "BoRingsSystem")
+check("a plain spell stays a spell entry", byName.BoRingsTeleports[3].id, 556)
+check("the Fluffy entry is a slash command with its icon", util[1].id .. " " .. util[1].icon, "/fluffy pet Interface\\Icons\\INV_Box_PetCarrier_01")
+check("it comes before the System ring", util[2][2], "BoRingsSystem")
 check("the mount entry is gone", util[1][1], nil)
-check("a macro with ranks stays as written", trade[2].id, "/cast {{spell:3908/51309}}")
-check("an own spell entry hides itself through the placeholder", trade[12].id .. tostring(trade[12].show), "/cast {{spell:31252}}nil")
+check("a macro with ranks stays as written", trade[2].id, "/cast {{spell:3908/3909/3910/12180}}")
+check("an own spell entry hides itself through the placeholder", trade[12].id .. tostring(trade[12].show), "/cast {{spell:818}}nil")
 check("a texture path is an icon OPie takes as it is", trade[2].icon, "Interface\\Icons\\Trade_Tailoring")
 local allIcons = true
 for _, e in ipairs(trade) do allIcons = allIcons and e.icon ~= nil end
@@ -121,7 +121,7 @@ check("the typo is fixed", panels[4].label, "OPie Settings")
 -- the class ring: one embedded ring per class, each limited to its class
 local class = byName.BoRingsClass
 check("the class ring nests one ring per class", #class, 5)
-for i, want in ipairs({ { "Warlock", "WARLOCK", 6 }, { "Paladin", "PALADIN", 7 }, { "Mage", "MAGE", 5 },
+for i, want in ipairs({ { "Warlock", "WARLOCK", 6 }, { "Paladin", "PALADIN", 6 }, { "Mage", "MAGE", 5 },
     { "Shaman", "SHAMAN", 6 }, { "Priest", "PRIEST", 1 } }) do
     local e, ring = class[i], byName["BoRingsClass" .. want[1]]
     check(want[1] .. ": nested by its own name", e[1] .. " " .. e[2], "ring BoRingsClass" .. want[1])
@@ -140,7 +140,7 @@ check("Shaman: four element sub-rings, then imbues, open as sub-rings", (functio
     return table.concat(keys, " ")
 end)(), "BoRingsClassShamanEarthfalse BoRingsClassShamanFirefalse BoRingsClassShamanWaterfalse BoRingsClassShamanAirfalse BoRingsClassShamanImbuesfalse")
 check("Shaman: Water Walking last", byName.BoRingsClassShaman[6].id, 546)
-for _, want in ipairs({ { "Earth", 5, 8071 }, { "Fire", 5, 3599 }, { "Water", 6, 5394 }, { "Air", 7, 8177 }, { "Imbues", 4, 8017 } }) do
+for _, want in ipairs({ { "Earth", 5, 8071 }, { "Fire", 4, 3599 }, { "Water", 6, 5394 }, { "Air", 6, 8177 }, { "Imbues", 4, 8017 } }) do
     local ring = byName["BoRingsClassShaman" .. want[1]]
     check("Shaman " .. want[1] .. ": entries", #ring, want[2])
     check("Shaman " .. want[1] .. ": starts with the rank-1 spell", ring[1].id, want[3])
@@ -264,8 +264,9 @@ local ids = ns.spellIds(data)
 local have = {}
 for _, id in ipairs(ids) do have[id] = true end
 check("spell IDs come from plain spells", have[18960], true)
-check("and from every rank in a placeholder", have[51309] and have[3908], true)
-check("and from a macro with several placeholders", have[193759], true)
+check("and from every rank in a placeholder", have[12180] and have[3908], true)
+local several = ns.spellIds({ rings = { { key = "A", name = "A", { id = "/cast {{spell:7}}; {{spell:8}}" } } } })
+check("and from a macro with several placeholders", several[1] .. "," .. several[2], "7,8")
 check("the list is sorted", ids[1] < ids[#ids], true)
 check("exactly those", table.concat(ns.unknownSpells({ rings = { { key = "A", name = "A", hotkey = "CTRL-X",
     { id = "/cast {{spell:1/2}}" }, { id = 3 } } } }, function(id) return id == 2 end), ","), "1,3")
@@ -278,15 +279,15 @@ check("applying again sets every ring again", #calls, 68)
 check("the class ring last again", calls[#calls].name, "BoRingsClass")
 
 printed = {}
-loaded, unknownSpell = {}, { [31252] = true, [818] = true }
+loaded, unknownSpell = {}, { [3909] = true, [818] = true }
 BoStuffMenu[1].func()
 check("left out: the heading counts", printed[1], "Rings: left out by the addon's own rules (5)")
-check("left out: Fluffy", printed[2], '  Util #3 macro /fluffy pet "Fluffy: pet": addon Bo_Fluffy is not loaded')
+check("left out: Fluffy", printed[2], '  Util #1 macro /fluffy pet "Fluffy: pet": addon Bo_Fluffy is not loaded')
 check("left out: Zap", printed[3], '  TradeSkills #8 macro /zap "Zap": addon Bo_Zap is not loaded')
 check("left out: the ATT ring", printed[4], "  Panels #1 ring AllTheThings: addon AllTheThings is not loaded")
 check("left out: the RXP entry", printed[6], '  Panels #3 macro /rxp toggle "RXP Guide": addon RXPGuides is not loaded')
-check("left out: the menu ring is not among them", printed[7], "Rings: spell IDs this client does not know: 818, 31252")
-check("left out: spells the client lacks", printed[7], "Rings: spell IDs this client does not know: 818, 31252")
+check("left out: the menu ring is not among them", printed[7], "Rings: spell IDs this client does not know: 818, 3909")
+check("left out: spells the client lacks", printed[7], "Rings: spell IDs this client does not know: 818, 3909")
 check("the report is kept for the SavedVariables, with its time", BoRingsDB.leftOut.at, "2026-01-01 12:00")
 check("line for line as printed", BoRingsDB.leftOut.lines[7], printed[7])
 printed = {}

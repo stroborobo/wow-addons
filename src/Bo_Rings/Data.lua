@@ -86,7 +86,6 @@ ns.data = {
             { id = 19876 },   -- Shadow Resistance Aura
             { id = 19888 },   -- Frost Resistance Aura
             { id = 19891 },   -- Fire Resistance Aura
-            { id = 32223 },   -- Crusader Aura
         },
         { key = "ClassMage", name = "Rings: Class: Mage", limit = "MAGE",
             { id = 5504 },   -- Conjure Water
@@ -130,7 +129,6 @@ ns.data = {
         },
         { key = "ClassShamanFire", name = "Rings: Class: Shaman: Fire",
             { id = 3599 },   -- Searing Totem
-            { id = 1535 },   -- Fire Nova Totem
             { id = 8190 },   -- Magma Totem
             { id = 8227 },   -- Flametongue Totem
             { id = 8181 },   -- Frost Resistance Totem
@@ -150,7 +148,6 @@ ns.data = {
             { id = 10595 },   -- Nature Resistance Totem
             { id = 15107 },   -- Windwall Totem
             { id = 6495 },    -- Sentry Totem
-            { id = 25908 },   -- Tranquil Air Totem
         },
         { key = "ClassShamanImbues", name = "Rings: Class: Shaman: Imbues",
             { id = 8017 },   -- Rockbiter Weapon
@@ -162,8 +159,6 @@ ns.data = {
             { id = 15473 },   -- Shadowform
         },
         { key = "Util", name = "Rings: Util",
-            { id = 1231411 },
-            { id = 436854 },
             { id = "/fluffy pet", label = "Fluffy: pet", addon = "Bo_Fluffy",
                 icon = "Interface\\Icons\\INV_Box_PetCarrier_01" },
             { "ring", "System" },
@@ -174,8 +169,7 @@ ns.data = {
         { key = "Teleports", name = "Rings: Teleports",
             { "item", 6948 },
             { id = 18960 },
-            { id = "/cast {{spell:50977}}; {{spell:193753}}; {{spell:126892}}; {{spell:193759}}; {{spell:556}}" },
-            { id = 265225 },
+            { id = 556 },
         },
         { key = "TradeSkills", name = "Rings: Trade Skills",
             -- OPie registers its own `profs` panel entry only for modern clients.
@@ -184,19 +178,18 @@ ns.data = {
             -- The icon is the one that window shows.
             { id = "/run local b=ProfessionMicroButton if b then b:Click() elseif ToggleProfessionsBook then ToggleProfessionsBook() end",
                 label = "Professions", icon = "Interface\\Icons\\INV_SideTab_Professions_c60" },
-            { id = "/cast {{spell:3908/51309}}", icon = "Interface\\Icons\\Trade_Tailoring" },
-            { id = "/cast {{spell:2108/51302}}", icon = "Interface\\Icons\\Trade_LeatherWorking" },
-            { id = "/cast {{spell:2018/51300}}", icon = 136241 },
-            { id = "/cast {{spell:4036/51306}}", icon = "Interface\\Icons\\Trade_Engineering" },
+            { id = "/cast {{spell:3908/3909/3910/12180}}", icon = "Interface\\Icons\\Trade_Tailoring" },
+            { id = "/cast {{spell:2108/3104/3811/10662}}", icon = "Interface\\Icons\\Trade_LeatherWorking" },
+            { id = "/cast {{spell:2018/3100/3538/9785}}", icon = 136241 },
+            { id = "/cast {{spell:4036/4037/4038/12656}}", icon = "Interface\\Icons\\Trade_Engineering" },
             { id = 2656, icon = "Interface\\Icons\\Trade_Mining" },
-            { id = "/cast {{spell:7411/51313}}", icon = "Interface\\Icons\\Trade_Engraving" },
+            { id = "/cast {{spell:7411/7412/7413/13920}}", icon = "Interface\\Icons\\Trade_Engraving" },
             { id = "/zap", label = "Zap", icon = "Interface\\Icons\\INV_Enchant_Disenchant", addon = "Bo_Zap" },
-            { id = "/cast {{spell:2259/51304}}", icon = 136240 },
+            { id = "/cast {{spell:2259/3101/3464/11611}}", icon = 136240 },
             { id = "/cast {{spell:3273}}", icon = "Interface\\Icons\\Spell_Holy_SealOfSacrifice" },
-            { id = "/cast {{spell:2550/51296}}", icon = 4620671 },
-            -- Own entries, shown only when the character knows the spell. The
-            -- other clients hide these behind [mod], which a gamepad cannot press.
-            { id = "/cast {{spell:31252}}", icon = "Interface\\Icons\\INV_Misc_Gem_BloodGem_01" },   -- Prospecting
+            { id = "/cast {{spell:2550/3102/3413/18260}}", icon = 4620671 },
+            -- Own entry, shown only when the character knows the spell. The
+            -- other clients hide it behind [mod], which a gamepad cannot press.
             { id = "/cast {{spell:818}}", icon = "Interface\\Icons\\Spell_Fire_Fire" },     -- Basic Campfire
         },
         { key = "Panels", name = "Rings: Panels",
