@@ -186,7 +186,7 @@ ns.data = {
             { id = "/cast {{spell:7411/7412/7413/13920}}", icon = "Interface\\Icons\\Trade_Engraving" },
             { id = "/zap", label = "Zap", icon = "Interface\\Icons\\INV_Enchant_Disenchant", addon = "Bo_Zap" },
             { id = "/cast {{spell:2259/3101/3464/11611}}", icon = 136240 },
-            { id = "/cast {{spell:3273}}", icon = "Interface\\Icons\\Spell_Holy_SealOfSacrifice" },
+            { id = "/cast {{spell:3273/3274/7924/10846}}", icon = "Interface\\Icons\\Spell_Holy_SealOfSacrifice" },
             { id = "/cast {{spell:2550/3102/3413/18260}}", icon = 4620671 },
             -- Own entry, shown only when the character knows the spell. The
             -- other clients hide it behind [mod], which a gamepad cannot press.
