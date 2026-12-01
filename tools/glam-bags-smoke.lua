@@ -33,6 +33,7 @@ local function fake(name)
     function f:GetNormalTexture() self.normal = self.normal or fake("normal"); return self.normal end
     function f:GetPushedTexture() self.pushed = self.pushed or fake("pushed"); return self.pushed end
     function f:GetHighlightTexture() self.highlight = self.highlight or fake("highlight"); return self.highlight end
+    function f:SetBlendMode(b) self.blend = b end
     function f:SetFont(...) self.font = { ... } end
     function f:GetFrameLevel() return 1 end
     function f:SetPoint(...) self.point = { ... } end
@@ -64,7 +65,11 @@ BagsBar.Layout = function() end
 local countText = fake("count")
 MainMenuBarBackpackButton.CreateFontString = function() return countText end
 local relayout
-_G.hooksecurefunc = function(t, name, fn) if t == BagsBar and name == "Layout" then relayout = fn end end
+local blizzardUpdateTextures
+_G.hooksecurefunc = function(t, name, fn)
+    if t == BagsBar and name == "Layout" then relayout = fn end
+    if t == MainMenuBarBackpackButton and name == "UpdateTextures" then blizzardUpdateTextures = fn end
+end
 local shift = false
 _G.IsShiftKeyDown = function() return shift end
 
@@ -91,8 +96,19 @@ check("count font makes up for the scale", math.floor(countText.font[2] * 1.25 +
 local mask = MainMenuBarBackpackButton.mask
 check("round mask is the portrait mask", mask.texture[1], "Interface\\CharacterFrame\\TempPortraitAlphaMask")
 check("icon is cut round", MainMenuBarBackpackButton.icon.masked, mask)
-check("open-bag highlight is cut round", MainMenuBarBackpackButton.SlotHighlightTexture.masked, mask)
-check("hover highlight is cut round", MainMenuBarBackpackButton:GetHighlightTexture().masked, mask)
+check("hover highlight is the round one", MainMenuBarBackpackButton:GetHighlightTexture().atlas, "bag-main-highlight")
+check("hover highlight clearly visible", MainMenuBarBackpackButton:GetHighlightTexture().alpha, 0.8)
+check("hover highlight adds light", MainMenuBarBackpackButton:GetHighlightTexture().blend, "ADD")
+check("hover highlight not masked", MainMenuBarBackpackButton:GetHighlightTexture().masked, nil)
+check("open-bag highlight is the round one", MainMenuBarBackpackButton.SlotHighlightTexture.atlas, "bag-main-highlight")
+-- Blizzard's UpdateTextures puts the square atlas back; ours follows it
+MainMenuBarBackpackButton:GetHighlightTexture():SetAtlas("square")
+MainMenuBarBackpackButton:GetHighlightTexture():SetAlpha(0.4)
+MainMenuBarBackpackButton.SlotHighlightTexture:SetAtlas("square")
+blizzardUpdateTextures()
+check("hover highlight restored after UpdateTextures", MainMenuBarBackpackButton:GetHighlightTexture().atlas, "bag-main-highlight")
+check("hover alpha restored", MainMenuBarBackpackButton:GetHighlightTexture().alpha, 0.8)
+check("open-bag highlight restored", MainMenuBarBackpackButton.SlotHighlightTexture.atlas, "bag-main-highlight")
 check("Blizzard's square frame transparent", MainMenuBarBackpackButton:GetNormalTexture().alpha, 0)
 check("pushed square frame transparent", MainMenuBarBackpackButton:GetPushedTexture().alpha, 0)
 check("default place: just past the bar's right edge", table.concat({ ns.holder.point[1], ns.holder.point[3], ns.holder.point[4], ns.holder.point[5] }, ","), "RIGHT,RIGHT,3,0")

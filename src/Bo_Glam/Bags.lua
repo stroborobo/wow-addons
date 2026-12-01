@@ -28,6 +28,7 @@ local OVERHANG = 3 -- default position: this far past the right edge of Blizzard
 -- round icon without a ring. The mask is a classic file, used by the
 -- portraits.
 local RING, RING_HIGHLIGHT = "bag-main", "bag-main-highlight"
+local HIGHLIGHT_ALPHA = 0.8 -- Blizzard's 0.4 on a thin glow is faint on the ring
 local MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 
 -- Free slots of the normal bags: quivers, ammo pouches and profession bags
@@ -79,21 +80,38 @@ local function build()
     count:SetFont(FONT, COUNT_SIZE / BIG, "THICKOUTLINE")
     count:SetPoint("BOTTOM", backpack, "BOTTOM", 0, 6)
 
-    -- Round: the icon, the open-bag highlight and the hover highlight are
-    -- cut to a circle; Blizzard's square frame art goes transparent (the ring,
-    -- if there is one, takes its place). Only alpha and masks, no keys in Blizzard's tables.
+    -- Round: the icon is cut to a circle; Blizzard's square frame art goes
+    -- transparent and our ring takes its place. Only alpha, masks and
+    -- textures of our own, no keys in Blizzard's tables.
+    local ring
+    if RING and C_Texture and C_Texture.GetAtlasInfo(RING) then
+        ring = backpack:CreateTexture(nil, "OVERLAY", nil, 5)
+        ring:SetAllPoints(backpack)
+        ring:SetAtlas(RING)
+    end
     local mask = backpack:CreateMaskTexture()
     mask:SetTexture(MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
     mask:SetPoint("TOPLEFT", backpack, "TOPLEFT", 2, -2)
     mask:SetPoint("BOTTOMRIGHT", backpack, "BOTTOMRIGHT", -3, 3)
-    for _, region in ipairs({ backpack.icon, backpack.SlotHighlightTexture, backpack:GetHighlightTexture() }) do
-        region:AddMaskTexture(mask)
-    end
-    local ring
-    if RING and C_Texture and C_Texture.GetAtlasInfo(RING) then
-        ring = backpack:CreateTexture(nil, "OVERLAY", nil, 6)
-        ring:SetAllPoints(backpack)
-        ring:SetAtlas(RING)
+    backpack.icon:AddMaskTexture(mask)
+    -- The hover and open-bag highlights are Blizzard's square border glow,
+    -- which the circle mask would cut away. With the ring they get Retail's
+    -- round highlight instead, drawn above the ring (the open-bag one is
+    -- OVERLAY sublevel 6, the ring 5). Without a ring they are masked.
+    local hover, open = backpack:GetHighlightTexture(), backpack.SlotHighlightTexture
+    if ring and RING_HIGHLIGHT then
+        -- Blizzard's UpdateTextures sets the square atlas again whenever it runs
+        local function restyle()
+            hover:SetAtlas(RING_HIGHLIGHT)
+            hover:SetBlendMode("ADD")
+            hover:SetAlpha(HIGHLIGHT_ALPHA)
+            open:SetAtlas(RING_HIGHLIGHT)
+        end
+        hooksecurefunc(backpack, "UpdateTextures", restyle)
+        restyle()
+    else
+        hover:AddMaskTexture(mask)
+        open:AddMaskTexture(mask)
     end
 
     local function layout()
