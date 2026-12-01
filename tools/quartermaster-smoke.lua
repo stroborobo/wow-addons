@@ -190,31 +190,33 @@ local function dropSpell(id, slotNumber)
     fire("ACTIONBAR_SLOT_CHANGED", slotNumber)
     fire("CURSOR_CHANGED")
 end
-local normal = { name = "SH Earth Shock", body = "#showtooltip\n/startattack\n/cast Earth Shock" }
-ns.macros.WA = ns.macros.WA or {}
+-- Only Quartermaster's own macros count. A fake ranked entry stands in for
+-- the real ones (none in the data yet).
 local savedWA = ns.macros.WA
-ns.macros.WA = { { name = "WA Earth Shock", spell = "Earth Shock", level = 1, body = "" } }
+local anyRank = { name = "WA Earth Shock", spell = "Earth Shock", level = 1, body = "" }
+local rankOne = { name = "WA Earth Interr", spell = "Earth Shock", level = 1, rank = 1, body = "" }
+ns.macros.WA = { anyRank, rankOne }
+account[#account + 1] = { name = "Mine", body = "/cast Earth Shock(Rank 3)" } -- hand-made: never used
 account[#account + 1] = { name = "WA Earth Shock", body = "#showtooltip\n/cast Earth Shock" }
 local normalIndex = #account
 dropSpell(8045, 5)
-check("no rank-exact macro: Quartermaster's own for the spell", placed.picked, normalIndex)
+check("any rank: Quartermaster's macro for the spell, not a hand-made one", placed.picked, normalIndex)
 check("placed on the slot dropped on, cursor emptied", placed.slot == 5 and placed.cleared, true)
-account[#account + 1] = { name = "Late", body = "/cast Earth Shock(Rank 3)" }
-account[#account + 1] = { name = "Later", body = "/cast Earth Shock(Rank 3)" }
-character[#character + 1] = { name = "SH Earth Interr", body = "#showtooltip\n/startattack\n/cast Earth Shock(Rank 1)" }
-local interrIndex = 120 + #character
-dropSpell(8045, 6)
-check("rank-exact wins over the normal macro, lowest index", placed.picked, normalIndex + 1)
+dropSpell(8042, 6)
+check("rank 1 without its macro: the any-rank macro", placed.picked, normalIndex)
+account[#account + 1] = { name = "WA Earth Interr", body = "#showtooltip\n/cast Earth Shock(Rank 1)" }
+local rankOneIndex = #account
 dropSpell(8042, 7)
-check("a character macro for exactly this rank", placed.picked, interrIndex)
-account[#account + 1] = { name = "Mix", body = "/cast [mod] Earth Shock(Rank 1)\n/cast Taunt" }
-table.remove(character)
-dropSpell(8042, 8)
-check("a macro casting two spells is no match; normal for any rank", placed.picked, normalIndex)
+check("rank-exact macro wins over the any-rank one", placed.picked, rankOneIndex)
+dropSpell(8045, 8)
+check("another rank: the ranked macro is skipped", placed.picked, normalIndex)
+ns.macros.WA = { rankOne }
+dropSpell(8045, 9)
+check("only a ranked macro for another rank: the spell stays", placed.picked, nil)
 ns.macros.WA = {}
 dropSpell(8042, 9)
-check("no macro at all: the spell stays", placed.picked, nil)
-ns.macros.WA = { { name = "WA Earth Shock", spell = "Earth Shock", level = 1, body = "" } }
+check("hand-made macros only: the spell stays", placed.picked, nil)
+ns.macros.WA = { anyRank, rankOne }
 _G.InCombatLockdown = function() return true end
 dropSpell(8045, 10)
 check("in combat: nothing replaced", placed.picked, nil)
@@ -242,7 +244,7 @@ _G.PickupMacro = function(index)
     if placed.picked then placed.again = "macro:" .. index else pickMacro(index) end
 end
 dropOnOccupied({ "spell", 3, "spell", 6603 }, 12)
-check("occupied slot: gets the macro", placed.picked == normalIndex + 1 and placed.slot == 12, true)
+check("occupied slot: gets the macro", placed.picked == normalIndex and placed.slot == 12, true)
 check("occupied slot: the displaced spell is back on the cursor", placed.again, "spell:6603")
 dropOnOccupied({ "macro", 7 }, 14)
 check("occupied slot: the displaced macro is back", placed.again, "macro:7")

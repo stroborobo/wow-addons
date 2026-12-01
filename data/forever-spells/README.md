@@ -69,8 +69,12 @@ the addon manages only the macros listed there.
 - `fetch-flags.js`: prints the count columns of `auto-attack.tsv` for a
   hand-typed list of spells (`WANT`); run in a browser console on wago.tools
   (see the file). The last three columns stay hand-made.
-- `macros.tsv`: the decided macro set: `class spell level startattack`
-  (Hunter left out).
+- `macros.tsv`: the decided macro set: `class spell level startattack rank`
+  (Hunter left out). `rank` is optional and empty so far: a row with a rank
+  is a macro for exactly that rank (it casts `Name(Rank N)`, and needs its
+  own name: the script stops on two rows with the same macro name). A spell
+  dropped on an action bar gets that macro for its rank, else the row
+  without a rank.
 - `make-macros.py`: turns `macros.tsv` into `src/Bo_Quartermaster/Data.lua`.
   It holds what the rules derive per spell, each with its source: the name
   scheme (`<CL> <Spell>`, 13 characters for the spell, steps in `short()`),

@@ -269,57 +269,28 @@ end
 
 -- A spell dropped on an action slot becomes its macro. Only the slot Bo
 -- just dropped on: the cursor says which spell is carried, the slot change
--- that follows says where it landed. No sweep over existing bars.
---   1. A macro (any, also hand-made) casting exactly this rank, i.e. its
---      only cast target is "Name(Rank N)" and that resolves to the dropped
---      spell ID. Several: the lowest macro index (account macros first).
---   2. Else Quartermaster's own macro for the spell name, if it exists.
+-- that follows says where it landed. No sweep over existing bars. Only
+-- Quartermaster's own macros count, never hand-made ones:
+--   1. Its macro for exactly this rank (an entry with `rank`, whose body
+--      casts "Name(Rank N)"; that resolves to the dropped spell ID).
+--   2. Else its macro for the spell name, any rank (an entry without `rank`).
 --   3. Else the spell stays.
-local function castTargets(body)
-    local targets, count = {}, 0
-    for line in body:gmatch("[^\r\n]+") do
-        local command, rest = line:match("^%s*(/%a+)%s*(.*)$")
-        command = command and command:lower()
-        if command == "/castsequence" then return nil end -- several spells by design
-        if command == "/cast" then
-            rest = rest:gsub("%b[]", "") -- conditionals decide whether, not what
-            for target in rest:gmatch("[^;]+") do
-                target = target:match("^%s*(.-)%s*$")
-                if target ~= "" and not targets[target] then
-                    targets[target] = true
-                    count = count + 1
-                end
-            end
-        end
-    end
-    return targets, count
-end
-
+-- The macro must exist (Quartermaster creates them by level).
 function ns.dropMacro(spellId)
     local name = C_Spell.GetSpellName(spellId)
     if not name then return nil end
-    local account, character = GetNumMacros()
-    local indexes = {}
-    for i = 1, account do indexes[#indexes + 1] = i end
-    local base = Constants.MacroConsts.MAX_ACCOUNT_MACROS -- as BoCore.ensureMacro
-    for i = 1, character do indexes[#indexes + 1] = base + i end
-    for _, index in ipairs(indexes) do
-        local body = GetMacroBody(index)
-        local targets, count = castTargets(body or "")
-        if targets and count == 1 then
-            local target = next(targets)
-            if target:find("%(Rank %d+%)$")
-                and C_Spell.GetSpellIDForSpellIdentifier(target) == spellId then
+    local anyRank
+    for _, m in ipairs(ns.macros[CLASS] or {}) do
+        local index = m.spell == name and GetMacroIndexByName(m.name)
+        if index and index > 0 then
+            if not m.rank then
+                anyRank = anyRank or index
+            elseif C_Spell.GetSpellIDForSpellIdentifier(name .. "(Rank " .. m.rank .. ")") == spellId then
                 return index
             end
         end
     end
-    for _, m in ipairs(ns.macros[CLASS] or {}) do
-        if m.spell == name then
-            local index = GetMacroIndexByName(m.name)
-            if index and index > 0 then return index end
-        end
-    end
+    return anyRank
 end
 
 -- Dropping on an occupied slot leaves the displaced action on the cursor.

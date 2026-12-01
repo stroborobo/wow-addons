@@ -2,7 +2,8 @@
 """Generates src/Bo_Quartermaster/Data.lua from macros.tsv.
 
 macros.tsv holds the decided macro set (which spells get a macro, the level
-they are learned at, whether they get /startattack; rules in README.md). This
+they are learned at, whether they get /startattack, and optionally a rank: a
+macro for exactly that rank, casting "Name(Rank N)"; rules in README.md). This
 script adds what the rules derive per spell: the short name, the stance a
 Warrior ability needs, channels, ground spells, pet attack. Fails with exit
 code 1 and writes nothing on a name over 16 characters or a name collision.
@@ -86,8 +87,8 @@ def short(spell):
     return steps[2][:SPELL_CHARS].rstrip()  # cut with spaces: "Create Health"
 
 
-def body(cls, spell, startattack):
-    cast = CAST.get(spell, spell)
+def body(cls, spell, startattack, rank=None):
+    cast = CAST.get(spell, spell) + (f"(Rank {rank})" if rank else "")
     if (cls, spell) in TOGGLES:
         button = "BoQuToggle" + "".join(w[0] for w in cast.split())  # as Toggles.lua
         return f"#showtooltip {cast}\n/click {button}"
@@ -128,9 +129,10 @@ def main():
         if name in seen:
             errors.append(f"{name}: both {seen[name]} and {spell}")
         seen[name] = spell
+        rank = (r.get("rank") or "").strip() or None  # optional column
         out.setdefault(cls, []).append(
             (name, CAST.get(spell, spell), int(r["level"]),
-             body(cls, spell, r["startattack"] == "yes")))
+             body(cls, spell, r["startattack"] == "yes", rank), rank))
     if errors:
         print("\n".join(errors), file=sys.stderr)
         sys.exit(1)
@@ -138,8 +140,9 @@ def main():
             "local _, ns = ...", "ns.macros = {"]
     for cls in sorted(out):
         code.append(f"    {cls} = {{")
-        for name, spell, level, b in out[cls]:
-            code.append(f"        {{ name = {lua(name)}, spell = {lua(spell)}, level = {level}, body = {lua(b)} }},")
+        for name, spell, level, b, rank in out[cls]:
+            ranked = f" rank = {int(rank)}," if rank else ""
+            code.append(f"        {{ name = {lua(name)}, spell = {lua(spell)}, level = {level},{ranked} body = {lua(b)} }},")
         code.append("    },")
     code.append("}")
     OUT.parent.mkdir(exist_ok=True)

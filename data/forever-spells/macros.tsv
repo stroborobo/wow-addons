@@ -1,4 +1,4 @@
-class	spell	level	startattack
+class	spell	level	startattack	rank
 WA	Heroic Strike	1	yes
 WA	Charge	4	yes
 WA	Thunder Clap	6	yes
