@@ -288,9 +288,10 @@ end
 -- Menu ---------------------------------------------------------------------
 
 -- In the Bo's stuff menu, and so in the "Rings: Bo's stuff" ring: with the
--- gamepad in hand nobody types a slash command.
+-- gamepad in hand nobody types a slash command. At the front, like every
+-- Probe entry (see ns.menu in Probe.lua).
 BoStuffMenu = BoStuffMenu or {}
-table.insert(BoStuffMenu, {
+table.insert(BoStuffMenu, 1, {
     text = "Probe: facts listener on/off",
     func = function() ns.factsCommand(BoProbeDB.factsOff and "on" or "off") end,
     icon = "Interface\\Icons\\inv_misc_spyglass_03",   -- watching (ClubFinder.xml:1287)
@@ -300,7 +301,7 @@ table.insert(BoStuffMenu, {
 -- "Duration after gamepad+mouse input to switch to just one or the other")
 -- the delay before the mouse cursor hides on gamepad input?
 local OVERLAP, SHORT = "GamePadOverlapMouseMs", "100"
-table.insert(BoStuffMenu, {
+table.insert(BoStuffMenu, 1, {
     text = "Probe: mouse overlap 100 ms / default",
     icon = "ClickCast-Icon-Mouse",   -- a mouse (atlas, AtlasInfo.lua)
     func = function()

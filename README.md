@@ -265,7 +265,8 @@ Test commands run from the repo root in the dev shell (see Setup);
     at all.
   - "Rings: Bo's stuff" (in Util) lists the actions in `BoStuffMenu`, one
     entry each, so the controller reaches them; `/rings menu N` runs the
-    N-th. The list is read when the rings are set at login: actions added
+    N-th (the numbers follow the menu order, Probe entries first). The list
+    is read when the rings are set at login: actions added
     to `BoStuffMenu` later appear after `/reload`. Each item is
     `{ text, func, icon }`; the ring entry takes the icon from the item.
   - Needs: OPie.
@@ -509,7 +510,10 @@ starts; `CLAUDE.md` points here.
    as long as the ask: once the measurement is evaluated, the entry goes,
    and the probe behind it too.
    - The entry is `{ text = "Addon: what it does", func = ..., icon = ... }`,
-     inserted into the global `BoStuffMenu`. A new entry brings its own icon,
+     inserted into the global `BoStuffMenu`. Probe entries (`ns.menu` in
+     `src/Bo_Probe/Probe.lua`) go in at the front, newest first, so Bo finds
+     the probe to run at the top: append new probes at the end of
+     `Probes.lua`; other addons append behind them. A new entry brings its own icon,
      distinct from the others (a file ID, a path under `Interface\Icons`, or
      an atlas the client lists): the ring shows only the icon, the label is
      cut off. An entry without one is reported at login and in "Rings: what

@@ -359,6 +359,10 @@ do
     for _, item in ipairs(BoStuffMenu) do if not item.icon then missing = missing + 1 end end
     check("the facts engine adds two menu entries", #BoStuffMenu, 2)
     check("and each has an icon", missing, 0)
+    -- entries of other addons are above or below by load order; Probe's go to the front
+    _G.BoStuffMenu = { { text = "Early" } }
+    boot(newGame(), function() end)
+    check("facts entries go in front of an earlier addon's", BoStuffMenu[#BoStuffMenu].text, "Early")
     _G.BoStuffMenu = nil
 end
 

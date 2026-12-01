@@ -68,4 +68,22 @@ else
         failed = true
     end
 end
+-- Bo's stuff menu order: probe entries first, the newest first, whatever
+-- other addons added before or after
+do
+    local function index(text)
+        for i, item in ipairs(BoStuffMenu) do if item.text == text then return i end end
+    end
+    ns.menu("order-old", "order old", "icon")
+    ns.menu("order-new", "order new", "icon")
+    table.insert(BoStuffMenu, { text = "Other late" })
+    local last = 0
+    for i, item in ipairs(BoStuffMenu) do
+        if item.text:find("^Probe:") then last = i end
+    end
+    local function expect(ok, message) if not ok then print("FAIL: " .. message) failed = true end end
+    expect(index("Probe: order new") == 1, "the newest probe is not the first entry")
+    expect(index("Probe: order old") == 2, "the older probe is not right after the newest")
+    expect(index("Other late") > last, "another addon's entry is above a probe")
+end
 os.exit(failed and 1 or 0)

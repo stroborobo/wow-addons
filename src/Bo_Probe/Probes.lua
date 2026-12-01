@@ -6,6 +6,8 @@
 -- (menu entries, probe windows) also prints a short line to chat, so Bo
 -- sees that something happened. A probe window closes on
 -- Escape (UISpecialFrames).
+-- New probes are appended at the end of this file: their menu entries go in
+-- at the front of the Bo's stuff menu, so the newest probe shows first.
 local _, ns = ...
 
 -- Real-client answers for the simulator shim (sim/!BoSimShim) and for

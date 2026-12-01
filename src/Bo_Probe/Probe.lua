@@ -167,7 +167,10 @@ end)
 -- Entries in the Bo's stuff minimap menu (Quartermaster): a menu entry runs
 -- all probes again with the probe's name as the run's trigger, for probes
 -- Probes.lua lists with ns.menu; every entry brings its own icon.
+-- Probe entries go in at the front, so the newest probe (the one defined last
+-- in Probes.lua) is the first entry and Bo finds it without searching. Other
+-- addons append, so whatever the load order, probes stay above them.
 BoStuffMenu = BoStuffMenu or {}
 function ns.menu(name, text, icon)
-    table.insert(BoStuffMenu, { text = "Probe: " .. text, func = function() runAll(name) end, icon = icon })
+    table.insert(BoStuffMenu, 1, { text = "Probe: " .. text, func = function() runAll(name) end, icon = icon })
 end
