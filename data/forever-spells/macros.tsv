@@ -60,6 +60,7 @@ PR	Lightwell	40	no
 SH	Lightning Bolt	1	yes
 SH	Rockbiter Weapon	1	no
 SH	Earth Shock	4	yes
+SH	Earth Shock	4	yes	1
 SH	Stoneskin Totem	4	no
 SH	Lightning Shield	8	no
 SH	Stoneclaw Totem	8	no

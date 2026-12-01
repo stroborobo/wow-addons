@@ -62,11 +62,11 @@ def camel(words):
     return "".join(w[0].upper() + w[1:] for w in words)
 
 
-def short(spell):
+def short(spell, limit=SPELL_CHARS):
     """The name scheme, decided with Bo on 2026-11-12: first step that fits."""
     if spell.startswith("Seal of "):  # all seals as SoX, like Bo's (PA SoFury)
-        return "So" + camel(spell[8:].replace("the ", "").split())[:SPELL_CHARS - 2]
-    if len(spell) <= SPELL_CHARS:
+        return "So" + camel(spell[8:].replace("the ", "").split())[:limit - 2]
+    if len(spell) <= limit:
         return spell
     t = re.sub(r"'|\s*\(.*\)|\bthe ", "", spell)
     steps = [t]
@@ -82,9 +82,9 @@ def short(spell):
     if len(words) > 1:
         steps.append(camel([words[0][:3]] + words[1:]))
     for s in steps:
-        if len(s) <= SPELL_CHARS:
+        if len(s) <= limit:
             return s
-    return steps[2][:SPELL_CHARS].rstrip()  # cut with spaces: "Create Health"
+    return steps[2][:limit].rstrip()  # cut with spaces: "Create Health"
 
 
 def body(cls, spell, startattack, rank=None):
@@ -123,13 +123,16 @@ def main():
         cls, spell = r["class"], r["spell"]
         if (cls, spell) in EXCLUDE:
             continue
-        name = f"{cls} {NAMES.get((cls, spell)) or short(spell)}"
+        rank = (r.get("rank") or "").strip() or None  # optional column
+        # A ranked macro is named "<CL> <Spell> R<N>": the same scheme with
+        # room left for " R<N>" (Earth Shock R1 -> "SH EarthShock R1").
+        suffix = f" R{rank}" if rank else ""
+        name = f"{cls} {NAMES.get((cls, spell)) or short(spell, SPELL_CHARS - len(suffix))}{suffix}"
         if len(name) > 16:
             errors.append(f"{name}: over 16 characters")
         if name in seen:
             errors.append(f"{name}: both {seen[name]} and {spell}")
         seen[name] = spell
-        rank = (r.get("rank") or "").strip() or None  # optional column
         out.setdefault(cls, []).append(
             (name, CAST.get(spell, spell), int(r["level"]),
              body(cls, spell, r["startattack"] == "yes", rank), rank))

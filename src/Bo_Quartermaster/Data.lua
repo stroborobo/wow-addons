@@ -103,6 +103,7 @@ ns.macros = {
         { name = "SH LightningBolt", spell = "Lightning Bolt", level = 1, body = "#showtooltip\n/startattack\n/cast Lightning Bolt" },
         { name = "SH RockbiterW", spell = "Rockbiter Weapon", level = 1, body = "#showtooltip\n/cast Rockbiter Weapon" },
         { name = "SH Earth Shock", spell = "Earth Shock", level = 4, body = "#showtooltip\n/startattack\n/cast Earth Shock" },
+        { name = "SH EarthShock R1", spell = "Earth Shock", level = 4, rank = 1, body = "#showtooltip\n/startattack\n/cast Earth Shock(Rank 1)" },
         { name = "SH StoneskinT", spell = "Stoneskin Totem", level = 4, body = "#showtooltip\n/cast Stoneskin Totem" },
         { name = "SH LigShield", spell = "Lightning Shield", level = 8, body = "#showtooltip\n/cast Lightning Shield" },
         { name = "SH StoneclawT", spell = "Stoneclaw Totem", level = 8, body = "#showtooltip\n/cast Stoneclaw Totem" },

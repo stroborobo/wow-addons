@@ -71,10 +71,11 @@ the addon manages only the macros listed there.
   (see the file). The last three columns stay hand-made.
 - `macros.tsv`: the decided macro set: `class spell level startattack rank`
   (Hunter left out). `rank` is optional and empty so far: a row with a rank
-  is a macro for exactly that rank (it casts `Name(Rank N)`, and needs its
-  own name: the script stops on two rows with the same macro name). A spell
-  dropped on an action bar gets that macro for its rank, else the row
-  without a rank.
+  is a macro for exactly that rank (it casts `Name(Rank N)`). Its name is
+  `<CL> <Spell> R<N>`, derived: the name scheme of `short()` with 3
+  characters less for the spell (`Earth Shock` rank 1 is `SH EarthShock R1`).
+  A spell dropped on an action bar gets that macro for its rank, else the
+  row without a rank.
 - `make-macros.py`: turns `macros.tsv` into `src/Bo_Quartermaster/Data.lua`.
   It holds what the rules derive per spell, each with its source: the name
   scheme (`<CL> <Spell>`, 13 characters for the spell, steps in `short()`),

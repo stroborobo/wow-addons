@@ -53,7 +53,11 @@ end
 _G.CreateMacro = function(name, _, body, perCharacter)
     table.insert(perCharacter and character or account, { name = name, body = body })
 end
-_G.EditMacro = function(index, _, _, body) local list, i = slot(index); list[i].body = body end
+_G.EditMacro = function(index, name, _, body)
+    local list, i = slot(index)
+    list[i].name = name or list[i].name
+    list[i].body = body or list[i].body
+end
 local function find(list, name)
     for _, m in ipairs(list) do if m.name == name then return m end end
 end
@@ -167,6 +171,30 @@ check("window open: the weapons macro stays", find(character, "0B Weapons").body
 macroWindow:hide()
 check("window closed: the click runs, no off hand clears it", find(character, "0B Weapons").body,
     "#showtooltip\n/equip Big Axe\n/equip Rusty Mace")
+
+-- One-off migration: Bo's own macro with the same body is renamed to the
+-- ranked macro's name (same index), not duplicated. A fake entry on a known spell.
+do
+    local saved = ns.macros.WA
+    local entry = { name = "SH EarthShock R1", spell = "Taunt", level = 1, rank = 1,
+        body = "#showtooltip\n/startattack\n/cast Earth Shock(Rank 1)" }
+    ns.macros.WA = { entry }
+    account[#account + 1] = { name = "SH Earth Interr", body = entry.body .. "\n " }
+    local index, before = #account, #account
+    fire("SPELLS_CHANGED")
+    clock.advance(2)
+    check("old macro renamed to the ranked name, same index", account[index].name, "SH EarthShock R1")
+    check("no duplicate was created", #account, before)
+    check("the old name is gone", find(account, "SH Earth Interr"), nil)
+    -- a different body is not adopted: the ranked macro is created beside it
+    account[index].name = "SH Earth Interr"
+    account[index].body = "#showtooltip\n/cast Earth Shock(Rank 1)"
+    fire("SPELLS_CHANGED")
+    clock.advance(2)
+    check("a macro with another body stays", account[index].name, "SH Earth Interr")
+    check("and the ranked macro is created", find(account, "SH EarthShock R1") ~= nil, true)
+    ns.macros.WA = saved
+end
 
 -- A spell dropped on an action slot becomes its macro.
 local ranks = { [8042] = "Earth Shock(Rank 1)", [8045] = "Earth Shock(Rank 3)" }
