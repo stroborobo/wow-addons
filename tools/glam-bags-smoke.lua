@@ -26,6 +26,14 @@ local function fake(name)
     function f:UnregisterAllEvents() self.events = {} end
     function f:CreateFontString() return fake("count") end
     function f:CreateTexture() return fake("tex") end
+    function f:CreateMaskTexture() local m = fake("mask"); self.mask = m; return m end
+    function f:AddMaskTexture(m) self.masked = m end
+    function f:SetTexture(...) self.texture = { ... } end
+    function f:SetAtlas(a) self.atlas = a end
+    function f:GetNormalTexture() self.normal = self.normal or fake("normal"); return self.normal end
+    function f:GetPushedTexture() self.pushed = self.pushed or fake("pushed"); return self.pushed end
+    function f:GetHighlightTexture() self.highlight = self.highlight or fake("highlight"); return self.highlight end
+    function f:SetFont(...) self.font = { ... } end
     function f:GetFrameLevel() return 1 end
     function f:SetPoint(...) self.point = { ... } end
     function f:GetPoint() return "TOPLEFT", nil, "TOPLEFT", 12, -34 end
@@ -46,6 +54,10 @@ _G.GameTooltip = fake("GameTooltip")
 _G.NUM_BAG_SLOTS = 4
 _G.MainMenuBarBackpackButton = fake("backpack")
 MainMenuBarBackpackButton.FreeSlots = fake("freeslots")
+MainMenuBarBackpackButton.icon = fake("icon")
+MainMenuBarBackpackButton.SlotHighlightTexture = fake("slothighlight")
+local atlases = { ["bag-main"] = true }
+_G.C_Texture = { GetAtlasInfo = function(a) return atlases[a] and {} end }
 for i = 0, 3 do _G["CharacterBag" .. i .. "Slot"] = fake("bag" .. i) end
 _G.BagsBar = fake("bar")
 BagsBar.Layout = function() end
@@ -74,7 +86,16 @@ starter.scripts.OnEvent(starter, "ADDON_LOADED", "Bo_Glam")
 check("saved table made", type(BoGlamDB), "table")
 starter.scripts.OnEvent(starter, "PLAYER_LOGIN")
 
-check("backpack is big", MainMenuBarBackpackButton.scale, 1.5)
+check("backpack is big", MainMenuBarBackpackButton.scale, 1.25)
+check("count font makes up for the scale", math.floor(countText.font[2] * 1.25 + 0.5), 24)
+local mask = MainMenuBarBackpackButton.mask
+check("round mask is the portrait mask", mask.texture[1], "Interface\\CharacterFrame\\TempPortraitAlphaMask")
+check("icon is cut round", MainMenuBarBackpackButton.icon.masked, mask)
+check("open-bag highlight is cut round", MainMenuBarBackpackButton.SlotHighlightTexture.masked, mask)
+check("hover highlight is cut round", MainMenuBarBackpackButton:GetHighlightTexture().masked, mask)
+check("Blizzard's square frame transparent", MainMenuBarBackpackButton:GetNormalTexture().alpha, 0)
+check("pushed square frame transparent", MainMenuBarBackpackButton:GetPushedTexture().alpha, 0)
+check("default place: just past the bar's right edge", table.concat({ ns.holder.point[1], ns.holder.point[3], ns.holder.point[4], ns.holder.point[5] }, ","), "RIGHT,RIGHT,3,0")
 check("backpack moved into the holder", MainMenuBarBackpackButton.parent, ns.holder)
 check("small bags are small", CharacterBag2Slot.scale, 0.6)
 check("small bags moved into the holder", CharacterBag3Slot.parent, ns.holder)

@@ -94,8 +94,8 @@ Test commands run from the repo root in the dev shell (see Setup);
   - Test: `lua tools/fluffy-smoke.lua`
 - **Glam**: readable text on the profession skill bars (Blizzard's standard
   font, two points bigger, thick outline and shadow) and a readable bag bar:
-  a big backpack button with the free slot count in a large font, the other
-  bags as small buttons next to it.
+  a round backpack button with the free slot count in a large font, the
+  other bags as small buttons next to it.
   - Changes on its own: restyles that text in Blizzard's window and in Zap's;
     text only, no taint. Replaces Blizzard's bag bar: its buttons move into
     Glam's bar and Blizzard's bar goes invisible, so dragging a bag on a

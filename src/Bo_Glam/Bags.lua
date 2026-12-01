@@ -14,9 +14,21 @@
 local _, ns = ...
 ns = ns or {}
 
-local BIG, SMALL = 1.5, 0.6 -- scale of the backpack button and the others
+local BIG, SMALL = 1.25, 0.6 -- scale of the backpack button and the others
 local GAP = 4
 local FONT = "Fonts\\FRIZQT__.TTF"
+local COUNT_SIZE = 24 -- points on screen; the button is scaled, the font made up for it
+local OVERHANG = 3 -- default position: this far past the right edge of Blizzard's bar
+
+-- Retail's round backpack: a round mask on the icon and Mainline's ring
+-- ("bag-main", highlight "bag-main-highlight", from Mainline's
+-- GetSlotAtlases). Forever's Camelot template draws a square frame instead.
+-- Whether the client has the ring's texture file isn't known (AtlasInfo
+-- lists the atlas; a missing file shows green): set RING to nil to keep the
+-- round icon without a ring. The mask is a classic file, used by the
+-- portraits.
+local RING, RING_HIGHLIGHT = "bag-main", "bag-main-highlight"
+local MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 
 -- Free slots of the normal bags: quivers, ammo pouches and profession bags
 -- (bag family not 0) hold only their own kind of item, so their free space
@@ -41,7 +53,7 @@ local function build()
     end
 
     local holder = CreateFrame("Frame", "BoGlamBags", UIParent)
-    holder:SetSize(46 * BIG, 46 * BIG)
+    holder:SetSize(45 * BIG, 45 * BIG)
     holder:SetFrameLevel(60)
     holder:SetMovable(true)
     holder:SetClampedToScreen(true)
@@ -49,7 +61,7 @@ local function build()
     if saved then
         holder:SetPoint(saved[1], UIParent, saved[2], saved[3], saved[4])
     elseif BagsBar then
-        holder:SetPoint("BOTTOMRIGHT", BagsBar, "BOTTOMRIGHT")
+        holder:SetPoint("RIGHT", BagsBar, "RIGHT", OVERHANG, 0)
     else
         holder:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -10, 40)
     end
@@ -64,8 +76,25 @@ local function build()
     toggle:RegisterForDrag("LeftButton")
 
     local count = backpack:CreateFontString(nil, "OVERLAY", nil, 7)
-    count:SetFont(FONT, 16, "THICKOUTLINE") -- 24 on screen, the button is scaled
+    count:SetFont(FONT, COUNT_SIZE / BIG, "THICKOUTLINE")
     count:SetPoint("BOTTOM", backpack, "BOTTOM", 0, 6)
+
+    -- Round: the icon, the open-bag highlight and the hover highlight are
+    -- cut to a circle; Blizzard's square frame art goes transparent (the ring,
+    -- if there is one, takes its place). Only alpha and masks, no keys in Blizzard's tables.
+    local mask = backpack:CreateMaskTexture()
+    mask:SetTexture(MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    mask:SetPoint("TOPLEFT", backpack, "TOPLEFT", 2, -2)
+    mask:SetPoint("BOTTOMRIGHT", backpack, "BOTTOMRIGHT", -3, 3)
+    for _, region in ipairs({ backpack.icon, backpack.SlotHighlightTexture, backpack:GetHighlightTexture() }) do
+        region:AddMaskTexture(mask)
+    end
+    local ring
+    if RING and C_Texture and C_Texture.GetAtlasInfo(RING) then
+        ring = backpack:CreateTexture(nil, "OVERLAY", nil, 6)
+        ring:SetAllPoints(backpack)
+        ring:SetAtlas(RING)
+    end
 
     local function layout()
         backpack:SetParent(holder)
@@ -84,6 +113,8 @@ local function build()
             previous, anchor = button, "LEFT"
         end
         if backpack.FreeSlots then backpack.FreeSlots:SetAlpha(0) end
+        backpack:GetNormalTexture():SetAlpha(0)
+        backpack:GetPushedTexture():SetAlpha(0)
         if BagsBar then BagsBar:SetAlpha(0) end
         if BoGlamDB.collapsed then arrow:SetTexCoord(1, 0, 0, 1) else arrow:SetTexCoord(0, 1, 0, 1) end
     end
