@@ -70,6 +70,7 @@ local function newGame()
     _G.geterrorhandler = function() return function(err) game.error = err end end
     _G.print = function(text) game.said[#game.said + 1] = text end
     _G.SlashCmdList = {}
+    _G.C_CVar = { GetCVar = function() end, GetCVarDefault = function() end, SetCVar = function() end }
     _G.WOW_PROJECT_ID, _G.WOW_PROJECT_MAINLINE = 11, 1
     return game
 end
@@ -357,13 +358,34 @@ do
     boot(game, function() end)
     local missing = 0
     for _, item in ipairs(BoStuffMenu) do if not item.icon then missing = missing + 1 end end
-    check("the facts engine adds two menu entries", #BoStuffMenu, 2)
+    check("the facts engine adds one menu entry", #BoStuffMenu, 1)
     check("and each has an icon", missing, 0)
     -- entries of other addons are above or below by load order; Probe's go to the front
     _G.BoStuffMenu = { { text = "Early" } }
     boot(newGame(), function() end)
     check("facts entries go in front of an earlier addon's", BoStuffMenu[#BoStuffMenu].text, "Early")
     _G.BoStuffMenu = nil
+end
+
+-- the answered overlap probe: a CVar it left at 100 is reset once at login ---
+
+do
+    local cvars = { GamePadOverlapMouseMs = "100" }
+    local game = newGame()
+    _G.C_CVar = {
+        GetCVar = function(name) return cvars[name] end,
+        GetCVarDefault = function() return "2000" end,
+        SetCVar = function(name, value) cvars[name] = value end,
+    }
+    boot(game, function() end)
+    check("a CVar left at 100 goes back to its default", cvars.GamePadOverlapMouseMs, "2000")
+    check("and says so once", count(game.said, "|cff88ccffProbe|r facts: GamePadOverlapMouseMs was 100 from an old probe, back to its default 2000"), 1)
+    cvars.GamePadOverlapMouseMs = "500"
+    local again = newGame()
+    _G.C_CVar = { GetCVar = function(name) return cvars[name] end, GetCVarDefault = function() return "2000" end,
+        SetCVar = function(name, value) cvars[name] = value end }
+    boot(again, function() end)
+    check("another value is left alone", cvars.GamePadOverlapMouseMs, "500")
 end
 
 -- the real list loads and registers ------------------------------------------------

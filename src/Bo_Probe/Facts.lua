@@ -297,20 +297,16 @@ table.insert(BoStuffMenu, 1, {
     icon = "Interface\\Icons\\inv_misc_spyglass_03",   -- watching (ClubFinder.xml:1287)
 })
 
--- An open question tried by hand: is GamePadOverlapMouseMs (default 2000,
--- "Duration after gamepad+mouse input to switch to just one or the other")
--- the delay before the mouse cursor hides on gamepad input?
-local OVERLAP, SHORT = "GamePadOverlapMouseMs", "100"
-table.insert(BoStuffMenu, 1, {
-    text = "Probe: mouse overlap 100 ms / default",
-    icon = "ClickCast-Icon-Mouse",   -- a mouse (atlas, AtlasInfo.lua)
-    func = function()
-        local default = C_CVar.GetCVarDefault(OVERLAP)
-        local to = C_CVar.GetCVar(OVERLAP) == SHORT and default or SHORT
-        C_CVar.SetCVar(OVERLAP, to)
-        say(OVERLAP .. " is now " .. tostring(C_CVar.GetCVar(OVERLAP)) .. " (default " .. tostring(default) .. ")")
-    end,
-})
+-- The answered probe "mouse overlap 100 ms" may have left GamePadOverlapMouseMs
+-- at 100 (not wanted). Once at login it goes back to the default.
+-- TODO(refactor): delete after one login on Bo's client.
+local OVERLAP = "GamePadOverlapMouseMs"
+local function resetOverlap()
+    if C_CVar.GetCVar(OVERLAP) ~= "100" then return end
+    local default = C_CVar.GetCVarDefault(OVERLAP)
+    C_CVar.SetCVar(OVERLAP, default)
+    say(OVERLAP .. " was 100 from an old probe, back to its default " .. tostring(default))
+end
 
 -- Stages -------------------------------------------------------------------
 
@@ -339,6 +335,7 @@ frame:RegisterEvent("PLAYER_LOGIN")
 frame:SetScript("OnEvent", function(self, event, ...)
     if event == "PLAYER_LOGIN" then
         if ns.isRetail then return end
+        resetOverlap()
         BoProbeDB = type(BoProbeDB) == "table" and BoProbeDB or {}
         BoProbeDB.facts = type(BoProbeDB.facts) == "table" and BoProbeDB.facts or {}
         self:RegisterEvent("PLAYER_REGEN_DISABLED")
