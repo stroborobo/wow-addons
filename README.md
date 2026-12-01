@@ -130,10 +130,7 @@ Test commands run from the repo root in the dev shell (see Setup);
   `/reload` or logout.
   - Changes on its own: sets the console variable `taintLog` to 2 at every
     login; at a class trainer, shows all of its filters for a second;
-    records what the probes log (action bars, spellbook, watched events,
-    among them `equipcursor`: per equipment change, whether gamepad
-    freelook and gamepad cursor control were on before, after and 0.3 s
-    later);
+    records what the probes log (action bars, spellbook, watched events);
     a listener takes gamepad button input at login and passes it on to the
     game untouched, until the first press out of combat and the first in
     combat are recorded (then it stops); on the first gamepad press of a
@@ -162,7 +159,7 @@ Test commands run from the repo root in the dev shell (see Setup);
     `lua tools/client-facts.lua` writes the answers to `data/client-facts.md`
     and prints what changed; `data/client-facts-read.md` holds facts that
     were read or remembered, by hand.
-  - Test: `lua tools/probe-smoke.lua`, `lua tools/probe-equipcursor-smoke.lua`,
+  - Test: `lua tools/probe-smoke.lua`,
     `lua tools/probe-padcheck-smoke.lua`,
     `lua tools/facts-smoke.lua`, `lua tools/test-client-facts.lua`
 - **Quartermaster**: class spell macros and consumable macros, kept current;
@@ -192,12 +189,12 @@ Test commands run from the repo root in the dev shell (see Setup);
     moment catches it. Option "Spells on the action bars become their
     macro" (on by default).
   - Mouse cursor: after an equipment change (an `/equip` macro such as
-    `0B Weapons` or the fishing macros) it switches gamepad freelook back on
-    if it was on a moment before, so the mouse cursor doesn't come back
-    while you play with the gamepad. If it was off before (you use the
-    mouse), it stays off. Unverified guess about the cause: `/equip` puts the
-    item on the cursor and the client then turns freelook off; Probe's
-    watch topic `equipcursor` measures it.
+    `0B Weapons` or the fishing macros) the client can switch gamepad cursor
+    control on (measured: freelook stays on, cursor control flips in about
+    half of the equips), which shows the mouse cursor while you play with the
+    gamepad. If it was off a moment before, Quartermaster switches it off
+    again, now and 0.2 and 0.5 s later. If it was on before (you use the
+    cursor, say in the bags), it stays on.
   - Open: nothing to open; the option "Update macros automatically"
     switched off stops all of it. Before the client has loaded the macros
     it retries every 2 seconds, and says so in red if they never load.

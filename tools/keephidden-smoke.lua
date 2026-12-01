@@ -1,6 +1,6 @@
--- Quartermaster's KeepHidden: after an equipment change the mouse cursor stays
--- hidden (gamepad freelook back on) if it was on before, never if it was off
--- before (the mouse is in use), never with an item on the cursor.
+-- Quartermaster's KeepHidden: after an equipment change gamepad cursor control
+-- is switched off again if it was off before, never if it was on before (the
+-- cursor is in use), never with an item on the cursor.
 -- Usage: direnv exec . lua tools/keephidden-smoke.lua   (exit 0 ok, 1 failed)
 local stubs = dofile("tools/stubs.lua")
 local check, finish = stubs.checker()
@@ -8,58 +8,58 @@ local fire = stubs.frames()
 local clock = stubs.clock()
 _G.GetTime = function() return clock.now end
 
-local freelook, cursor, calls = true, nil, 0
-_G.IsGamePadFreelookEnabled = function() return freelook end
-_G.SetGamePadFreeLook = function(on) calls = calls + 1; freelook = on end
+local control, cursor, calls = false, nil, 0
+_G.IsGamePadCursorControlEnabled = function() return control end
+_G.SetGamePadCursorControl = function(on) calls = calls + 1; control = on end
 _G.GetCursorInfo = function() return cursor end
 assert(loadfile("src/Bo_Quartermaster/KeepHidden.lua"))("Bo_Quartermaster", {})
 
--- /equip: the item is on the cursor, the client switches freelook off, the
--- equipment changes, the cursor empties.
-local function equip()
-    cursor = "item"; fire("CURSOR_CHANGED"); freelook = false
+-- /equip: the item is on the cursor, the equipment changes, the client turns
+-- cursor control on (right away, or after `late` seconds).
+local function equip(late)
+    cursor = "item"; fire("CURSOR_CHANGED")
     cursor = nil; fire("CURSOR_CHANGED")
     fire("PLAYER_EQUIPMENT_CHANGED", 16)
+    if late then clock.advance(late) end
+    control = true
 end
 
-clock.advance(1) -- a first sample: freelook on
+clock.advance(1) -- a first sample: control off
 equip()
-check("freelook was on: switched back on", freelook, true)
+fire("PLAYER_EQUIPMENT_CHANGED", 16) -- the event lands after the flip
+check("on right after the change: switched off", control, false)
 
--- the client switches it off a moment after the event
 clock.advance(2)
-cursor = "item"; fire("CURSOR_CHANGED")
-cursor = nil; fire("CURSOR_CHANGED")
-fire("PLAYER_EQUIPMENT_CHANGED", 16)
-freelook = false
-clock.advance(0.2)
-check("switched off after the event: caught by the recheck", freelook, true)
+equip(0.3)
+clock.advance(0.3)
+check("on 0.3 s later: caught by a recheck", control, false)
 
--- the mouse in use: freelook off before the change, left alone
+-- the cursor in use: control on before the change, left alone
 clock.advance(2)
-freelook = false
+control = true
 clock.advance(1)
 calls = 0
 equip()
-clock.advance(1)
-check("freelook was off before: left alone", calls, 0)
-
--- an item still on the cursor: nothing
-freelook = true
-clock.advance(2)
-cursor = "item"; fire("CURSOR_CHANGED"); freelook = false
 fire("PLAYER_EQUIPMENT_CHANGED", 16)
 clock.advance(1)
-check("an item on the cursor: left alone", freelook, false)
+check("control was on before: left alone", calls, 0)
+
+-- an item still on the cursor: nothing
+control = false
+clock.advance(2)
+cursor = "item"; fire("CURSOR_CHANGED"); control = true
+fire("PLAYER_EQUIPMENT_CHANGED", 16)
+clock.advance(1)
+check("an item on the cursor: left alone", control, true)
 cursor = nil
 
 -- a change the item on the cursor caused is not a "before" sample
-freelook = true
+control = false
 clock.advance(2)
-cursor = "item"; fire("CURSOR_CHANGED"); freelook = false
+cursor = "item"; fire("CURSOR_CHANGED"); control = true
 clock.advance(0.6) -- samples run, but the cursor is busy
 cursor = nil; fire("CURSOR_CHANGED")
 clock.advance(0.6) -- frozen after the cursor event
 fire("PLAYER_EQUIPMENT_CHANGED", 16)
-check("sampling pauses around the cursor: still brought back", freelook, true)
+check("sampling pauses around the cursor: still switched off", control, false)
 finish()

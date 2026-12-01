@@ -611,7 +611,6 @@ end, { retail = true })
 -- off here once its question is answered.
 local WATCH = {
     lfg = true,      -- blocked LFG searches and the input right before
-    equipcursor = true, -- does an equipment change bring the mouse cursor back (gamepad freelook off)?
 }
 local WATCH_MAX = 200
 
@@ -652,48 +651,6 @@ ns.add("watch", function()
         end)
         on("GAME_PAD_BUTTON_DOWN", function(event, button)
             if rallyOpen() then log("gamepad", button) end
-        end)
-    end
-
-    -- Per equipment change (an /equip macro, out of combat or in): are
-    -- gamepad freelook and gamepad cursor control on before, right after, and
-    -- 0.3 s later (after Quartermaster's re-hide at 0.2 s), and did the client
-    -- block or forbid an action meanwhile. Either one may bring the mouse
-    -- cursor back. "Before" is the last sample while the cursor was empty (4 a
-    -- second, paused for a second after any cursor or equipment event, so the
-    -- change itself is never the "before").
-    if WATCH.equipcursor then
-        local log = topic("equipcursor")
-        local function state(getter)
-            if not getter then return "n/a" end
-            local ok, on = pcall(getter)
-            return ok and tostring(on) or "error"
-        end
-        local function freelook() return state(IsGamePadFreelookEnabled) end
-        local function control() return state(IsGamePadCursorControlEnabled) end
-        local before, controlBefore, frozenUntil, blocked = "n/a", "n/a", 0, {}
-        C_Timer.NewTicker(0.25, function()
-            if GetTime() >= frozenUntil and not GetCursorInfo() then
-                before, controlBefore = freelook(), control()
-            end
-        end)
-        local function freeze() frozenUntil = GetTime() + 1 end
-        on("CURSOR_CHANGED", freeze)
-        for _, event in ipairs({ "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" }) do
-            on(event, function(e, addon, func) blocked[#blocked + 1] = e .. " " .. tostring(addon) .. ":" .. tostring(func) end)
-        end
-        on("PLAYER_EQUIPMENT_CHANGED", function(_, slot)
-            freeze()
-            local combat = InCombatLockdown() and true or false
-            local sampled, after = before, freelook()
-            local controlSampled, controlAfter = controlBefore, control()
-            blocked = {}
-            C_Timer.After(0.3, function()
-                log("equipment slot", slot, "combat", combat,
-                    "freelook before", sampled, "after the change", after, "0.3 s later", freelook(),
-                    "cursor control before", controlSampled, "after the change", controlAfter, "0.3 s later", control(),
-                    "blocked", #blocked > 0 and table.concat(blocked, "; ") or "none")
-            end)
         end)
     end
 end)
