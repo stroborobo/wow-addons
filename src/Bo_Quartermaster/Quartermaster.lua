@@ -43,6 +43,7 @@ function ns.enabled()
 end
 
 local sync -- below
+local queueSweep -- below, with the drop macros
 
 local function resumeSync() sync() end
 
@@ -92,6 +93,7 @@ function sync()
         if ns.firstNoRoom(name) then unsaid[#unsaid + 1] = name end
     end
     if #unsaid > 0 then print(PREFIX .. "|cffff6666no room for|r " .. table.concat(unsaid, ", ")) end
+    queueSweep() -- after the macros exist: login, a new spell
 end
 
 -- SPELLS_CHANGED fires in bursts; one sync a second later covers a burst.
@@ -269,7 +271,8 @@ end
 
 -- A spell dropped on an action slot becomes its macro. Only the slot Bo
 -- just dropped on: the cursor says which spell is carried, the slot change
--- that follows says where it landed. No sweep over existing bars. Only
+-- that follows says where it landed (the bars already set up get sweepBars
+-- below). Only
 -- Quartermaster's own macros count, never hand-made ones:
 --   1. Its macro for exactly this rank (an entry with `rank`, whose body
 --      casts "Name(Rank N)"; that resolves to the dropped spell ID).
@@ -305,6 +308,45 @@ local pickupAgain = {
 local carried, carriedGeneration = nil, 0
 local function dropEnabled()
     return not BoQuartermasterDB or BoQuartermasterDB.dropMacro ~= false
+end
+
+-- The same replacement over the bars already set up, when macros may have
+-- appeared or a fight ended: after a sync (login, a learned spell) and after
+-- combat. Never in combat, never with something on the cursor (the next
+-- moment catches it). One summary line, and several triggers in a row run one
+-- sweep. 200: Blizzard's UI source has no constant for the highest slot
+-- (NUM_ACTIONBAR_BUTTONS * NUM_ACTIONBAR_PAGES is only the 72 of the main
+-- pages); Bo's probe on Forever (2 Dec, GetActionInfo over 1..200) found
+-- spells up to slot 200.
+local ACTION_SLOTS = 200
+local sweepQueued = false
+
+local function sweepBars()
+    if not ready or not dropEnabled() or InCombatLockdown() or GetCursorInfo() then return end
+    if not BoCore.macrosLoaded() then return end
+    local replaced = 0
+    for slot = 1, ACTION_SLOTS do
+        local kind, id = GetActionInfo(slot)
+        local index = kind == "spell" and ns.dropMacro(id)
+        if index then
+            PickupMacro(index)
+            PlaceAction(slot)
+            ClearCursor() -- the spell the slot held
+            if GetActionInfo(slot) ~= "spell" then replaced = replaced + 1 end
+        end
+    end
+    if replaced > 0 then
+        print(PREFIX .. replaced .. (replaced == 1 and " spell" or " spells") .. " on the bars → macros")
+    end
+end
+
+function queueSweep()
+    if sweepQueued then return end
+    sweepQueued = true
+    C_Timer.After(0.5, function()
+        sweepQueued = false
+        sweepBars()
+    end)
 end
 
 local function dropWatcher()
@@ -365,10 +407,11 @@ frame:SetScript("OnEvent", function(_, event, isLogin, isReload)
             Settings.CreateCheckbox(category, enabled,
                 "Off: Quartermaster no longer changes macros.")
             local drop = BoCore.booleanSetting(category, "BoQuartermaster_dropMacro", "dropMacro",
-                BoQuartermasterDB, "Spells dropped on an action bar become their macro", true)
+                BoQuartermasterDB, "Spells on the action bars become their macro", true)
             Settings.CreateCheckbox(category, drop,
-                "Out of combat, a spell dropped on an action slot is replaced by a macro that casts it, "
-                .. "if there is one: your own macro for that exact rank, else Quartermaster's.")
+                "Out of combat, a spell dropped on an action slot, and the spells already on the bars "
+                .. "after login, a learned spell and combat, are replaced by Quartermaster's macro "
+                .. "that casts them, if there is one.")
         end
     elseif event == "PLAYER_ENTERING_WORLD" then
         if not (isLogin or isReload) then return end
@@ -378,6 +421,7 @@ frame:SetScript("OnEvent", function(_, event, isLogin, isReload)
         end)
     elseif event == "PLAYER_REGEN_ENABLED" then
         if pending then sync(false) end
+        queueSweep()
     else
         queue()
     end

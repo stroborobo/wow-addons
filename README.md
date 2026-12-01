@@ -177,11 +177,14 @@ Test commands run from the repo root in the dev shell (see Setup);
     for exactly this rank if there is one (a row of `macros.tsv` with a
     `rank`; named `<CL> <Spell> R<N>`, so far only `SH EarthShock R1`),
     else its macro for the spell, else the spell stays. Your own macros
-    are never used. Only the slot you dropped on; bars
-    already set up are never touched, and in combat nothing happens. What
-    was in the slot before is back on the cursor. Each replacement says so
-    in chat (`Earth Shock (Rank 1) → SH EarthShock R1`). Option "Spells dropped on
-    an action bar become their macro" (on by default).
+    are never used. What was in the slot before is back on the cursor, and
+    the replacement says so in chat (`Earth Shock (Rank 1) → SH EarthShock R1`).
+    In combat nothing happens. The bars already set up get the same
+    treatment (a sweep over every action slot) after login, after a new
+    spell and after combat, with one chat line (`7 spells on the bars →
+    macros`); a sweep waits while something is on the cursor, and the next
+    moment catches it. Option "Spells on the action bars become their
+    macro" (on by default).
   - Open: nothing to open; the option "Update macros automatically"
     switched off stops all of it. Before the client has loaded the macros
     it retries every 2 seconds, and says so in red if they never load.

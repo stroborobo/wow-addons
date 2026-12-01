@@ -28,6 +28,8 @@ end
 _G.Minimap = { GetWidth = function() return 140 end, ClearAllPoints = noop, SetPoint = noop }
 _G.SlashCmdList = {}
 _G.print = function() end
+_G.GetCursorInfo = function() end -- the drop tests below set real ones
+_G.GetActionInfo = function() end
 _G.UnitClass = function() return "Warrior", "WARRIOR" end
 _G.UnitGUID = function() return "Player-1-000000AA" end
 _G.UnitName = function() return "Testchar" end
@@ -267,11 +269,72 @@ dropOnOccupied({ "mount", 1 }, 16)
 check("a kind that can't be restored: nothing replaced", placed.picked, nil)
 _G.PickupMacro = pickMacro
 -- a slot change long after the drop is not a drop
+clock.advance(2) -- a sweep queued by an earlier sync may run here
 placed = {}
-clock.advance(2)
 bars[13] = 8045
 fire("ACTIONBAR_SLOT_CHANGED", 13)
 check("no spell carried: nothing replaced", placed.picked, nil)
+
+-- Sweep: the spells already on the bars, after a sync, after combat.
+do
+    for k in pairs(bars) do bars[k] = nil end
+    ns.macros.WA = { anyRank, rankOne }
+    local macroOf = {}
+    local pickedMacro
+    _G.PickupMacro = function(index) pickedMacro = index end
+    _G.PlaceAction = function(slotNumber)
+        if pickedMacro then macroOf[slotNumber] = pickedMacro; bars[slotNumber] = nil end
+    end
+    _G.GetActionInfo = function(slotNumber)
+        if macroOf[slotNumber] then return "macro", macroOf[slotNumber] end
+        if bars[slotNumber] then return "spell", bars[slotNumber] end
+    end
+    local function reset()
+        for k in pairs(macroOf) do macroOf[k] = nil end
+        bars[3], bars[40], bars[100], bars[101], bars[197], bars[200] = 8045, 8042, 8045, 12345, 8045, 8042
+        said = {}
+    end
+    local function sweepAfter(event)
+        fire(event)
+        clock.advance(3)
+    end
+    reset()
+    sweepAfter("PLAYER_REGEN_ENABLED")
+    check("sweep: rank 3 and rank 1 slots replaced, rank-exact for rank 1",
+        macroOf[3] == normalIndex and macroOf[100] == normalIndex and macroOf[40] == rankOneIndex
+        and macroOf[197] == normalIndex and macroOf[200] == rankOneIndex, true)
+    check("sweep: a spell without a macro stays", bars[101], 12345)
+    check("sweep: one summary line", table.concat(said, "|"), "|cff88ccffQuartermaster:|r 5 spells on the bars → macros")
+    said = {}
+    sweepAfter("PLAYER_REGEN_ENABLED")
+    check("sweep: nothing left, nothing said", #said, 0)
+    -- several triggers in a row run one sweep
+    reset()
+    fire("PLAYER_REGEN_ENABLED"); fire("SPELLS_CHANGED"); fire("PLAYER_REGEN_ENABLED")
+    clock.advance(3)
+    check("one sweep for several triggers", #said, 1)
+    -- after a sync (login, a learned spell)
+    reset()
+    sweepAfter("SPELLS_CHANGED")
+    check("sweep after the sync of a learned spell", macroOf[3], normalIndex)
+    -- never in combat, never with the cursor busy: skipped, the next moment catches it
+    reset()
+    _G.InCombatLockdown = function() return true end
+    sweepAfter("PLAYER_REGEN_ENABLED")
+    check("sweep: nothing in combat", next(macroOf), nil)
+    _G.InCombatLockdown = function() return false end
+    cursor = 6603
+    sweepAfter("PLAYER_REGEN_ENABLED")
+    check("sweep: nothing with something on the cursor", next(macroOf), nil)
+    cursor = nil
+    sweepAfter("PLAYER_REGEN_ENABLED")
+    check("sweep: the next moment catches it", macroOf[3], normalIndex)
+    reset()
+    BoQuartermasterDB.dropMacro = false
+    sweepAfter("PLAYER_REGEN_ENABLED")
+    check("sweep: option off", next(macroOf), nil)
+    BoQuartermasterDB.dropMacro = nil
+end
 ns.macros.WA = savedWA
 
 finish()
