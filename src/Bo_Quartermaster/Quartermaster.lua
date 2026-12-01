@@ -339,6 +339,9 @@ local function dropWatcher()
                 PlaceAction(slot)
                 ClearCursor()
                 if restore then restore(unpack(displaced)) end
+                local rank = C_Spell.GetSpellSubtext(id)
+                print(PREFIX .. C_Spell.GetSpellName(id) .. (rank and rank ~= "" and (" (" .. rank .. ")") or "")
+                    .. " → " .. GetMacroInfo(index))
             end
         end
     end)

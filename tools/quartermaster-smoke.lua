@@ -178,7 +178,10 @@ local rankIds = { ["Earth Shock(Rank 1)"] = 8042, ["Earth Shock(Rank 3)"] = 8045
 _G.C_Spell = {
     GetSpellName = function(id) return id == 8042 and "Earth Shock" or id == 8045 and "Earth Shock" or nil end,
     GetSpellIDForSpellIdentifier = function(text) return rankIds[text] end,
+    GetSpellSubtext = function(id) return id == 8042 and "Rank 1" or id == 8045 and "Rank 3" or "" end,
 }
+local said = {}
+_G.print = function(text) said[#said + 1] = text end
 local cursor, bars, placed = nil, {}, {}
 _G.GetCursorInfo = function() if cursor then return "spell", 1, "spell", cursor end end
 _G.GetActionInfo = function(s) if bars[s] then return "spell", bars[s] end end
@@ -186,7 +189,7 @@ _G.PickupMacro = function(index) placed.picked = index end
 _G.PlaceAction = function(s) placed.slot = s end
 _G.ClearCursor = function() placed.cleared = true end
 local function dropSpell(id, slotNumber)
-    placed = {}
+    placed, said = {}, {}
     cursor = id
     fire("CURSOR_CHANGED")
     cursor = nil
@@ -206,6 +209,8 @@ local normalIndex = #account
 dropSpell(8045, 5)
 check("any rank: Quartermaster's macro for the spell, not a hand-made one", placed.picked, normalIndex)
 check("placed on the slot dropped on, cursor emptied", placed.slot == 5 and placed.cleared, true)
+check("one chat line names spell, rank and macro", table.concat(said, "|"),
+    "|cff88ccffQuartermaster:|r Earth Shock (Rank 3) → WA Earth Shock")
 dropSpell(8042, 6)
 check("rank 1 without its macro: the any-rank macro", placed.picked, normalIndex)
 account[#account + 1] = { name = "WA Earth Interr", body = "#showtooltip\n/cast Earth Shock(Rank 1)" }
@@ -217,17 +222,21 @@ check("another rank: the ranked macro is skipped", placed.picked, normalIndex)
 ns.macros.WA = { rankOne }
 dropSpell(8045, 9)
 check("only a ranked macro for another rank: the spell stays", placed.picked, nil)
+check("no chat line", #said, 0)
 ns.macros.WA = {}
 dropSpell(8042, 9)
 check("hand-made macros only: the spell stays", placed.picked, nil)
+check("no chat line", #said, 0)
 ns.macros.WA = { anyRank, rankOne }
 _G.InCombatLockdown = function() return true end
 dropSpell(8045, 10)
 check("in combat: nothing replaced", placed.picked, nil)
+check("no chat line", #said, 0)
 _G.InCombatLockdown = function() return false end
 BoQuartermasterDB.dropMacro = false
 dropSpell(8045, 11)
 check("option off: nothing replaced", placed.picked, nil)
+check("no chat line", #said, 0)
 BoQuartermasterDB.dropMacro = nil
 -- Dropping on an occupied slot: the displaced action is on the cursor, gets
 -- the macro, and is picked up again afterwards; a kind that can't be is left.

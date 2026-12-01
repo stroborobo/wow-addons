@@ -179,7 +179,8 @@ Test commands run from the repo root in the dev shell (see Setup);
     else its macro for the spell, else the spell stays. Your own macros
     are never used. Only the slot you dropped on; bars
     already set up are never touched, and in combat nothing happens. What
-    was in the slot before is back on the cursor. Option "Spells dropped on
+    was in the slot before is back on the cursor. Each replacement says so
+    in chat (`Earth Shock (Rank 1) → SH EarthShock R1`). Option "Spells dropped on
     an action bar become their macro" (on by default).
   - Open: nothing to open; the option "Update macros automatically"
     switched off stops all of it. Before the client has loaded the macros
