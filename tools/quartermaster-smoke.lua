@@ -186,16 +186,20 @@ local said = {}
 _G.print = function(text) said[#said + 1] = text end
 local cursor, bars, placed = nil, {}, {}
 _G.GetCursorInfo = function() if cursor then return "spell", 1, "spell", cursor end end
-_G.GetActionInfo = function(s) if bars[s] then return "spell", bars[s] end end
+local macroSlot = {} -- slots that hold a macro now
+_G.GetActionInfo = function(s)
+    if macroSlot[s] then return "macro", 1 end
+    if bars[s] then return "spell", bars[s] end
+end
 _G.PickupMacro = function(index) placed.picked = index end
-_G.PlaceAction = function(s) placed.slot = s end
+_G.PlaceAction = function(s) placed.slot = s; macroSlot[s] = true end
 _G.ClearCursor = function() placed.cleared = true end
 local function dropSpell(id, slotNumber)
     placed, said = {}, {}
     cursor = id
     fire("CURSOR_CHANGED")
     cursor = nil
-    bars[slotNumber] = id
+    bars[slotNumber] = id; macroSlot[slotNumber] = nil
     fire("ACTIONBAR_SLOT_CHANGED", slotNumber)
     fire("CURSOR_CHANGED")
 end
@@ -245,7 +249,7 @@ BoQuartermasterDB.dropMacro = nil
 local function dropOnOccupied(displaced, slotNumber)
     placed = {}
     cursor = 8045; fire("CURSOR_CHANGED")
-    bars[slotNumber] = 8045
+    bars[slotNumber] = 8045; macroSlot[slotNumber] = nil
     local kind, a1, a2, a3 = unpack(displaced)
     _G.GetCursorInfo = function() return kind, a1, a2, a3 end
     fire("ACTIONBAR_SLOT_CHANGED", slotNumber)
@@ -268,6 +272,17 @@ check("occupied slot: the displaced item is back", placed.again, "item:6948")
 dropOnOccupied({ "mount", 1 }, 16)
 check("a kind that can't be restored: nothing replaced", placed.picked, nil)
 _G.PickupMacro = pickMacro
+-- a slot of a special bar (totem page, shapeshift page): left alone
+dropSpell(8045, 137)
+check("drop on the totem bar: nothing replaced", placed.picked, nil)
+check("and nothing said", #said, 0)
+dropSpell(8045, 197)
+check("drop on the temporary shapeshift page: nothing replaced", placed.picked, nil)
+-- the client refuses the macro on an own slot: no chat line
+_G.PlaceAction = function(s) placed.slot = s end
+dropSpell(8045, 20)
+check("drop refused by the client: nothing said", #said, 0)
+_G.PlaceAction = function(s) placed.slot = s; macroSlot[s] = true end
 -- a slot change long after the drop is not a drop
 clock.advance(2) -- a sweep queued by an earlier sync may run here
 placed = {}
@@ -291,7 +306,8 @@ do
     end
     local function reset()
         for k in pairs(macroOf) do macroOf[k] = nil end
-        bars[3], bars[40], bars[100], bars[101], bars[197], bars[200] = 8045, 8042, 8045, 12345, 8045, 8042
+        bars[3], bars[40], bars[100], bars[101], bars[150], bars[170] = 8045, 8042, 8045, 12345, 8045, 8042
+        bars[137], bars[197] = 8045, 8045 -- totem bar, temporary shapeshift page
         said = {}
     end
     local function sweepAfter(event)
@@ -302,7 +318,9 @@ do
     sweepAfter("PLAYER_REGEN_ENABLED")
     check("sweep: rank 3 and rank 1 slots replaced, rank-exact for rank 1",
         macroOf[3] == normalIndex and macroOf[100] == normalIndex and macroOf[40] == rankOneIndex
-        and macroOf[197] == normalIndex and macroOf[200] == rankOneIndex, true)
+        and macroOf[150] == normalIndex and macroOf[170] == rankOneIndex, true)
+    check("sweep: the totem bar and the shapeshift page are left alone", bars[137] == 8045 and bars[197] == 8045
+        and macroOf[137] == nil and macroOf[197] == nil, true)
     check("sweep: a spell without a macro stays", bars[101], 12345)
     local P = "|cff88ccffQuartermaster:|r "
     local line3, line1 = P .. "Earth Shock (Rank 3) → WA Earth Shock", P .. "Earth Shock (Rank 1) → WA Earth Interr"
@@ -311,6 +329,22 @@ do
     said = {}
     sweepAfter("PLAYER_REGEN_ENABLED")
     check("sweep: nothing left, nothing said", #said, 0)
+    -- a page the client names as special is skipped; a refused placement says nothing
+    reset()
+    bars[50], bars[60] = 8045, 8045
+    _G.C_ActionBar = { GetOverrideBarIndex = function() return 5 end } -- page 5: slots 49-60
+    sweepAfter("PLAYER_REGEN_ENABLED")
+    check("sweep: the client's override page is skipped", macroOf[50] == nil and bars[50] == 8045, true)
+    _G.C_ActionBar = nil
+    bars[50], bars[60] = nil, nil
+    local place = _G.PlaceAction
+    _G.PlaceAction = function(slotNumber) if slotNumber ~= 60 then place(slotNumber) end end
+    reset()
+    bars[60] = 8045
+    sweepAfter("PLAYER_REGEN_ENABLED")
+    check("sweep: a refused placement says nothing", #said, 5)
+    _G.PlaceAction = place
+    bars[50], bars[60] = nil, nil
     -- several triggers in a row run one sweep
     reset()
     fire("PLAYER_REGEN_ENABLED"); fire("SPELLS_CHANGED"); fire("PLAYER_REGEN_ENABLED")

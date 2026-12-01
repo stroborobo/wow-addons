@@ -310,6 +310,47 @@ local function dropEnabled()
     return not BoQuartermasterDB or BoQuartermasterDB.dropMacro ~= false
 end
 
+-- Only the bars Bo fills himself: page n holds slots (n-1)*12+1 .. n*12
+-- (SecureActionButtonMixin:CalculateAction). Own: the main pages and the
+-- side/bottom bars (slots 1-120, with the stance and form pages 73-120), and
+-- the extra bars 145-180 (pages 13-15). Not own: 121-144 (the totem bar's
+-- page 12 among them) and everything above 180: vehicle, temporary
+-- shapeshift, override and extra action pages (Bo's probe on Forever, 2 Dec:
+-- spells on totem slots 133-144 and on 182, 183, 197, 200). The client
+-- refuses a macro on such a slot ("only Earth Totem spells can go on that
+-- slot"). The special pages the client names are skipped too, whatever
+-- range they fall in.
+local OWN_SLOTS = { { 1, 120 }, { 145, 180 } }
+local ACTION_SLOTS = 180
+local SPECIAL_PAGE_APIS = { "GetVehicleBarIndex", "GetOverrideBarIndex", "GetTempShapeshiftBarIndex",
+    "GetMultiCastBarIndex" }
+
+local function isOwnSlot(slot)
+    local own = false
+    for _, range in ipairs(OWN_SLOTS) do
+        if slot >= range[1] and slot <= range[2] then own = true end
+    end
+    if not own then return false end
+    local page = math.ceil(slot / 12)
+    for _, name in ipairs(SPECIAL_PAGE_APIS) do
+        local getter = C_ActionBar and C_ActionBar[name]
+        local special = getter and getter()
+        if special == page then return false end
+    end
+    return true
+end
+ns.isOwnSlot = isOwnSlot
+
+-- Puts the macro on the slot; true only if the slot now holds a macro (the
+-- client may refuse), so nothing is claimed that did not happen. What the
+-- slot held ends up on the cursor and is cleared.
+local function placeMacro(slot, macroIndex)
+    PickupMacro(macroIndex)
+    PlaceAction(slot)
+    ClearCursor()
+    return GetActionInfo(slot) == "macro"
+end
+
 -- The chat line of one replacement, for the drop and the sweep alike.
 local function sayReplaced(spellId, macroIndex)
     local rank = C_Spell.GetSpellSubtext(spellId)
@@ -321,11 +362,7 @@ end
 -- appeared or a fight ended: after a sync (login, a learned spell) and after
 -- combat. Never in combat, never with something on the cursor (the next
 -- moment catches it). One chat line per replacement, and several triggers in
--- a row run one sweep. 200: Blizzard's UI source has no constant for the highest slot
--- (NUM_ACTIONBAR_BUTTONS * NUM_ACTIONBAR_PAGES is only the 72 of the main
--- pages); Bo's probe on Forever (2 Dec, GetActionInfo over 1..200) found
--- spells up to slot 200.
-local ACTION_SLOTS = 200
+-- a row run one sweep.
 local sweepQueued = false
 
 local function sweepBars()
@@ -333,13 +370,8 @@ local function sweepBars()
     if not BoCore.macrosLoaded() then return end
     for slot = 1, ACTION_SLOTS do
         local kind, id = GetActionInfo(slot)
-        local index = kind == "spell" and ns.dropMacro(id)
-        if index then
-            PickupMacro(index)
-            PlaceAction(slot)
-            ClearCursor() -- the spell the slot held
-            if GetActionInfo(slot) ~= "spell" then sayReplaced(id, index) end
-        end
+        local index = kind == "spell" and isOwnSlot(slot) and ns.dropMacro(id)
+        if index and placeMacro(slot, index) then sayReplaced(id, index) end
     end
 end
 
@@ -370,7 +402,7 @@ local function dropWatcher()
                     if generation == carriedGeneration then carried = nil end
                 end)
             end
-        elseif carried and slot and slot > 0 and dropEnabled() and not InCombatLockdown()
+        elseif carried and slot and isOwnSlot(slot) and dropEnabled() and not InCombatLockdown()
             then
             local kind, id = GetActionInfo(slot)
             if kind ~= "spell" or id ~= carried then return end
@@ -380,11 +412,9 @@ local function dropWatcher()
             local index = ns.dropMacro(id)
             carried = nil
             if index then
-                PickupMacro(index)
-                PlaceAction(slot)
-                ClearCursor()
+                local placed = placeMacro(slot, index)
                 if restore then restore(unpack(displaced)) end
-                sayReplaced(id, index)
+                if placed then sayReplaced(id, index) end
             end
         end
     end)

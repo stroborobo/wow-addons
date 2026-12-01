@@ -182,7 +182,10 @@ Test commands run from the repo root in the dev shell (see Setup);
     else its macro for the spell, else the spell stays. Your own macros
     are never used. What was in the slot before is back on the cursor, and
     the replacement says so in chat (`Earth Shock (Rank 1) → SH EarthShock R1`).
-    In combat nothing happens. The bars already set up get the same
+    Only your own bars are touched (main bar, the side and bottom bars, the
+    stance and form pages, the extra bars); the totem bar and the vehicle,
+    shapeshift and override pages are left alone, as the client allows only
+    their own spells there. In combat nothing happens. The bars already set up get the same
     treatment (a sweep over every action slot) after login, after a new
     spell and after combat, with one chat line per replacement, as for a
     drop; a sweep waits while something is on the cursor, and the next
