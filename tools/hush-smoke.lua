@@ -18,11 +18,12 @@ check("another addon's load starts nothing", BoHushDB, nil)
 fire("ADDON_LOADED", "Bo_Hush")
 check("nothing muted before login", count(), 0)
 fire("PLAYER_LOGIN")
-check("four sounds muted at login", count(), 4)
+check("three sounds muted at login", count(), 3)
+check("the big cat yawn is Reflex's now", muted[562388], nil)
 
 muted = {} -- another addon gave them back
 fire("PLAYER_TARGET_CHANGED")
-check("muted again on a target change", count(), 4)
+check("muted again on a target change", count(), 3)
 
 local enabled = settings.BoHush_enabled
 enabled.set(false); enabled.cb(nil, false)
@@ -31,7 +32,7 @@ check("and is saved", BoHushDB.enabled, false)
 fire("PLAYER_TARGET_CHANGED")
 check("off stays off", count(), 0)
 enabled.set(true); enabled.cb(nil, true)
-check("switching on mutes right away", count(), 4)
+check("switching on mutes right away", count(), 3)
 check("the default is not saved", BoHushDB.enabled, nil)
 
 finish()

@@ -7,7 +7,6 @@ local sounds = {
     567520, -- INTERFACESOUND_LOSTTARGETUNIT
     567453, -- GAMETARGETHOSTILEUNIT
     567403, -- GAMETARGETNEUTRALUNIT
-    562388, -- mTigerStand2A (big cat idle yawn)
 }
 
 -- Options → AddOns → Bo's stuff: one shared page, a section per addon. The

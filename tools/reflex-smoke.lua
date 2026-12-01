@@ -6,6 +6,8 @@
 local stubs=dofile("tools/stubs.lua")
 local cvars={Sound_SFXVolume="0.5", findYourselfAnywhere="0"}
 local dead = false
+local resting = false
+function IsResting() return resting end
 local fire, advance = stubs.frames(), stubs.clock().advance
 C_CVar={GetCVar=function(c) return cvars[c] end, SetCVar=function(c,v) cvars[c]=v end}
 local tracking={{name="Find Minerals",active=true},{name="Find Treasure",active=true},{name="Mailbox",active=true,subType=2}}
@@ -51,6 +53,24 @@ assert(tracking[1].active and tracking[2].active,"half-restored tracking was not
 -- a /reload as a ghost brings no PLAYER_DEAD: entering the world starts the situation
 dead=true tracking[1].active=false tracking[2].active=false fire("PLAYER_ENTERING_WORLD",false,true)
 dead=false fire("PLAYER_UNGHOST") advance(10) assert(tracking[1].active and tracking[2].active,"restored after a reload as a ghost")
+-- pet sounds quiet while resting: muted while IsResting(), unmuted after, muted again on a
+-- target change while it lasts (other addons unmute), and nothing left muted by a /reload
+local muted = {}
+function MuteSoundFile(id) muted[id] = true end
+function UnmuteSoundFile(id) muted[id] = nil end
+resting = true fire("PLAYER_UPDATE_RESTING") assert(muted[562388],"resting: muted")
+muted = {} fire("PLAYER_TARGET_CHANGED") assert(muted[562388],"re-applied on a target change while resting")
+resting = false fire("PLAYER_UPDATE_RESTING") assert(muted[562388]==nil,"resting over: unmuted")
+fire("PLAYER_TARGET_CHANGED") assert(muted[562388]==nil,"no re-apply once resting is over")
+assert(BoReflexDB.muted.petSoundsResting==nil,"nothing kept after the end")
+-- a login or /reload inside the rest area: entering the world starts the situation
+resting = true fire("PLAYER_ENTERING_WORLD",false,true) assert(muted[562388],"entering the world while resting: muted")
+local ps=settings.BoReflex_petSoundsResting; ps.set(false) ps.cb(nil,false) assert(muted[562388]==nil,"switched off: unmuted at once")
+fire("PLAYER_UPDATE_RESTING") ps.set(true) ps.cb(nil,true) assert(muted[562388],"switched on while resting: muted at once")
+-- a /reload while muted: the leftover is unmuted at the next load (a situation that still holds mutes again)
+BoReflexDB.muted={petSoundsResting={562388}} muted={[562388]=true}
+ns.restoreLeftovers() assert(muted[562388]==nil and next(BoReflexDB.muted)==nil,"muted leftovers given back")
+resting = false
 -- cvars left changed by a disconnect come back at the next load
 BoReflexDB.saved={combatHighlight={findYourselfAnywhere="0"}} cvars.findYourselfAnywhere="1"
 ns.restoreLeftovers() assert(cvars.findYourselfAnywhere=="0" and next(BoReflexDB.saved)==nil,"leftovers restored")

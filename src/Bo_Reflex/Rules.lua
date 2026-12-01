@@ -25,6 +25,16 @@ local RULES = {
         tooltip = "Self highlight on while in combat, off again afterwards. The look (circle, outline, icon) is the one set under Combat.",
     },
     {
+        id = "petSoundsResting",
+        situation = "resting",
+        -- one line per sound file ID; look the ID up, don't guess
+        action = ns.actions.muteSounds("petSoundsResting", {
+            562388, -- mTigerStand2A (big cat idle yawn)
+        }),
+        label = "Pet sounds quiet while resting",
+        tooltip = "Mutes some pet sounds (the big cat's idle yawn) while you rest in an inn or a capital city, and gives them back when you leave.",
+    },
+    {
         id = "trackingAfterDeath",
         situation = "dead",
         action = ns.actions.restoreTracking,
@@ -41,6 +51,7 @@ local function setup()
     local db = type(BoReflexDB) == "table" and BoReflexDB or {}
     BoReflexDB = db
     db.saved = db.saved or {}
+    db.muted = db.muted or {}
     db.rules = db.rules or {}
     ns.restoreLeftovers()
 

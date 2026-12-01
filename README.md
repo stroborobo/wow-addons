@@ -97,8 +97,7 @@ Test commands run from the repo root in the dev shell (see Setup);
     text only, no taint.
   - Open: nothing to open.
   - Test: `lua tools/glam-smoke.lua`
-- **Hush**: mutes the target change and target loss sounds and the big cat
-  yawn.
+- **Hush**: mutes the target change and target loss sounds.
   - Changes on its own: mutes those sound files, client-wide until logout,
     again on every target change, since other addons may unmute them.
   - Open: options only.
@@ -194,14 +193,16 @@ Test commands run from the repo root in the dev shell (see Setup);
 - **Reflex**: if this, then that: rules join situations to actions, each a
   checkbox. A new rule is one entry in `src/Bo_Reflex/Rules.lua`.
   - Changes on its own: console variables while a situation lasts, put back
-    afterwards; the minimap tracking after death; the townsfolk tracking
+    afterwards; some pet sounds muted while resting (again on every target
+    change, since other addons may unmute them); the minimap tracking after death; the townsfolk tracking
     (Mailbox, trainers, ...), set the same on every character at each login.
   - Open: options only.
   - Needs: Core.
   - Test: `lua tools/reflex-smoke.lua`, `tools/sim.sh --test Bo_Reflex`
   - Rules today: louder sound effects (also in the background) while
-    fishing, self highlight in combat, tracking back after death, shared
-    townsfolk tracking; all on by default.
+    fishing, self highlight in combat, pet sounds quiet while resting (in an
+    inn or a capital city), tracking back after death, shared townsfolk
+    tracking; all on by default.
 - **Rings**: sets up my OPie rings from this repo instead of by hand, through
   OPie's API for rings that belong to another addon. The rings are data in
   `src/Bo_Rings/Data.lua`, written the way OPie reads an entry; OPie decides

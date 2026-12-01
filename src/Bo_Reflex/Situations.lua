@@ -1,4 +1,5 @@
--- Situations: states the character is in or not (fishing, in combat, dead).
+-- Situations: states the character is in or not (fishing, in combat, dead,
+-- resting).
 -- Each one only says when it starts and ends; what happens then is an action
 -- (Actions.lua), and a rule (Rules.lua) joins the two. So a new situation
 -- serves every action, and the other way round.
@@ -87,9 +88,15 @@ local function checkAlive()
     check()
 end
 
+-- resting: IsResting() (inns, capital cities). Entering the world asks too,
+-- for a login or a /reload inside the rest area.
+local function checkResting() set("resting", IsResting() and true or false) end
+
+on("PLAYER_UPDATE_RESTING", checkResting)
 on("PLAYER_DEAD", function() set("dead", true) end)
 on("PLAYER_ENTERING_WORLD", function()
     if UnitIsDeadOrGhost("player") then set("dead", true) end
+    checkResting()
 end)
 on("PLAYER_ALIVE", function() if active.dead then checkAlive() end end)
 on("PLAYER_UNGHOST", function() if active.dead then checkAlive() end end)
