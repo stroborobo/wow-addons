@@ -92,12 +92,19 @@ Test commands run from the repo root in the dev shell (see Setup);
     so it stays away.
   - Needs: Core.
   - Test: `lua tools/fluffy-smoke.lua`
-- **Glam**: readable text on the profession skill bars: Blizzard's standard
-  font, two points bigger, thick outline and shadow.
+- **Glam**: readable text on the profession skill bars (Blizzard's standard
+  font, two points bigger, thick outline and shadow) and a readable bag bar:
+  a big backpack button with the free slot count in a large font, the other
+  bags as small buttons next to it.
   - Changes on its own: restyles that text in Blizzard's window and in Zap's;
-    text only, no taint.
-  - Open: nothing to open.
-  - Test: `lua tools/glam-smoke.lua`
+    text only, no taint. Replaces Blizzard's bag bar: its buttons move into
+    Glam's bar and Blizzard's bar goes invisible, so dragging a bag on a
+    button, tooltips and clicks work as before, also in combat. The count
+    adds up the normal bags; quivers, ammo pouches and profession bags and
+    the key ring are not in it (the key ring has no button).
+  - Open: the small arrow left of the backpack folds the small bags away,
+    kept per account; Shift-drag on the arrow moves the bar.
+  - Test: `lua tools/glam-smoke.lua`, `lua tools/glam-bags-smoke.lua`
 - **Hush**: mutes the target change and target loss sounds.
   - Changes on its own: mutes those sound files, client-wide until logout,
     again on every target change, since other addons may unmute them.

@@ -1,0 +1,141 @@
+-- Glam's bag bar: Blizzard's bar has a small backpack button and a free slot
+-- count in a thin font. This one has a big backpack button with the count in
+-- a large outlined font and the other bags as small buttons next to it, which
+-- a small arrow folds away (kept per account).
+--
+-- The buttons are Blizzard's own (MainMenuBarBackpackButton,
+-- CharacterBag0..3Slot), moved into our holder frame, so dragging a bag on
+-- one, the tooltips, the open-bag highlight and the clicks work as before.
+-- Nothing here is protected, so it also holds in combat. Glam writes no keys
+-- into Blizzard's tables: the count is our own font string, and Blizzard's
+-- own count is only made transparent. Blizzard's bar stays, invisible, since
+-- Edit Mode and BagsBar:Layout still manage it; its key ring button stays on
+-- it, so the key ring has no button here.
+local _, ns = ...
+ns = ns or {}
+
+local BIG, SMALL = 1.5, 0.6 -- scale of the backpack button and the others
+local GAP = 4
+local FONT = "Fonts\\FRIZQT__.TTF"
+
+-- Free slots of the normal bags: quivers, ammo pouches and profession bags
+-- (bag family not 0) hold only their own kind of item, so their free space
+-- says nothing about room for loot. The key ring isn't counted either.
+local function freeNormalSlots(getFree, lastBag)
+    local total = 0
+    for bag = 0, lastBag do
+        local free, family = getFree(bag)
+        if free and family == 0 then total = total + free end
+    end
+    return total
+end
+ns.freeNormalSlots = freeNormalSlots
+
+local function build()
+    local backpack = MainMenuBarBackpackButton
+    if not backpack then return end
+    local small = {}
+    for i = 0, (NUM_BAG_SLOTS or 4) - 1 do
+        local button = _G["CharacterBag" .. i .. "Slot"]
+        if button then small[#small + 1] = button end
+    end
+
+    local holder = CreateFrame("Frame", "BoGlamBags", UIParent)
+    holder:SetSize(46 * BIG, 46 * BIG)
+    holder:SetFrameLevel(60)
+    holder:SetMovable(true)
+    holder:SetClampedToScreen(true)
+    local saved = BoGlamDB.point
+    if saved then
+        holder:SetPoint(saved[1], UIParent, saved[2], saved[3], saved[4])
+    elseif BagsBar then
+        holder:SetPoint("BOTTOMRIGHT", BagsBar, "BOTTOMRIGHT")
+    else
+        holder:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -10, 40)
+    end
+
+    local toggle = CreateFrame("Button", nil, holder)
+    toggle:SetSize(14, 22)
+    toggle:SetFrameLevel(holder:GetFrameLevel() + 2)
+    local arrow = toggle:CreateTexture(nil, "ARTWORK")
+    arrow:SetAllPoints()
+    arrow:SetAtlas("bag-arrow")
+    toggle:RegisterForClicks("LeftButtonUp")
+    toggle:RegisterForDrag("LeftButton")
+
+    local count = backpack:CreateFontString(nil, "OVERLAY", nil, 7)
+    count:SetFont(FONT, 16, "THICKOUTLINE") -- 24 on screen, the button is scaled
+    count:SetPoint("BOTTOM", backpack, "BOTTOM", 0, 6)
+
+    local function layout()
+        backpack:SetParent(holder)
+        backpack:SetScale(BIG)
+        backpack:ClearAllPoints()
+        backpack:SetPoint("RIGHT", holder, "RIGHT")
+        toggle:ClearAllPoints()
+        toggle:SetPoint("RIGHT", backpack, "LEFT", -GAP / BIG, 0)
+        local previous, anchor = toggle, "LEFT"
+        for _, button in ipairs(small) do
+            button:SetParent(holder)
+            button:SetScale(SMALL)
+            button:ClearAllPoints()
+            button:SetPoint("RIGHT", previous, anchor, -GAP / SMALL, 0)
+            button:SetShown(not BoGlamDB.collapsed)
+            previous, anchor = button, "LEFT"
+        end
+        if backpack.FreeSlots then backpack.FreeSlots:SetAlpha(0) end
+        if BagsBar then BagsBar:SetAlpha(0) end
+        if BoGlamDB.collapsed then arrow:SetTexCoord(1, 0, 0, 1) else arrow:SetTexCoord(0, 1, 0, 1) end
+    end
+
+    local function update()
+        local free = freeNormalSlots(C_Container.GetContainerNumFreeSlots, NUM_BAG_SLOTS or 4)
+        count:SetText(free)
+        if free == 0 then count:SetTextColor(1, 0.2, 0.2)
+        elseif free <= 5 then count:SetTextColor(1, 0.82, 0)
+        else count:SetTextColor(1, 1, 1) end
+    end
+
+    toggle:SetScript("OnClick", function()
+        BoGlamDB.collapsed = not BoGlamDB.collapsed
+        layout()
+    end)
+    toggle:SetScript("OnDragStart", function() if IsShiftKeyDown() then holder:StartMoving() end end)
+    toggle:SetScript("OnDragStop", function()
+        holder:StopMovingOrSizing()
+        local point, _, relative, x, y = holder:GetPoint()
+        BoGlamDB.point = { point, relative, x, y }
+    end)
+    toggle:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:SetText("Other bags")
+        GameTooltip:AddLine("Click: show or hide. Shift-drag: move the bar.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    toggle:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    -- Blizzard re-anchors its buttons on every Layout (after a cursor change
+    -- too), so put them back right after.
+    if BagsBar and BagsBar.Layout then hooksecurefunc(BagsBar, "Layout", layout) end
+
+    local watch = CreateFrame("Frame")
+    watch:RegisterEvent("BAG_UPDATE_DELAYED")
+    watch:RegisterEvent("PLAYER_ENTERING_WORLD")
+    watch:SetScript("OnEvent", update)
+
+    layout()
+    update()
+    ns.holder, ns.toggle, ns.update = holder, toggle, update
+end
+
+local frame = CreateFrame("Frame")
+frame:RegisterEvent("ADDON_LOADED")
+frame:RegisterEvent("PLAYER_LOGIN")
+frame:SetScript("OnEvent", function(self, event, addon)
+    if event == "ADDON_LOADED" then
+        if addon == "Bo_Glam" then BoGlamDB = BoGlamDB or {} end
+    else
+        self:UnregisterAllEvents()
+        build()
+    end
+end)

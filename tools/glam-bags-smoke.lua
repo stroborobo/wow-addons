@@ -1,0 +1,116 @@
+-- Glam's bag bar against fake frames: the count adds up the free slots of the
+-- normal bags only, the buttons move into the holder, the arrow folds the
+-- small bags and the state is kept, Blizzard's re-layout is undone, and a
+-- shift-drag saves the position.
+-- Usage: direnv exec . lua tools/glam-bags-smoke.lua   (exit 0 ok, 1 failed)
+local stubs = dofile("tools/stubs.lua")
+local check, finish = stubs.checker()
+
+-- A fake region: remembers what the addon set, ignores the rest.
+local function fake(name)
+    local f = { name = name, shown = true, alpha = 1, scripts = {}, events = {} }
+    local noop = function() end
+    setmetatable(f, { __index = function(_, k)
+        if k:match("^Set") or k:match("^Register") or k:match("^Clear") then return noop end
+        return nil
+    end })
+    function f:SetParent(p) self.parent = p end
+    function f:SetScale(s) self.scale = s end
+    function f:SetShown(s) self.shown = s end
+    function f:SetAlpha(a) self.alpha = a end
+    function f:SetText(t) self.text = t end
+    function f:SetTextColor(...) self.color = { ... } end
+    function f:SetTexCoord(...) self.coord = { ... } end
+    function f:SetScript(n, fn) self.scripts[n] = fn end
+    function f:RegisterEvent(e) self.events[e] = true end
+    function f:UnregisterAllEvents() self.events = {} end
+    function f:CreateFontString() return fake("count") end
+    function f:CreateTexture() return fake("tex") end
+    function f:GetFrameLevel() return 1 end
+    function f:SetPoint(...) self.point = { ... } end
+    function f:GetPoint() return "TOPLEFT", nil, "TOPLEFT", 12, -34 end
+    function f:StartMoving() self.moving = true end
+    function f:StopMovingOrSizing() self.moving = false end
+    return f
+end
+
+local created = {}
+_G.CreateFrame = function(_, name)
+    local f = fake(name)
+    created[#created + 1] = f
+    if name then _G[name] = f end
+    return f
+end
+_G.UIParent = fake("UIParent")
+_G.GameTooltip = fake("GameTooltip")
+_G.NUM_BAG_SLOTS = 4
+_G.MainMenuBarBackpackButton = fake("backpack")
+MainMenuBarBackpackButton.FreeSlots = fake("freeslots")
+for i = 0, 3 do _G["CharacterBag" .. i .. "Slot"] = fake("bag" .. i) end
+_G.BagsBar = fake("bar")
+BagsBar.Layout = function() end
+local countText = fake("count")
+MainMenuBarBackpackButton.CreateFontString = function() return countText end
+local relayout
+_G.hooksecurefunc = function(t, name, fn) if t == BagsBar and name == "Layout" then relayout = fn end end
+local shift = false
+_G.IsShiftKeyDown = function() return shift end
+
+-- bags: backpack 7 free, bag 1 has 5, bag 2 is a quiver (family 1) with 9, bag 3 empty slot, bag 4 full
+local bags = { [0] = { 7, 0 }, [1] = { 5, 0 }, [2] = { 9, 1 }, [3] = { 0, 0 }, [4] = {} }
+_G.C_Container = { GetContainerNumFreeSlots = function(b) return unpack(bags[b]) end }
+
+local ns = {}
+check("normal bags only", (function()
+    assert(loadfile("src/Bo_Glam/Bags.lua"))("Bo_Glam", ns)
+    return ns.freeNormalSlots(C_Container.GetContainerNumFreeSlots, 4)
+end)(), 12)
+
+local starter = created[1]
+_G.BoGlamDB = nil
+starter.scripts.OnEvent(starter, "ADDON_LOADED", "Bo_Other")
+check("another addon's load starts nothing", BoGlamDB, nil)
+starter.scripts.OnEvent(starter, "ADDON_LOADED", "Bo_Glam")
+check("saved table made", type(BoGlamDB), "table")
+starter.scripts.OnEvent(starter, "PLAYER_LOGIN")
+
+check("backpack is big", MainMenuBarBackpackButton.scale, 1.5)
+check("backpack moved into the holder", MainMenuBarBackpackButton.parent, ns.holder)
+check("small bags are small", CharacterBag2Slot.scale, 0.6)
+check("small bags moved into the holder", CharacterBag3Slot.parent, ns.holder)
+check("Blizzard's own count made transparent", MainMenuBarBackpackButton.FreeSlots.alpha, 0)
+check("Blizzard's bar invisible", BagsBar.alpha, 0)
+check("small bags shown", CharacterBag0Slot.shown, true)
+
+check("count: free normal slots, quiver left out", countText.text, 12)
+check("count white with room", table.concat(countText.color, ","), "1,1,1")
+bags[1] = { 0, 0 }; bags[0] = { 3, 0 }
+ns.update()
+check("count follows the bags", countText.text, 3)
+bags[0] = { 0, 0 }
+ns.update()
+check("count shows 0 when full", countText.text, 0)
+check("count red when full", countText.color[2], 0.2)
+
+-- fold and unfold
+ns.toggle.scripts.OnClick()
+check("folded: small bags hidden", CharacterBag0Slot.shown, false)
+check("folded state kept", BoGlamDB.collapsed, true)
+CharacterBag0Slot.shown = true
+relayout() -- Blizzard laid its bar out again
+check("re-layout keeps them folded", CharacterBag0Slot.shown, false)
+check("re-layout puts the backpack back", MainMenuBarBackpackButton.parent, ns.holder)
+ns.toggle.scripts.OnClick()
+check("unfolded: shown again", CharacterBag1Slot.shown, true)
+check("unfolded state kept", BoGlamDB.collapsed, false)
+
+-- shift-drag saves the position
+ns.toggle.scripts.OnDragStart()
+check("a plain drag moves nothing", ns.holder.moving, nil)
+shift = true
+ns.toggle.scripts.OnDragStart()
+check("shift-drag moves the holder", ns.holder.moving, true)
+ns.toggle.scripts.OnDragStop()
+check("position saved", table.concat({ BoGlamDB.point[1], BoGlamDB.point[2], BoGlamDB.point[3], BoGlamDB.point[4] }, ","), "TOPLEFT,TOPLEFT,12,-34")
+
+finish()
