@@ -181,8 +181,8 @@ Test commands run from the repo root in the dev shell (see Setup);
     the replacement says so in chat (`Earth Shock (Rank 1) → SH EarthShock R1`).
     In combat nothing happens. The bars already set up get the same
     treatment (a sweep over every action slot) after login, after a new
-    spell and after combat, with one chat line (`7 spells on the bars →
-    macros`); a sweep waits while something is on the cursor, and the next
+    spell and after combat, with one chat line per replacement, as for a
+    drop; a sweep waits while something is on the cursor, and the next
     moment catches it. Option "Spells on the action bars become their
     macro" (on by default).
   - Open: nothing to open; the option "Update macros automatically"

@@ -304,7 +304,10 @@ do
         macroOf[3] == normalIndex and macroOf[100] == normalIndex and macroOf[40] == rankOneIndex
         and macroOf[197] == normalIndex and macroOf[200] == rankOneIndex, true)
     check("sweep: a spell without a macro stays", bars[101], 12345)
-    check("sweep: one summary line", table.concat(said, "|"), "|cff88ccffQuartermaster:|r 5 spells on the bars → macros")
+    local P = "|cff88ccffQuartermaster:|r "
+    local line3, line1 = P .. "Earth Shock (Rank 3) → WA Earth Shock", P .. "Earth Shock (Rank 1) → WA Earth Interr"
+    check("sweep: one line per replacement, in slot order", table.concat(said, "|"),
+        table.concat({ line3, line1, line3, line3, line1 }, "|"))
     said = {}
     sweepAfter("PLAYER_REGEN_ENABLED")
     check("sweep: nothing left, nothing said", #said, 0)
@@ -312,7 +315,7 @@ do
     reset()
     fire("PLAYER_REGEN_ENABLED"); fire("SPELLS_CHANGED"); fire("PLAYER_REGEN_ENABLED")
     clock.advance(3)
-    check("one sweep for several triggers", #said, 1)
+    check("one sweep for several triggers", #said, 5)
     -- after a sync (login, a learned spell)
     reset()
     sweepAfter("SPELLS_CHANGED")

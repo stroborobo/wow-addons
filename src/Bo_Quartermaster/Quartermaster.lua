@@ -310,11 +310,18 @@ local function dropEnabled()
     return not BoQuartermasterDB or BoQuartermasterDB.dropMacro ~= false
 end
 
+-- The chat line of one replacement, for the drop and the sweep alike.
+local function sayReplaced(spellId, macroIndex)
+    local rank = C_Spell.GetSpellSubtext(spellId)
+    print(PREFIX .. C_Spell.GetSpellName(spellId) .. (rank and rank ~= "" and (" (" .. rank .. ")") or "")
+        .. " → " .. GetMacroInfo(macroIndex))
+end
+
 -- The same replacement over the bars already set up, when macros may have
 -- appeared or a fight ended: after a sync (login, a learned spell) and after
 -- combat. Never in combat, never with something on the cursor (the next
--- moment catches it). One summary line, and several triggers in a row run one
--- sweep. 200: Blizzard's UI source has no constant for the highest slot
+-- moment catches it). One chat line per replacement, and several triggers in
+-- a row run one sweep. 200: Blizzard's UI source has no constant for the highest slot
 -- (NUM_ACTIONBAR_BUTTONS * NUM_ACTIONBAR_PAGES is only the 72 of the main
 -- pages); Bo's probe on Forever (2 Dec, GetActionInfo over 1..200) found
 -- spells up to slot 200.
@@ -324,7 +331,6 @@ local sweepQueued = false
 local function sweepBars()
     if not ready or not dropEnabled() or InCombatLockdown() or GetCursorInfo() then return end
     if not BoCore.macrosLoaded() then return end
-    local replaced = 0
     for slot = 1, ACTION_SLOTS do
         local kind, id = GetActionInfo(slot)
         local index = kind == "spell" and ns.dropMacro(id)
@@ -332,11 +338,8 @@ local function sweepBars()
             PickupMacro(index)
             PlaceAction(slot)
             ClearCursor() -- the spell the slot held
-            if GetActionInfo(slot) ~= "spell" then replaced = replaced + 1 end
+            if GetActionInfo(slot) ~= "spell" then sayReplaced(id, index) end
         end
-    end
-    if replaced > 0 then
-        print(PREFIX .. replaced .. (replaced == 1 and " spell" or " spells") .. " on the bars → macros")
     end
 end
 
@@ -381,9 +384,7 @@ local function dropWatcher()
                 PlaceAction(slot)
                 ClearCursor()
                 if restore then restore(unpack(displaced)) end
-                local rank = C_Spell.GetSpellSubtext(id)
-                print(PREFIX .. C_Spell.GetSpellName(id) .. (rank and rank ~= "" and (" (" .. rank .. ")") or "")
-                    .. " → " .. GetMacroInfo(index))
+                sayReplaced(id, index)
             end
         end
     end)
