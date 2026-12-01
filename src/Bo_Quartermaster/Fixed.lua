@@ -25,8 +25,6 @@ ns.fixedMacros = {
     -- global cooldown, so Rend still runs in the same press.
     { name = "WA Charge Rend", class = "WA", needs = { "Charge", "Rend" }, icon = 132155,
       body = "#showtooltip Charge\n#showcooldown Charge\n/cast [nostance:1] Battle Stance\n/cast Charge\n/cast Rend\n/startattack" },
-    { name = "SH Earth Interr", class = "SH", needs = { "Earth Shock" }, icon = 136026,
-      body = "#showtooltip\n/startattack\n/cast Earth Shock(Rank 1)" },
 
     -- Zustand wählt: the state picks the action
     { name = "WA Stance", class = "WA", needs = { "Defensive Stance" }, icon = 134400,

@@ -177,9 +177,7 @@ Test commands run from the repo root in the dev shell (see Setup);
     for exactly this rank if there is one (a row of `macros.tsv` with a
     `rank`; named `<CL> <Spell> R<N>`, so far only `SH EarthShock R1`),
     else its macro for the spell, else the spell stays. Your own macros
-    are never used, except once: an account macro `SH Earth Interr` with
-    the same body as `SH EarthShock R1` is renamed to it instead of getting
-    a duplicate. Only the slot you dropped on; bars
+    are never used. Only the slot you dropped on; bars
     already set up are never touched, and in combat nothing happens. What
     was in the slot before is back on the cursor. Option "Spells dropped on
     an action bar become their macro" (on by default).

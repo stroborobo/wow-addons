@@ -42,22 +42,6 @@ function ns.enabled()
     return not BoQuartermasterDB or BoQuartermasterDB.enabled ~= false
 end
 
--- One-off migration, can go once it ran on Bo's account: Bo's own account
--- macro for Earth Shock rank 1 becomes Quartermaster's ranked macro by
--- renaming (EditMacro keeps index, icon and bar slots) instead of a duplicate.
-local RENAMED_FROM = { ["SH EarthShock R1"] = "SH Earth Interr" }
-
-local function trimmed(text) return (text or ""):match("^%s*(.-)%s*$") end
-
-local function adoptOldMacro(m)
-    local old = RENAMED_FROM[m.name]
-    if not old or GetMacroIndexByName(m.name) > 0 then return end
-    local index = GetMacroIndexByName(old)
-    if index > 0 and trimmed(GetMacroBody(index)) == trimmed(m.body) then
-        EditMacro(index, m.name)
-    end
-end
-
 local sync -- below
 
 local function resumeSync() sync() end
@@ -91,7 +75,6 @@ function sync()
     end
     for _, m in ipairs(ns.macros[CLASS] or {}) do
         if known[m.spell] then
-            adoptOldMacro(m)
             write(m.name, m.body, ICON, m.level > ACCOUNT_UP_TO_LEVEL)
         end
     end
