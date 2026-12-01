@@ -28,7 +28,9 @@ local KNOWN = {
     ["Cooking Fire"] = 20626, ["Forge"] = 1213638, ["Icebellow Anvil"] = 28242,
     ["Iron Oven"] = 1250158, ["Master Forge"] = 1252346,
     ["Molten Foundry"] = 1306126, ["Moonwell"] = 18560,
-    ["Radiant Forge"] = 1224633,
+    ["Radiant Forge"] = 1224633, ["Spinning Wheel"] = 26086,
+    ["Loom"] = 18455, ["Crusader's Loom"] = 1224610,
+    ["Arcane Forge"] = 1249154,
 }
 
 -- How each station shows, and which professions use it. A station serves
@@ -40,8 +42,12 @@ local KNOWN = {
 -- A station not listed here shows with a question mark and no filter.
 local FIRE, ANVIL, SMELT, OVEN = 135805, 136241, 135811, 629055
 -- Icons of Forever's camping spells that place the station (wago, build
--- 70888: SpellName and SpellMisc, e.g. 1263031 Tanning Rack)
+-- 70888: SpellName and SpellMisc, e.g. 1263031 Tanning Rack). Wheel, Loom
+-- and Arcane Forge: spells 1263032, 1263080, 1263082 (build 71139). No spell
+-- places the Crusader's Loom, so it uses the Loom icon like the Crusader's
+-- Tanning Rack uses the rack's.
 local RACK, SEWING, LAB, FERMENTER = 4559256, 3622223, 4777830, 3566827
+local WHEEL, LOOM, ARCANE_FORGE = 4777839, 2067081, 3622205
 local MASTER_FORGE, FOUNDRY = 4374708, 5931157
 local STATIONS = {
     ["Cooking Fire"]    = { icon = FIRE,  label = "Fire",    use = { "Cooking" } },
@@ -57,6 +63,10 @@ local STATIONS = {
     ["Tanning Rack"]    = { icon = RACK,  label = "Rack",    use = { "Leatherworking" } },
     ["Crusader's Tanning Rack"] = { icon = RACK, label = "Rack", use = { "Leatherworking" } },
     ["Sewing Machine"]  = { icon = SEWING, label = "Sewing", use = { "Tailoring" } },
+    ["Spinning Wheel"]  = { icon = WHEEL, label = "Wheel",   use = { "Tailoring" } },
+    ["Loom"]            = { icon = LOOM,  label = "Loom",    use = { "Tailoring" } },
+    ["Crusader's Loom"] = { icon = LOOM,  label = "Loom",    use = { "Tailoring" } },
+    ["Arcane Forge"]    = { icon = ARCANE_FORGE, label = "Arcane", use = { "Enchanting" } },
     ["Alchemy Lab"]     = { icon = LAB,   label = "Lab",     use = { "Alchemy" } },
     -- Forever's Ghost Dye (an Alchemy recipe, 11473) asks for it
     ["Fermenter"]       = { icon = FERMENTER, label = "Fermenter", use = { "Alchemy" } },
