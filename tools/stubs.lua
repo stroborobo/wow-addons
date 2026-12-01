@@ -52,7 +52,8 @@ function stubs.clock()
         clock.timers[#clock.timers + 1] = t
         return t
     end
-    _G.C_Timer = { After = function(d, fn) timer(d, fn) end, NewTimer = timer, NewTicker = timer }
+    _G.C_Timer = { After = function(d, fn) timer(d, fn) end, NewTimer = timer,
+        NewTicker = function(d, fn, n) return timer(d, fn, n or math.huge) end }
     function clock.advanceTo(to)
         local timers = clock.timers
         while true do

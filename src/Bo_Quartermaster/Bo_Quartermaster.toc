@@ -21,4 +21,5 @@ Data.lua
 Fixed.lua
 Consumables.lua
 Toggles.lua
+KeepHidden.lua
 Quartermaster.lua
