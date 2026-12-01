@@ -47,9 +47,10 @@ Test commands run from the repo root in the dev shell (see Setup);
   for the Paladin, rebuilt for Forever, and missing-buff reminders for the
   other classes. In combat Forever hides aura data from addons, so Auren
   hands its widgets to Blizzard's aura containers, which fill them.
-  - Changes on its own: nothing; it only adds its own displays: on the
-    player frame, a glow at the stance bar and a creature type badge on the
-    target frame.
+  - Changes on its own: adds its own displays: on the player frame, a glow
+    at the stance bar and a creature type badge on the target frame. The
+    Paladin's stance bar (his auras) shows only while no aura is on, also
+    in combat; it only changes the bar's alpha.
   - Needs: the English client (it knows spells, zones and creature types by
     name). A spell learned later gets its display after `/reload`; new
     ranks of known spells count at once.

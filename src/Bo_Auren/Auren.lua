@@ -472,6 +472,20 @@ local function missingBuffs(entries)
     end
 end
 
+-- The stance bar only while no aura is on. The game evaluates [nostance] in
+-- combat too and sets the driver frame's attribute; only the alpha follows
+-- from it, since Edit Mode replaces the bar's Show/Hide (ActionBar.lua,
+-- SetupVisibilityFunctionOverrides) and Blizzard's own SetShown calls would
+-- undo a visibility driver. Returns the driver frame.
+local function barOnlyWithoutAura(bar)
+    local driver = CreateFrame("Frame")
+    driver:SetScript("OnAttributeChanged", function(_, name, value)
+        if name == "state-aura" then bar:SetAlpha(value == "none" and 1 or 0) end
+    end)
+    RegisterStateDriver(driver, "aura", "[nostance] none; on")
+    return driver
+end
+
 -- No Paladin aura on: an orange glow pulsing at the stance bar.
 local function auraMissing(auraIds)
     local f = CreateFrame("Frame", nil, UIParent)
@@ -771,6 +785,7 @@ local function build()
     run("seal background", function() sealBackground(seals) end)
     run("missing buffs", function() missingBuffs(missing) end)
     run("aura missing", function() if next(auras) then auraMissing(allIds(auras)) end end)
+    run("aura bar", function() if next(auras) then barOnlyWithoutAura(StanceBar) end end)
 end
 
 local frame = CreateFrame("Frame")
@@ -786,4 +801,4 @@ end)
 
 -- the pure parts, for tools/auren-smoke.lua
 ns.test = { classMissing = classMissing, noEnchant = noEnchant, whenTrue = whenTrue,
-    creatureKind = creatureKind }
+    creatureKind = creatureKind, barOnlyWithoutAura = barOnlyWithoutAura }

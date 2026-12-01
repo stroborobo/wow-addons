@@ -154,4 +154,17 @@ check("secret type: hide", test.creatureKind(), false)
 target = false
 check("no target: hide", test.creatureKind(), false)
 
+-- Stance bar: visible only while the driver reports no stance.
+local driven, bar = nil, { alpha = 1 }
+function bar:SetAlpha(a) self.alpha = a end
+_G.RegisterStateDriver = function(frame, state, rule) driven = { frame = frame, state = state, rule = rule } end
+local driver = test.barOnlyWithoutAura(bar)
+check("bar: the game evaluates [nostance]", driven.rule, "[nostance] none; on")
+driver.fn(driver, "state-aura", "on")
+check("bar: an aura is on: hidden", bar.alpha, 0)
+driver.fn(driver, "state-aura", "none")
+check("bar: no aura: shown", bar.alpha, 1)
+driver.fn(driver, "state-other", "on")
+check("bar: other attributes change nothing", bar.alpha, 1)
+
 finish()
