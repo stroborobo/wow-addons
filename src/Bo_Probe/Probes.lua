@@ -771,3 +771,162 @@ ns.add("watch", function()
         end)
     end
 end)
+
+-- Gamepad check: after switching between macOS apps the gamepad can stay connected
+-- in macOS and in WoW (IsEnabled) while WoW takes no input from it. This asks
+-- which layer drops it: the device state the client reads (raw, mapped), the
+-- frames that would take gamepad buttons or keep keyboard focus, or the CVar.
+-- Runs only from "Probe: gamepad check"; newest PAD_KEEP checks in
+-- BoProbeDB.results.padcheck.checks, so a good check and a bad one sit side
+-- by side. Run it while the gamepad is dead, and press buttons when chat says so.
+local PAD_KEEP = 5
+local PAD_SECONDS, PAD_INTERVAL = 3, 0.1
+local PAD_CVARS = { "GamePadEnable", "GamePadBackend", "GamePadSingleActiveID", "GamePadOverlapMouseMs",
+    "GamePadStickAxisButtons", "GamePadCursorOnLogin", "GamePadCursorAutoEnable", "GamePadTouchCursorEnable" }
+local PAD_MAX_FRAMES = 100
+
+-- A state table as { "path" = "value" }, numbers rounded so stick noise
+-- below 0.01 doesn't count as a change.
+local function flatten(value, path, out, depth)
+    out = out or {}
+    if type(value) == "table" and depth < 4 then
+        for k, v in pairs(value) do flatten(v, path .. "." .. tostring(k), out, depth + 1) end
+    elseif type(value) == "number" then
+        out[path] = string.format("%.2f", value)
+    else
+        local ok, text = pcall(tostring, value)
+        out[path] = ok and text or "?"
+    end
+    return out
+end
+
+-- Appends to changes every path whose value differs from last; returns how many.
+local function diffState(last, current, changes, at)
+    local count = 0
+    for path, value in pairs(current) do
+        if last[path] ~= value then
+            count = count + 1
+            if #changes < 200 then changes[#changes + 1] = string.format("%.1fs %s %s->%s", at, path, tostring(last[path]), value) end
+        end
+    end
+    return count
+end
+
+local function chainOf(frame)
+    local names = {}
+    local f = frame
+    for _ = 1, 6 do
+        if not f then break end
+        local ok, name = pcall(f.GetName, f)
+        names[#names + 1] = (ok and name) or ("<" .. tostring(select(2, pcall(f.GetObjectType, f))) .. ">")
+        local okParent, parent = pcall(f.GetParent, f)
+        f = okParent and parent or nil
+    end
+    return table.concat(names, " < ")
+end
+
+local function padFrames()
+    local found, total = {}, 0
+    local frame = EnumerateFrames()
+    while frame do
+        local ok, enabled = pcall(frame.IsGamePadButtonEnabled, frame)
+        if ok and enabled and frame:IsShown() then
+            total = total + 1
+            if #found < PAD_MAX_FRAMES then
+                found[#found + 1] = {
+                    frame = chainOf(frame),
+                    visible = frame:IsVisible(),
+                    alpha = frame:GetEffectiveAlpha(),
+                    propagatesKeyboard = select(2, pcall(frame.GetPropagateKeyboardInput, frame)),
+                }
+            end
+        end
+        frame = EnumerateFrames(frame)
+    end
+    return found, total
+end
+
+local function padDevices()
+    local gp = C_GamePad or {}
+    return {
+        isEnabled = try(gp.IsEnabled),
+        activeDevice = try(gp.GetActiveDeviceID),
+        combinedDevice = try(gp.GetCombinedDeviceID),
+        allDevices = try(function() return table.concat(gp.GetAllDeviceIDs(), ",") end),
+    }
+end
+
+ns.add("padcheck", function(log, run)
+    if run.trigger ~= "padcheck" then return end
+    local gp = C_GamePad or {}
+    local check = { time = date("%Y-%m-%d %H:%M:%S"), build = ns.buildString(), cvars = {}, rawChanges = {}, mappedChanges = {} }
+    check.before = padDevices()
+    for _, name in ipairs(PAD_CVARS) do check.cvars[name] = try(GetCVar, name) end
+    check.inCombat = InCombatLockdown() and true or false
+    local store = ns.store("padcheck")
+    store.checks = type(store.checks) == "table" and store.checks or {}
+    table.insert(store.checks, check)
+    while #store.checks > PAD_KEEP do table.remove(store.checks, 1) end
+
+    local devices = {}
+    for _, id in ipairs({ check.before.activeDevice, check.before.combinedDevice }) do
+        if type(id) == "number" then devices[id] = true end
+    end
+    local last = { raw = {}, mapped = {} }
+    local rawCount, mappedCount, samples = 0, 0, 0
+    print("|cff88ccffProbe|r: gamepad check: press gamepad buttons and move the sticks now (3 seconds)")
+
+    local function finish()
+        check.samples, check.rawChangeCount, check.mappedChangeCount = samples, rawCount, mappedCount
+        check.frames, check.frameCount = padFrames()
+        check.keyboardFocus = try(function()
+            local focus = GetCurrentKeyBoardFocus()
+            return focus and chainOf(focus) or "none"
+        end)
+        if check.inCombat or InCombatLockdown() then
+            check.toggled = "skipped: in combat"
+            print("|cff88ccffProbe|r: gamepad check: in combat, CVar not toggled")
+        else
+            try(SetCVar, "GamePadEnable", "0")
+            try(SetCVar, "GamePadEnable", "1")
+            check.after = padDevices()
+            check.toggled = "GamePadEnable 0 then 1"
+            print("|cff88ccffProbe|r: gamepad toggled - does the gamepad work now?")
+        end
+        print(string.format("|cff88ccffProbe|r: gamepad check: raw changed %s, mapped changed %s (%d samples); Reload to save",
+            rawCount > 0 and "yes" or "no", mappedCount > 0 and "yes" or "no", samples))
+    end
+
+    local ticks = math.floor(PAD_SECONDS / PAD_INTERVAL + 0.5)
+    local ticker
+    ticker = C_Timer.NewTicker(PAD_INTERVAL, function()
+        samples = samples + 1
+        local at = samples * PAD_INTERVAL
+        for id in pairs(devices) do
+            local raw = try(gp.GetDeviceRawState, id)
+            local mapped = try(gp.GetDeviceMappedState, id)
+            if type(raw) == "table" then
+                local flat = flatten(raw, "raw" .. id, {}, 0)
+                -- the first sample is the starting state, not a change
+                if samples > 1 then rawCount = rawCount + diffState(last.raw, flat, check.rawChanges, at) end
+                for k, v in pairs(flat) do last.raw[k] = v end
+            elseif samples == 1 then
+                check.rawChanges[#check.rawChanges + 1] = "raw" .. id .. " answers " .. tostring(raw)
+            end
+            if type(mapped) == "table" then
+                local flat = flatten(mapped, "mapped" .. id, {}, 0)
+                if samples > 1 then mappedCount = mappedCount + diffState(last.mapped, flat, check.mappedChanges, at) end
+                for k, v in pairs(flat) do last.mapped[k] = v end
+            elseif samples == 1 then
+                check.mappedChanges[#check.mappedChanges + 1] = "mapped" .. id .. " answers " .. tostring(mapped)
+            end
+        end
+        if samples >= ticks then
+            ticker:Cancel()
+            local ok, err = pcall(finish)
+            if not ok then geterrorhandler()(err) end
+        end
+    end, ticks)
+    log("started", "devices", check.before.activeDevice, check.before.combinedDevice)
+end)
+ns.menu("padcheck", "gamepad check", "Interface\\Icons\\INV_Misc_Gear_01")

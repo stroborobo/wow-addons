@@ -141,8 +141,12 @@ Test commands run from the repo root in the dev shell (see Setup);
     answers for the simulator shim, about 0.75 MB) runs only from the
     Bo's stuff menu entry "Probe: record"; `ranks` (the spells on the action
     bars with their rank, the spellbook's low ranks and what "Name(Rank 1)"
-    resolves to) runs only from "Probe: spell ranks". Probes listed with
-    `ns.menu` get such an entry.
+    resolves to) runs only from "Probe: spell ranks"; `padcheck` (why the
+    gamepad can go dead after switching apps: devices, CVars, 3 seconds of
+    raw and mapped gamepad state, the frames that take gamepad buttons,
+    keyboard focus) runs only from "Probe: gamepad check", asks you to press
+    gamepad buttons for 3 seconds and then, out of combat, sets
+    `GamePadEnable` to 0 and back to 1. Probes listed with `ns.menu` get such an entry.
   - Client facts: assumptions about the client, measured once in the game
     with no work for the player (`src/Bo_Probe/ClientFacts.lua`, engine
     `Facts.lua`). A fact is measured once per client build: one whose saved
@@ -158,6 +162,7 @@ Test commands run from the repo root in the dev shell (see Setup);
     and prints what changed; `data/client-facts-read.md` holds facts that
     were read or remembered, by hand.
   - Test: `lua tools/probe-smoke.lua`, `lua tools/probe-ranks-smoke.lua`,
+    `lua tools/probe-padcheck-smoke.lua`,
     `lua tools/facts-smoke.lua`, `lua tools/test-client-facts.lua`
 - **Quartermaster**: class spell macros and consumable macros, kept current;
   home of the Bo's stuff minimap button (click: options, right click:
