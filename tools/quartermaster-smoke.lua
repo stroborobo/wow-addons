@@ -168,4 +168,95 @@ macroWindow:hide()
 check("window closed: the click runs, no off hand clears it", find(character, "0B Weapons").body,
     "#showtooltip\n/equip Big Axe\n/equip Rusty Mace")
 
+-- A spell dropped on an action slot becomes its macro.
+local ranks = { [8042] = "Earth Shock(Rank 1)", [8045] = "Earth Shock(Rank 3)" }
+local rankIds = { ["Earth Shock(Rank 1)"] = 8042, ["Earth Shock(Rank 3)"] = 8045 }
+_G.C_Spell = {
+    GetSpellName = function(id) return id == 8042 and "Earth Shock" or id == 8045 and "Earth Shock" or nil end,
+    GetSpellIDForSpellIdentifier = function(text) return rankIds[text] end,
+}
+local cursor, bars, placed = nil, {}, {}
+_G.GetCursorInfo = function() if cursor then return "spell", 1, "spell", cursor end end
+_G.GetActionInfo = function(s) if bars[s] then return "spell", bars[s] end end
+_G.PickupMacro = function(index) placed.picked = index end
+_G.PlaceAction = function(s) placed.slot = s end
+_G.ClearCursor = function() placed.cleared = true end
+local function dropSpell(id, slotNumber)
+    placed = {}
+    cursor = id
+    fire("CURSOR_CHANGED")
+    cursor = nil
+    bars[slotNumber] = id
+    fire("ACTIONBAR_SLOT_CHANGED", slotNumber)
+    fire("CURSOR_CHANGED")
+end
+local normal = { name = "SH Earth Shock", body = "#showtooltip\n/startattack\n/cast Earth Shock" }
+ns.macros.WA = ns.macros.WA or {}
+local savedWA = ns.macros.WA
+ns.macros.WA = { { name = "WA Earth Shock", spell = "Earth Shock", level = 1, body = "" } }
+account[#account + 1] = { name = "WA Earth Shock", body = "#showtooltip\n/cast Earth Shock" }
+local normalIndex = #account
+dropSpell(8045, 5)
+check("no rank-exact macro: Quartermaster's own for the spell", placed.picked, normalIndex)
+check("placed on the slot dropped on, cursor emptied", placed.slot == 5 and placed.cleared, true)
+account[#account + 1] = { name = "Late", body = "/cast Earth Shock(Rank 3)" }
+account[#account + 1] = { name = "Later", body = "/cast Earth Shock(Rank 3)" }
+character[#character + 1] = { name = "SH Earth Interr", body = "#showtooltip\n/startattack\n/cast Earth Shock(Rank 1)" }
+local interrIndex = 120 + #character
+dropSpell(8045, 6)
+check("rank-exact wins over the normal macro, lowest index", placed.picked, normalIndex + 1)
+dropSpell(8042, 7)
+check("a character macro for exactly this rank", placed.picked, interrIndex)
+account[#account + 1] = { name = "Mix", body = "/cast [mod] Earth Shock(Rank 1)\n/cast Taunt" }
+table.remove(character)
+dropSpell(8042, 8)
+check("a macro casting two spells is no match; normal for any rank", placed.picked, normalIndex)
+ns.macros.WA = {}
+dropSpell(8042, 9)
+check("no macro at all: the spell stays", placed.picked, nil)
+ns.macros.WA = { { name = "WA Earth Shock", spell = "Earth Shock", level = 1, body = "" } }
+_G.InCombatLockdown = function() return true end
+dropSpell(8045, 10)
+check("in combat: nothing replaced", placed.picked, nil)
+_G.InCombatLockdown = function() return false end
+BoQuartermasterDB.dropMacro = false
+dropSpell(8045, 11)
+check("option off: nothing replaced", placed.picked, nil)
+BoQuartermasterDB.dropMacro = nil
+-- Dropping on an occupied slot: the displaced action is on the cursor, gets
+-- the macro, and is picked up again afterwards; a kind that can't be is left.
+local function dropOnOccupied(displaced, slotNumber)
+    placed = {}
+    cursor = 8045; fire("CURSOR_CHANGED")
+    bars[slotNumber] = 8045
+    local kind, a1, a2, a3 = unpack(displaced)
+    _G.GetCursorInfo = function() return kind, a1, a2, a3 end
+    fire("ACTIONBAR_SLOT_CHANGED", slotNumber)
+    _G.GetCursorInfo = function() if cursor then return "spell", 1, "spell", cursor end end
+    cursor = nil; fire("CURSOR_CHANGED")
+end
+_G.PickupSpell = function(id) placed.again = "spell:" .. id end
+_G.PickupItem = function(id) placed.again = "item:" .. id end
+local pickMacro = _G.PickupMacro
+_G.PickupMacro = function(index)
+    if placed.picked then placed.again = "macro:" .. index else pickMacro(index) end
+end
+dropOnOccupied({ "spell", 3, "spell", 6603 }, 12)
+check("occupied slot: gets the macro", placed.picked == normalIndex + 1 and placed.slot == 12, true)
+check("occupied slot: the displaced spell is back on the cursor", placed.again, "spell:6603")
+dropOnOccupied({ "macro", 7 }, 14)
+check("occupied slot: the displaced macro is back", placed.again, "macro:7")
+dropOnOccupied({ "item", 6948 }, 15)
+check("occupied slot: the displaced item is back", placed.again, "item:6948")
+dropOnOccupied({ "mount", 1 }, 16)
+check("a kind that can't be restored: nothing replaced", placed.picked, nil)
+_G.PickupMacro = pickMacro
+-- a slot change long after the drop is not a drop
+placed = {}
+clock.advance(2)
+bars[13] = 8045
+fire("ACTIONBAR_SLOT_CHANGED", 13)
+check("no spell carried: nothing replaced", placed.picked, nil)
+ns.macros.WA = savedWA
+
 finish()

@@ -267,6 +267,112 @@ local function weaponsButton()
     button:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
+-- A spell dropped on an action slot becomes its macro. Only the slot Bo
+-- just dropped on: the cursor says which spell is carried, the slot change
+-- that follows says where it landed. No sweep over existing bars.
+--   1. A macro (any, also hand-made) casting exactly this rank, i.e. its
+--      only cast target is "Name(Rank N)" and that resolves to the dropped
+--      spell ID. Several: the lowest macro index (account macros first).
+--   2. Else Quartermaster's own macro for the spell name, if it exists.
+--   3. Else the spell stays.
+local function castTargets(body)
+    local targets, count = {}, 0
+    for line in body:gmatch("[^\r\n]+") do
+        local command, rest = line:match("^%s*(/%a+)%s*(.*)$")
+        command = command and command:lower()
+        if command == "/castsequence" then return nil end -- several spells by design
+        if command == "/cast" then
+            rest = rest:gsub("%b[]", "") -- conditionals decide whether, not what
+            for target in rest:gmatch("[^;]+") do
+                target = target:match("^%s*(.-)%s*$")
+                if target ~= "" and not targets[target] then
+                    targets[target] = true
+                    count = count + 1
+                end
+            end
+        end
+    end
+    return targets, count
+end
+
+function ns.dropMacro(spellId)
+    local name = C_Spell.GetSpellName(spellId)
+    if not name then return nil end
+    local account, character = GetNumMacros()
+    local indexes = {}
+    for i = 1, account do indexes[#indexes + 1] = i end
+    local base = Constants.MacroConsts.MAX_ACCOUNT_MACROS -- as BoCore.ensureMacro
+    for i = 1, character do indexes[#indexes + 1] = base + i end
+    for _, index in ipairs(indexes) do
+        local body = GetMacroBody(index)
+        local targets, count = castTargets(body or "")
+        if targets and count == 1 then
+            local target = next(targets)
+            if target:find("%(Rank %d+%)$")
+                and C_Spell.GetSpellIDForSpellIdentifier(target) == spellId then
+                return index
+            end
+        end
+    end
+    for _, m in ipairs(ns.macros[CLASS] or {}) do
+        if m.spell == name then
+            local index = GetMacroIndexByName(m.name)
+            if index and index > 0 then return index end
+        end
+    end
+end
+
+-- Dropping on an occupied slot leaves the displaced action on the cursor.
+-- It is picked up again after the replacement; a kind that can't be picked
+-- up again (mounts, pet actions, ...) means the replacement is skipped.
+local pickupAgain = {
+    spell = function(_, _, _, spellId) PickupSpell(spellId) end,
+    macro = function(_, index) PickupMacro(index) end,
+    item = function(_, itemId) PickupItem(itemId) end,
+}
+
+local carried, carriedGeneration = nil, 0
+local function dropEnabled()
+    return not BoQuartermasterDB or BoQuartermasterDB.dropMacro ~= false
+end
+
+local function dropWatcher()
+    local watcher = CreateFrame("Frame")
+    watcher:RegisterEvent("CURSOR_CHANGED")
+    watcher:RegisterEvent("ACTIONBAR_SLOT_CHANGED")
+    watcher:SetScript("OnEvent", function(_, event, slot)
+        if event == "CURSOR_CHANGED" then
+            local kind, _, _, spellId = GetCursorInfo()
+            carriedGeneration = carriedGeneration + 1
+            if kind == "spell" then
+                carried = spellId
+            else
+                -- The slot change may come just before or after the cursor
+                -- empties; forget the spell shortly after.
+                local generation = carriedGeneration
+                C_Timer.After(1, function()
+                    if generation == carriedGeneration then carried = nil end
+                end)
+            end
+        elseif carried and slot and slot > 0 and dropEnabled() and not InCombatLockdown()
+            then
+            local kind, id = GetActionInfo(slot)
+            if kind ~= "spell" or id ~= carried then return end
+            local displaced = { GetCursorInfo() }
+            local restore = pickupAgain[displaced[1]]
+            if displaced[1] and not restore then return end -- carried stays: nothing is lost
+            local index = ns.dropMacro(id)
+            carried = nil
+            if index then
+                PickupMacro(index)
+                PlaceAction(slot)
+                ClearCursor()
+                if restore then restore(unpack(displaced)) end
+            end
+        end
+    end)
+end
+
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
@@ -277,12 +383,18 @@ frame:SetScript("OnEvent", function(_, event, isLogin, isReload)
         if isLogin == ADDON then -- first arg: the addon's name
             minimapButton()
             weaponsButton()
+            dropWatcher()
             BoQuartermasterDB = BoQuartermasterDB or {}
             local category = BoCore.settingsSection("Quartermaster")
             local enabled = BoCore.booleanSetting(category, "BoQuartermaster_enabled", "enabled",
                 BoQuartermasterDB, "Update macros automatically", true)
             Settings.CreateCheckbox(category, enabled,
                 "Off: Quartermaster no longer changes macros.")
+            local drop = BoCore.booleanSetting(category, "BoQuartermaster_dropMacro", "dropMacro",
+                BoQuartermasterDB, "Spells dropped on an action bar become their macro", true)
+            Settings.CreateCheckbox(category, drop,
+                "Out of combat, a spell dropped on an action slot is replaced by a macro that casts it, "
+                .. "if there is one: your own macro for that exact rank, else Quartermaster's.")
         end
     elseif event == "PLAYER_ENTERING_WORLD" then
         if not (isLogin or isReload) then return end

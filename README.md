@@ -174,6 +174,13 @@ Test commands run from the repo root in the dev shell (see Setup);
     under one of these names (`0P Fishy`, `0C ...`, `<CL> <Spell>`) is
     rewritten too. While the macro window is open nothing is written; it
     follows when the window closes.
+  - Dropped spells: a spell you drop on an action slot (out of combat)
+    is replaced by a macro that casts it: first any macro of yours that casts
+    exactly this rank (its only spell is `Name(Rank N)`; with several, the
+    first one), else Quartermaster's own macro for that spell if it exists,
+    else the spell stays. Only the slot you dropped on; bars already set up are
+    never touched, and in combat nothing happens. Option "Spells dropped on
+    an action bar become their macro" (on by default).
   - Open: nothing to open; the option "Update macros automatically"
     switched off stops all of it. Before the client has loaded the macros
     it retries every 2 seconds, and says so in red if they never load.
