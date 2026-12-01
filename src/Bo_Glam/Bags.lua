@@ -17,18 +17,19 @@ ns = ns or {}
 local BIG, SMALL = 1.25, 0.6 -- scale of the backpack button and the others
 local GAP = 4
 local FONT = "Fonts\\FRIZQT__.TTF"
-local COUNT_SIZE = 24 -- points on screen; the button is scaled, the font made up for it
+local COUNT_SIZE = 20 -- points on screen; the button is scaled, the font made up for it
 local OVERHANG = 3 -- default position: this far past the right edge of Blizzard's bar
 
--- Retail's round backpack: a round mask on the icon and Mainline's ring
--- ("bag-main", highlight "bag-main-highlight", from Mainline's
--- GetSlotAtlases). Forever's Camelot template draws a square frame instead.
--- Whether the client has the ring's texture file isn't known (AtlasInfo
--- lists the atlas; a missing file shows green): set RING to nil to keep the
--- round icon without a ring. The mask is a classic file, used by the
--- portraits.
+-- Retail's round backpack: Mainline's "bag-main" (highlight
+-- "bag-main-highlight", from Mainline's GetSlotAtlases) is the whole
+-- backpack art, ring and bag, and Mainline gives the button no icon. Camelot
+-- gives it an icon and a square frame instead, so with the ring the icon is
+-- hidden. Whether the client has the ring's texture file isn't known
+-- (AtlasInfo lists the atlas; a missing file shows green): set RING to nil
+-- to keep a round icon without a ring, cut with a classic mask file (used by
+-- the portraits).
 local RING, RING_HIGHLIGHT = "bag-main", "bag-main-highlight"
-local HIGHLIGHT_ALPHA = 0.8 -- Blizzard's 0.4 on a thin glow is faint on the ring
+local HIGHLIGHT_ALPHA = 0.6 -- Blizzard's 0.4 on a thin glow is faint; this glow covers the bag too, as on Retail
 local MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 
 -- Free slots of the normal bags: quivers, ammo pouches and profession bags
@@ -80,9 +81,10 @@ local function build()
     count:SetFont(FONT, COUNT_SIZE / BIG, "THICKOUTLINE")
     count:SetPoint("BOTTOM", backpack, "BOTTOM", 0, 6)
 
-    -- Round: the icon is cut to a circle; Blizzard's square frame art goes
-    -- transparent and our ring takes its place. Only alpha, masks and
-    -- textures of our own, no keys in Blizzard's tables.
+    -- Round: with the ring, Blizzard's own icon and square frame art go
+    -- transparent and the ring is the whole look; without it the icon is cut
+    -- to a circle. Only alpha, masks and textures of our own, no keys in
+    -- Blizzard's tables.
     local ring
     if RING and C_Texture and C_Texture.GetAtlasInfo(RING) then
         ring = backpack:CreateTexture(nil, "OVERLAY", nil, 5)
@@ -93,7 +95,6 @@ local function build()
     mask:SetTexture(MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
     mask:SetPoint("TOPLEFT", backpack, "TOPLEFT", 2, -2)
     mask:SetPoint("BOTTOMRIGHT", backpack, "BOTTOMRIGHT", -3, 3)
-    backpack.icon:AddMaskTexture(mask)
     -- The hover and open-bag highlights are Blizzard's square border glow,
     -- which the circle mask would cut away. With the ring they get Retail's
     -- round highlight instead, drawn above the ring (the open-bag one is
@@ -102,6 +103,7 @@ local function build()
     if ring and RING_HIGHLIGHT then
         -- Blizzard's UpdateTextures sets the square atlas again whenever it runs
         local function restyle()
+            backpack.icon:SetAlpha(0)
             hover:SetAtlas(RING_HIGHLIGHT)
             hover:SetBlendMode("ADD")
             hover:SetAlpha(HIGHLIGHT_ALPHA)
@@ -110,6 +112,7 @@ local function build()
         hooksecurefunc(backpack, "UpdateTextures", restyle)
         restyle()
     else
+        backpack.icon:AddMaskTexture(mask)
         hover:AddMaskTexture(mask)
         open:AddMaskTexture(mask)
     end
