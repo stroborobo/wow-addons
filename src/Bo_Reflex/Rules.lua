@@ -29,10 +29,12 @@ local RULES = {
         situation = "resting",
         -- one line per sound file ID; look the ID up, don't guess
         action = ns.actions.muteSounds("petSoundsResting", {
-            562388, -- mTigerStand2A (big cat idle yawn)
+            562388, -- sound/creature/tiger/mtigerstand2a.ogg (big cat idle yawn)
+            564211, -- sound/creature/wolf/wolfstandvar4.ogg (wolf idle)
+            564217, -- sound/creature/wolf/wolfstandvar4b.ogg (wolf idle)
         }),
         label = "Pet sounds quiet while resting",
-        tooltip = "Mutes some pet sounds (the big cat's idle yawn) while you rest in an inn or a capital city, and gives them back when you leave.",
+        tooltip = "Mutes some pet sounds (the big cat's idle yawn, wolf idle sounds) while you rest in an inn or a capital city, and gives them back when you leave.",
     },
     {
         id = "trackingAfterDeath",

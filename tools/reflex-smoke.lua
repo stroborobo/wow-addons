@@ -58,9 +58,9 @@ dead=false fire("PLAYER_UNGHOST") advance(10) assert(tracking[1].active and trac
 local muted = {}
 function MuteSoundFile(id) muted[id] = true end
 function UnmuteSoundFile(id) muted[id] = nil end
-resting = true fire("PLAYER_UPDATE_RESTING") assert(muted[562388],"resting: muted")
+resting = true fire("PLAYER_UPDATE_RESTING") assert(muted[562388] and muted[564211] and muted[564217],"resting: all three muted")
 muted = {} fire("PLAYER_TARGET_CHANGED") assert(muted[562388],"re-applied on a target change while resting")
-resting = false fire("PLAYER_UPDATE_RESTING") assert(muted[562388]==nil,"resting over: unmuted")
+resting = false fire("PLAYER_UPDATE_RESTING") assert(muted[562388]==nil and muted[564211]==nil and muted[564217]==nil,"resting over: all unmuted")
 fire("PLAYER_TARGET_CHANGED") assert(muted[562388]==nil,"no re-apply once resting is over")
 assert(BoReflexDB.muted.petSoundsResting==nil,"nothing kept after the end")
 -- a login or /reload inside the rest area: entering the world starts the situation

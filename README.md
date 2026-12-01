@@ -193,7 +193,7 @@ Test commands run from the repo root in the dev shell (see Setup);
 - **Reflex**: if this, then that: rules join situations to actions, each a
   checkbox. A new rule is one entry in `src/Bo_Reflex/Rules.lua`.
   - Changes on its own: console variables while a situation lasts, put back
-    afterwards; some pet sounds muted while resting (again on every target
+    afterwards; some pet sounds (big cat, wolf idle) muted while resting (again on every target
     change, since other addons may unmute them); the minimap tracking after death; the townsfolk tracking
     (Mailbox, trainers, ...), set the same on every character at each login.
   - Open: options only.
