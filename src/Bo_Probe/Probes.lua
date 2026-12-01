@@ -334,6 +334,134 @@ ns.add("record", function(log, run)
 end)
 ns.menu("record", "record", "Interface\\Icons\\INV_Misc_PocketWatch_01")   -- a timed measurement (Blizzard_TimeManager.xml:56)
 
+-- Spell ranks: facts for replacing a spell on the action bar by a macro for
+-- it (a rank-exact macro wins, a lower rank without a macro stays raw).
+-- Runs only from its menu entry, after Bo put rank 1 and the highest rank
+-- of one spell on the bars. Per character, in BoProbeDB.results.ranks[GUID]:
+--   slots    every action slot holding a spell: id, name, rank text, skill line
+--            rank, base spell and override, known flags, spellbook slot and
+--            whether the book calls it low rank
+--   byName   per spell name on the bars: the distinct ids on slots (do two
+--            ranks have two ids?), every spellbook entry of that name
+--   book     how many spellbook entries there are, how many are low rank
+--            (does the book list low ranks at all?)
+--   resolve  what a name, "Name(Rank 1)" and the highest rank found resolve
+--            to, by C_Spell.GetSpellInfo and GetSpellIDForSpellIdentifier
+-- Every call is guarded: an API this client lacks is a result too.
+local function try(fn, ...)
+    if type(fn) ~= "function" then return "no such function" end
+    local ok, a, b = pcall(fn, ...)
+    if not ok then return "ERROR " .. tostring(a) end
+    return a, b
+end
+
+local function rankOf(text)
+    return tonumber(type(text) == "string" and text:match("(%d+)") or nil)
+end
+
+local function spellFacts(id)
+    local info = try(C_Spell and C_Spell.GetSpellInfo, id)
+    local book = C_SpellBook or {}
+    local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player
+    local bookSlot = try(book.FindSpellBookSlotForSpell, id)
+    return {
+        id = id,
+        name = type(info) == "table" and info.name or info,
+        subtext = try(C_Spell and C_Spell.GetSpellSubtext, id),
+        skillLineRank = try(C_Spell and C_Spell.GetSpellSkillLineAbilityRank, id),
+        base = try(book.FindBaseSpellByID, id),
+        override = try(book.FindSpellOverrideByID, id),
+        isPlayerSpell = try(IsPlayerSpell, id),
+        isSpellKnown = try(book.IsSpellKnown, id),
+        inSpellBook = try(book.IsSpellInSpellBook, id),
+        bookSlot = bookSlot,
+        lowRank = type(bookSlot) == "number" and try(book.IsSpellBookItemLowRank, bookSlot, bank) or nil,
+    }
+end
+
+local function resolveFacts(identifier)
+    local info = try(C_Spell and C_Spell.GetSpellInfo, identifier)
+    return {
+        info = type(info) == "table" and { id = info.spellID, name = info.name } or info,
+        identifier = try(C_Spell and C_Spell.GetSpellIDForSpellIdentifier, identifier),
+    }
+end
+
+ns.add("ranks", function(log, run)
+    if run.trigger ~= "ranks" then return end
+    local book = C_SpellBook
+    local bank = Enum.SpellBookSpellBank.Player
+    local out = { time = date("%Y-%m-%d %H:%M"), build = ns.buildString(), slots = {}, byName = {}, resolve = {} }
+
+    -- the whole spellbook: ids by name, and how many entries are low rank
+    local entries, total, low = {}, 0, 0
+    for line = 1, book.GetNumSpellBookSkillLines() do
+        local skill = book.GetSpellBookSkillLineInfo(line)
+        for index = skill.itemIndexOffset + 1, skill.itemIndexOffset + skill.numSpellBookItems do
+            local info = book.GetSpellBookItemInfo(index, bank)
+            if info and info.spellID then
+                total = total + 1
+                local isLow = try(book.IsSpellBookItemLowRank, index, bank)
+                if isLow == true then low = low + 1 end
+                entries[info.name] = entries[info.name] or {}
+                table.insert(entries[info.name], { id = info.spellID, rank = info.subName, lowRank = isLow, index = index })
+            end
+        end
+    end
+    out.book = { entries = total, lowRank = low }
+
+    for slot = 1, 200 do
+        local kind, id = GetActionInfo(slot)
+        if kind == "spell" and id then
+            local facts = spellFacts(id)
+            facts.slot = slot
+            out.slots[#out.slots + 1] = facts
+            local name = facts.name
+            local group = out.byName[name] or { ids = {} }
+            out.byName[name] = group
+            group.ids[#group.ids + 1] = string.format("slot %d: %d %s", slot, id, tostring(facts.subtext))
+            group.book = entries[name] or "not in the spellbook by this name"
+        end
+    end
+
+    -- the highest rank by three ways, per name on the bars
+    for name, group in pairs(out.byName) do
+        local best, bestRank
+        for _, entry in ipairs(type(group.book) == "table" and group.book or {}) do
+            local rank = rankOf(entry.rank) or 0
+            if not bestRank or rank > bestRank then best, bestRank = entry.id, rank end
+        end
+        group.highest = {
+            bySpellbookScan = best,
+            byNameResolve = try(function() return C_Spell.GetSpellInfo(name).spellID end),
+            byIdentifier = try(C_Spell and C_Spell.GetSpellIDForSpellIdentifier, name),
+        }
+        local ids = {}
+        for _, entry in ipairs(type(group.book) == "table" and group.book or {}) do
+            ids[#ids + 1] = string.format("%d %s knownPlayerSpell=%s", entry.id, tostring(entry.rank),
+                tostring(try(IsPlayerSpell, entry.id)))
+        end
+        group.perRankKnown = ids
+        out.resolve[name] = resolveFacts(name)
+        out.resolve[name .. "(Rank 1)"] = resolveFacts(name .. "(Rank 1)")
+        if bestRank and bestRank > 0 then
+            out.resolve[name .. "(Rank " .. bestRank .. ")"] = resolveFacts(name .. "(Rank " .. bestRank .. ")")
+        end
+    end
+    for _, name in ipairs({ "Earth Shock", "Frostbolt" }) do
+        out.resolve[name] = resolveFacts(name)
+        out.resolve[name .. "(Rank 1)"] = resolveFacts(name .. "(Rank 1)")
+    end
+
+    -- GUID, not name-realm: see Store.lua in Quartermaster
+    local store = ns.store("ranks")
+    store[UnitGUID("player")] = out
+    out.character = UnitName("player")
+    out.class = select(2, UnitClass("player"))
+    log("slots with a spell", #out.slots, "spellbook entries", total, "low rank", low)
+end)
+ns.menu("ranks", "spell ranks", "Interface\\Icons\\INV_Misc_Book_09")
+
 -- Trainer: everything a class trainer offers, also what needs a higher level
 -- and what is already learned. Stored once per class in the probe's store
 -- (BoProbeDB is per account; a class with an entry is done), and only from a

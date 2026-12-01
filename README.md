@@ -139,8 +139,10 @@ Test commands run from the repo root in the dev shell (see Setup);
     broke Blizzard's own UI there).
   - Open: the probes run at login by themselves; `record` (the client's
     answers for the simulator shim, about 0.75 MB) runs only from the
-    Bo's stuff menu entry "Probe: record". Probes listed with `ns.menu` get
-    such an entry.
+    Bo's stuff menu entry "Probe: record"; `ranks` (the spells on the action
+    bars with their rank, the spellbook's low ranks and what "Name(Rank 1)"
+    resolves to) runs only from "Probe: spell ranks". Probes listed with
+    `ns.menu` get such an entry.
   - Client facts: assumptions about the client, measured once in the game
     with no work for the player (`src/Bo_Probe/ClientFacts.lua`, engine
     `Facts.lua`). A fact is measured once per client build: one whose saved
@@ -155,8 +157,8 @@ Test commands run from the repo root in the dev shell (see Setup);
     `lua tools/client-facts.lua` writes the answers to `data/client-facts.md`
     and prints what changed; `data/client-facts-read.md` holds facts that
     were read or remembered, by hand.
-  - Test: `lua tools/probe-smoke.lua`, `lua tools/facts-smoke.lua`,
-    `lua tools/test-client-facts.lua`
+  - Test: `lua tools/probe-smoke.lua`, `lua tools/probe-ranks-smoke.lua`,
+    `lua tools/facts-smoke.lua`, `lua tools/test-client-facts.lua`
 - **Quartermaster**: class spell macros and consumable macros, kept current;
   home of the Bo's stuff minimap button (click: options, right click:
   actions of other addons).
