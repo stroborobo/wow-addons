@@ -117,6 +117,27 @@ local function build()
         open:AddMaskTexture(mask)
     end
 
+    -- What stays in Blizzard's invisible bar (the key ring button, the reagent
+    -- bag slot, the bar itself) must not take the mouse: invisible, it still
+    -- covered other buttons and showed tooltips. Mouse off rather than Hide,
+    -- since Edit Mode and BagsBar:Layout manage their visibility. Out of
+    -- combat only (these frames may be protected); a Layout in combat leaves
+    -- it to the end of combat.
+    local mouseDeferred = false
+    local function silence(frame)
+        frame:EnableMouse(false)
+        for _, child in ipairs({ frame:GetChildren() }) do silence(child) end
+    end
+    local function silenceBlizzardBar()
+        if not BagsBar then return end
+        if InCombatLockdown() then
+            mouseDeferred = true
+            return
+        end
+        mouseDeferred = false
+        silence(BagsBar)
+    end
+
     local function layout()
         backpack:SetParent(holder)
         backpack:SetScale(BIG)
@@ -137,6 +158,7 @@ local function build()
         backpack:GetNormalTexture():SetAlpha(0)
         backpack:GetPushedTexture():SetAlpha(0)
         if BagsBar then BagsBar:SetAlpha(0) end
+        silenceBlizzardBar()
         if BoGlamDB.collapsed then arrow:SetTexCoord(1, 0, 0, 1) else arrow:SetTexCoord(0, 1, 0, 1) end
     end
 
@@ -173,7 +195,14 @@ local function build()
     local watch = CreateFrame("Frame")
     watch:RegisterEvent("BAG_UPDATE_DELAYED")
     watch:RegisterEvent("PLAYER_ENTERING_WORLD")
-    watch:SetScript("OnEvent", update)
+    watch:RegisterEvent("PLAYER_REGEN_ENABLED")
+    watch:SetScript("OnEvent", function(_, event)
+        if event == "PLAYER_REGEN_ENABLED" then
+            if mouseDeferred then silenceBlizzardBar() end
+        else
+            update()
+        end
+    end)
 
     layout()
     update()

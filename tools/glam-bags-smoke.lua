@@ -38,6 +38,8 @@ local function fake(name)
     function f:GetFrameLevel() return 1 end
     function f:SetPoint(...) self.point = { ... } end
     function f:GetPoint() return "TOPLEFT", nil, "TOPLEFT", 12, -34 end
+    function f:EnableMouse(on) self.mouse = on end
+    function f:GetChildren() return unpack(self.children or {}) end
     function f:StartMoving() self.moving = true end
     function f:StopMovingOrSizing() self.moving = false end
     return f
@@ -62,6 +64,13 @@ _G.C_Texture = { GetAtlasInfo = function(a) return atlases[a] and {} end }
 for i = 0, 3 do _G["CharacterBag" .. i .. "Slot"] = fake("bag" .. i) end
 _G.BagsBar = fake("bar")
 BagsBar.Layout = function() end
+-- what stays in Blizzard's bar: the key ring button (with a child), the reagent slot
+local keyring, reagent, keyringChild = fake("keyring"), fake("reagent"), fake("keyringchild")
+keyring.children = { keyringChild }
+BagsBar.children = { keyring, reagent }
+BagsBar.mouse, keyring.mouse, reagent.mouse, keyringChild.mouse = true, true, true, true
+local combat = false
+_G.InCombatLockdown = function() return combat end
 local countText = fake("count")
 MainMenuBarBackpackButton.CreateFontString = function() return countText end
 local relayout
@@ -132,6 +141,29 @@ bags[0] = { 0, 0 }
 ns.update()
 check("count shows 0 when full", countText.text, 0)
 check("count red when full", countText.color[2], 0.2)
+
+-- Blizzard's invisible bar takes no mouse: not the bar, not what stays in it
+check("bar itself takes no mouse", BagsBar.mouse, false)
+check("key ring button takes no mouse", keyring.mouse, false)
+check("reagent slot takes no mouse", reagent.mouse, false)
+check("a child of a child takes no mouse", keyringChild.mouse, false)
+
+-- Blizzard lays out again and gives them the mouse back; in combat we wait
+BagsBar.mouse, keyring.mouse, reagent.mouse = true, true, true
+relayout()
+check("re-layout turns the mouse off again", tostring(keyring.mouse) .. tostring(reagent.mouse), "falsefalse")
+BagsBar.mouse, keyring.mouse, reagent.mouse = true, true, true
+combat = true
+relayout()
+check("in combat nothing is touched", tostring(keyring.mouse) .. tostring(BagsBar.mouse), "truetrue")
+local watch
+for _, f in ipairs(created) do if f.events.PLAYER_REGEN_ENABLED then watch = f end end
+combat = false
+watch.scripts.OnEvent(watch, "PLAYER_REGEN_ENABLED")
+check("end of combat turns the mouse off", tostring(keyring.mouse) .. tostring(reagent.mouse) .. tostring(BagsBar.mouse), "falsefalsefalse")
+keyring.mouse = true
+watch.scripts.OnEvent(watch, "PLAYER_REGEN_ENABLED")
+check("nothing pending: left alone", keyring.mouse, true)
 
 -- fold and unfold
 ns.toggle.scripts.OnClick()
