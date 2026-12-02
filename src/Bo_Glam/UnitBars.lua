@@ -60,6 +60,11 @@ local function checkLoaded(texture)
     end
 end
 
+-- What this file did, for the probe "unit bars" (Bo_Probe): plain counters
+-- and the last error, nothing else.
+BoGlamUnitBars = { built = false, hooked = 0, applied = 0, already = 0, errors = 0, calls = {} }
+local state = BoGlamUnitBars
+
 -- Our own calls trigger the hooks below; they must not start over.
 local applying = false
 
@@ -69,7 +74,11 @@ local function apply(entry)
     local ok, err = pcall(function()
         local bar, color = entry.bar, wanted(entry)
         local texture = bar:GetStatusBarTexture()
-        if isOurs(texture, color) then return end
+        if isOurs(texture, color) then
+            state.already = state.already + 1
+            return
+        end
+        state.applied = state.applied + 1
         bar:SetStatusBarTexture(TEXTURE)
         bar:SetStatusBarColor(color[1], color[2], color[3])
         texture = bar:GetStatusBarTexture()
@@ -77,7 +86,11 @@ local function apply(entry)
         checkLoaded(texture)
     end)
     applying = false
-    if not ok then ns.report("unit bars", err) end
+    if not ok then
+        state.errors = state.errors + 1
+        state.lastError = tostring(err)
+        ns.report("unit bars", err)
+    end
 end
 
 -- Calls on the texture itself: Blizzard sets an atlas on the target's health
@@ -88,15 +101,23 @@ local TEXTURE_CALLS = { "SetAtlas", "SetTexture", "SetDesaturated", "SetVertexCo
 -- and colour on the mana bar; the hooks then put ours for the new type in
 -- their place.
 local function build()
+    state.built = true
     for _, entry in ipairs(ns.unitBars()) do
         apply(entry)
-        local function again() apply(entry) end
-        hooksecurefunc(entry.bar, "SetStatusBarTexture", again)
-        hooksecurefunc(entry.bar, "SetStatusBarColor", again)
+        local key = entry.unit .. "." .. entry.kind
+        local function hooked(call)
+            state.hooked = state.hooked + 1
+            return function()
+                state.calls[key .. ":" .. call] = (state.calls[key .. ":" .. call] or 0) + 1
+                apply(entry)
+            end
+        end
+        hooksecurefunc(entry.bar, "SetStatusBarTexture", hooked("SetStatusBarTexture"))
+        hooksecurefunc(entry.bar, "SetStatusBarColor", hooked("SetStatusBarColor"))
         local texture = entry.bar:GetStatusBarTexture()
         for _, call in ipairs(TEXTURE_CALLS) do
             -- not every client has every call
-            if texture and texture[call] then hooksecurefunc(texture, call, again) end
+            if texture and texture[call] then hooksecurefunc(texture, call, hooked("texture." .. call)) end
         end
     end
 end
