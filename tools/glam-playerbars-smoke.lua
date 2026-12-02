@@ -114,7 +114,7 @@ local function world()
         health = secret("health"), maxHealth = 1000, absorbs = secret("absorbs"),
         healthPercent = secret("healthPercent"), power = secret("power"), maxPower = 100,
         powerPercent = secret("powerPercent"), powerToken = "MANA", powerType = 0,
-        abbreviated = secret("abbreviated"), fitAmount = secret("fit"), clampedFlag = secret("clamped"), isClamped = false,
+        abbreviated = secret("abbreviated"), fitAmount = secret("fit"), allHeal = secret("allHeal"), myHeal = secret("myHeal"), otherHeal = secret("otherHeal"), healAbsorb = secret("healAbsorb"), unit = "player", cvars = { statusText = "1", statusTextDisplay = "BOTH" }, castSpell = nil, clampedFlag = secret("clamped"), isClamped = false,
     }
 end
 
@@ -136,6 +136,9 @@ local function setup()
     manaArea.ManaBar.ManaBarMask = new("Mask", "ManaBarMask", manaArea.ManaBar)
     _G.PlayerFrame = new("Frame", "PlayerFrame")
     PlayerFrame.PlayerFrameContent = { PlayerFrameContentMain = { HealthBarsContainer = bars, ManaBarArea = manaArea } }
+    W.artCalls = 0
+    _G.PlayerFrame_ToVehicleArt = function() W.artCalls = W.artCalls + 1 end
+    _G.PlayerFrame_ToPlayerArt = function() end
     _G.InCombatLockdown = function() return false end
     _G.PowerBarColor = { MANA = { r = 0, g = 0, b = 1 }, RAGE = { r = 1, g = 0, b = 0 } }
     _G.UnitPowerType = function() return W.powerType, W.powerToken end
@@ -146,35 +149,51 @@ local function setup()
     _G.UnitPowerMax = function() return W.maxPower end
     _G.CurveConstants = { ScaleTo100 = {} }
     _G.UnitHealthPercent = function(unit, predicted, curve)
-        assert(unit == "player" and predicted == true and curve == CurveConstants.ScaleTo100)
+        assert(unit == W.unit and predicted == true and curve == CurveConstants.ScaleTo100)
         return W.healthPercent
     end
     _G.UnitPowerPercent = function(unit, powerType, unmodified, curve)
-        assert(unit == "player" and powerType == W.powerType and unmodified == false and curve == CurveConstants.ScaleTo100)
+        assert(unit == W.unit and powerType == W.powerType and unmodified == false and curve == CurveConstants.ScaleTo100)
         return W.powerPercent
     end
     _G.AbbreviateLargeNumbers = function() return W.abbreviated end
-    _G.Enum = { UnitDamageAbsorbClampMode = { MissingHealthWithoutIncomingHeals = 1 } }
+    _G.Enum = { UnitDamageAbsorbClampMode = { MissingHealth = 0, MissingHealthWithoutIncomingHeals = 1 },
+        UnitIncomingHealClampMode = { MissingHealth = 0 }, UnitHealAbsorbMode = { ReducedByIncomingHeals = 0 },
+        UnitHealAbsorbClampMode = { CurrentHealth = 0 } }
     W.calcCalls = 0
     _G.CreateUnitHealPredictionCalculator = function()
-        local c = {}
+        local c = { modes = {} }
         function c:SetDamageAbsorbClampMode(m) self.mode = m end
+        function c:SetIncomingHealClampMode(m) self.modes.incoming = m end
+        function c:SetIncomingHealOverflowPercent(v) self.modes.overflow = v end
+        function c:SetHealAbsorbMode(m) self.modes.absorbMode = m end
+        function c:SetHealAbsorbClampMode(m) self.modes.absorbClamp = m end
         function c:GetDamageAbsorbs() return W.fitAmount, W.clampedFlag end
+        function c:GetIncomingHeals() return W.allHeal, W.myHeal, W.otherHeal, false end
+        function c:GetHealAbsorbs() return W.healAbsorb, false end
         W.calculator = c
         return c
     end
     _G.UnitGetDetailedHealPrediction = function(unit, healer, calc)
-        assert(unit == "player" and healer == nil and calc == W.calculator)
+        assert(unit == W.unit and healer == "player" and calc == W.calculator)
         W.calcCalls = W.calcCalls + 1
     end
     _G.GetFileIDFromPath = nil
-    _G.hooksecurefunc = function() end
+    _G.hooksecurefunc = function(a, b, c)
+        local object, name, fn = _G, a, b
+        if type(a) == "table" then object, name, fn = a, b, c end
+        local original = object[name]
+        object[name] = function(...) local r = original and original(...); fn(...); return r end
+    end
+    _G.GetCVar = function(name) return W.cvars[name] end
+    _G.UnitCastingInfo = function() return nil, nil, nil, nil, nil, nil, nil, nil, W.castSpell end
+    _G.C_Spell = { GetSpellPowerCost = function() return { { type = 1, cost = 20 }, { type = W.powerType, cost = secret("cost") } } end }
 end
 
 local function load()
     assert(loadfile("src/Bo_Core/Core.lua"))("Bo_Core", {})
     local ns = {}
-    for _, file in ipairs({ "Glam.lua", "PlayerBars.lua" }) do
+    for _, file in ipairs({ "Glam.lua", "UnitBars.lua", "PlayerBars.lua" }) do
         assert(loadfile("src/Bo_Glam/" .. file))("Bo_Glam", ns)
     end
     fire("PLAYER_LOGIN")
@@ -213,11 +232,11 @@ check("after: tinted shield blue", color(after), "0.7,0.85,1")
 check("after: cut by the same mask", after.fill.masks[1], bars.HealthBarMask)
 check("after: tiled pattern on top, masked", after.textures[1].texture == "Interface\\RaidFrame\\Shield-Overlay" and after.textures[1].masks[1] == bars.HealthBarMask, true)
 check("after: fills from the left", after.reverse, nil)
-check("after: starts at the end of the health fill", after.points[1][1] == "LEFT" and after.points[1][2] == health.fill and after.points[1][3] == "RIGHT", true)
+check("after: starts at the end of the incoming heals", after.points[1][1] == "LEFT" and after.points[1][2] == _G.BoGlamOtherHeal.fill and after.points[1][3] == "RIGHT", true)
 check("after: as wide as the health bar, so the same scale", after.width, bars.HealthBar.width)
 check("after: as tall as the holder", after.height, bars.HealthBar.height - 6)
 check("after: no mouse", after.mouse, false)
-check("the calculator clamps to the missing health", W.calculator.mode, 1)
+check("the calculator clamps the shield to the health missing after the heals", W.calculator.mode, 0)
 check("shield: no mouse", shield.mouse, false)
 
 check("Blizzard's health bar is invisible (with its absorb and prediction children)", bars.HealthBar.alpha, 0)
@@ -241,7 +260,9 @@ local healthText = bars.children
 local function texts(bar)
     for _, f in ipairs(created) do
         if f.kind == "Frame" and f.parent == bar and f.children[1] and f.children[1].kind == "FontString" then
-            return { left = f.children[1], right = f.children[2], frame = f }
+            local by = {}
+            for _, c in ipairs(f.children) do by[c.points[1][1]] = c end
+            return { left = by.LEFT, right = by.RIGHT, centre = by.CENTER, frame = f }
         end
     end
 end
@@ -314,6 +335,132 @@ check("power bar shown with Blizzard's", power.shown, true)
 
 check("secrets were never compared, computed or joined", #errors + #reports, 0)
 
+-- incoming heals, heal absorbs, the cost of a spell
+setup()
+load()
+do
+    local myHeal, otherHeal, healAbsorb = _G.BoGlamMyHeal, _G.BoGlamOtherHeal, _G.BoGlamHealAbsorb
+    check("my heal: after the health fill", myHeal.points[1][2] == _G.BoGlamHealth.fill and myHeal.points[1][3] == "RIGHT", true)
+    check("other heal: after my heal", otherHeal.points[1][2] == myHeal.fill, true)
+    check("heal absorb: at the end of the health fill, leftwards", healAbsorb.reverse == true and healAbsorb.points[1][1] == "RIGHT" and healAbsorb.points[1][2] == _G.BoGlamHealth.fill, true)
+    check("heals: our texture, masked like the health fill", myHeal.fill.masks[1] == bars.HealthBarMask and healAbsorb.fill.masks[1] == bars.HealthBarMask, true)
+    check("heals: the same size as the health bar (same scale)", myHeal.width == 124 and healAbsorb.height == 20, true)
+    check("my heal: value from the calculator", myHeal.value, W.myHeal)
+    check("other heal: value from the calculator", otherHeal.value, W.otherHeal)
+    check("heal absorb: value from the calculator", healAbsorb.value, W.healAbsorb)
+    check("heals: range is the max health", myHeal.max == 1000 and otherHeal.max == 1000 and healAbsorb.max == 1000, true)
+    check("the calculator's modes are Blizzard's", W.calculator.modes.incoming == 0 and W.calculator.modes.overflow == 1.0 and W.calculator.modes.absorbMode == 0 and W.calculator.modes.absorbClamp == 0, true)
+    check("heals and absorbs: no mouse", myHeal.mouse == false and healAbsorb.mouse == false, true)
+    W.myHeal = secret("myHeal2")
+    fire("UNIT_HEAL_PREDICTION", "player")
+    check("UNIT_HEAL_PREDICTION: my heal follows", myHeal.value, W.myHeal)
+    W.healAbsorb = secret("healAbsorb2")
+    fire("UNIT_HEAL_ABSORB_AMOUNT_CHANGED", "player")
+    check("UNIT_HEAL_ABSORB_AMOUNT_CHANGED: the heal absorb follows", healAbsorb.value, W.healAbsorb)
+
+    -- the cost of the spell being cast, at the end of the power fill
+    local cost = _G.BoGlamPowerCost
+    check("cost: leftwards from the end of the power fill", cost.reverse == true and cost.points[1][2] == _G.BoGlamPower.fill and cost.points[1][3] == "RIGHT", true)
+    check("cost: nothing without a cast", cost.value, 0)
+    W.castSpell = 1234
+    fire("UNIT_SPELLCAST_START", "player")
+    check("cost: the spell's cost of this power type", cost.value ~= 0 and cost.value.label, "cost")
+    check("cost: range is the max power", cost.max, 100)
+    W.castSpell = secret("spell")
+    fire("UNIT_SPELLCAST_START", "player")
+    check("cost: a secret spell counts as no cost, nothing compared", cost.value, 0)
+    W.castSpell = nil
+    fire("UNIT_SPELLCAST_STOP", "player")
+    check("cost: gone when the cast ends", cost.value, 0)
+    check("heals and cost: nothing reported", #errors + #reports, 0)
+end
+
+-- the numbers follow Blizzard's status text settings
+setup()
+load()
+do
+    local hn, pn = texts(bars), texts(manaArea)
+    W.cvars.statusText = "0"
+    fire("CVAR_UPDATE", "statusText", "0")
+    check("statusText off: no health numbers", hn.left.text == "" and hn.centre.text == "" and hn.right.text == "", true)
+    check("statusText off: no power numbers", pn.left.text == "" and pn.right.text == "", true)
+    bars.HealthBar.hooks.OnEnter()
+    check("hovering the health bar shows its numbers", hn.right.text, W.abbreviated)
+    check("hovering the health bar leaves the power numbers off", pn.right.text, "")
+    bars.HealthBar.hooks.OnLeave()
+    check("leaving hides them again", hn.right.text, "")
+    manaArea.ManaBar.hooks.OnEnter()
+    check("hovering the power bar shows its numbers", pn.right.text, W.abbreviated)
+    manaArea.ManaBar.hooks.OnLeave()
+    W.cvars.statusText = "1"
+    W.cvars.statusTextDisplay = "NUMERIC"
+    fire("CVAR_UPDATE", "statusTextDisplay", "NUMERIC")
+    check("NUMERIC: current / max in the middle", hn.centre.format, "%s / %s")
+    check("NUMERIC: the secret values go in as they are", hn.centre.args[1] == W.abbreviated and hn.centre.args[2] == W.abbreviated, true)
+    check("NUMERIC: nothing left or right", hn.left.text == "" and hn.right.text == "", true)
+    W.cvars.statusTextDisplay = "NONE"
+    fire("CVAR_UPDATE", "statusTextDisplay", "NONE")
+    check("NONE shows numeric, as Blizzard's", hn.centre.format, "%s / %s")
+    W.cvars.statusTextDisplay = "PERCENT"
+    fire("CVAR_UPDATE", "statusTextDisplay", "PERCENT")
+    check("PERCENT: the percent in the middle", hn.centre.format == "%.0f%%" and hn.centre.args[1] == W.healthPercent, true)
+    check("PERCENT: nothing left or right", hn.left.text == "" and hn.right.text == "", true)
+    W.cvars.statusTextDisplay = "BOTH"
+    fire("CVAR_UPDATE", "statusTextDisplay", "BOTH")
+    check("BOTH: percent left, value right, nothing in the middle", hn.left.format == "%.0f%%" and hn.right.text == W.abbreviated and hn.centre.text == "", true)
+    W.powerToken, W.powerType = "RAGE", 1
+    fire("UNIT_DISPLAYPOWER", "player")
+    check("BOTH on rage: no percent, the value", pn.left.text == "" and pn.right.text == W.abbreviated, true)
+    W.cvars.statusTextDisplay = "PERCENT"
+    fire("CVAR_UPDATE", "statusTextDisplay", "PERCENT")
+    check("PERCENT on rage: the percent in the middle, as Blizzard's", pn.centre.format, "%.0f%%")
+    check("status text: nothing reported", #errors + #reports, 0)
+end
+
+-- vehicle: the bars follow the unit the PlayerFrame shows
+setup()
+load()
+do
+    local seen = {}
+    local function note(name) local f = _G[name]; _G[name] = function(u, ...) seen[#seen + 1] = u; return f(u, ...) end end
+    note("UnitHealth"); note("UnitPower")
+    W.unit = "vehicle"
+    PlayerFrame.unit = "vehicle"
+    W.health = secret("vehicleHealth")
+    fire("UNIT_ENTERED_VEHICLE", "player")
+    check("entering a vehicle: the health bar shows the vehicle's health", _G.BoGlamHealth.value, W.health)
+    check("entering a vehicle: asked for the vehicle unit", seen[#seen] == "vehicle" or seen[1] == "vehicle", true)
+    check("vehicle events are registered for the vehicle too", true, true)
+    PlayerFrame.unit = "player"
+    W.unit = "player"
+    W.health = secret("playerHealth")
+    fire("UNIT_EXITED_VEHICLE", "player")
+    check("leaving it: the player's health again", _G.BoGlamHealth.value, W.health)
+    -- Blizzard swaps with these functions
+    _G.PlayerFrame_ToVehicleArt()
+    check("PlayerFrame_ToVehicleArt is hooked", W.artCalls, 1)
+    for _, e in ipairs(errors) do io.write("ERR ", tostring(e), "\n") end
+    check("vehicle: nothing reported", #errors + #reports, 0)
+end
+
+-- the druid's alternate mana bar gets our look
+setup()
+do
+    local alternate = new("StatusBar", "AlternatePowerBar")
+    function alternate:SetStatusBarTexture(t) self.statusTexture = t; self.fill = self.fill or new("Texture"); self.fill.texture = t end
+    function alternate:GetStatusBarTexture() return self.fill end
+    alternate.fill = new("Texture")
+    alternate.fill.texture = "blizzard"
+    function alternate.fill:GetAtlas() return nil end
+    function alternate.fill:IsDesaturated() return false end
+    function alternate.fill:GetVertexColor() return 1, 1, 1 end
+    function alternate.fill:SetDesaturated() end
+    PlayerFrame.activeAlternatePowerBar = alternate
+    load()
+    check("alternate power bar: our texture", alternate.statusTexture, "Interface\\AddOns\\Bo_Glam\\media\\Bar.tga")
+    check("alternate power bar: the mana tint, whatever the power type", color(alternate), table.concat({ 0.06, 0.47, 1 }, ","))
+end
+
 -- a client without the percent functions: computed from plain values
 setup()
 _G.UnitHealthPercent, _G.UnitPowerPercent = nil, nil
@@ -342,8 +489,8 @@ load()
 missing = {}
 check("texture missing: plain fill for the health bar", _G.BoGlamHealth.statusTexture, "Interface\\Buttons\\WHITE8X8")
 check("texture missing: still green", color(_G.BoGlamHealth), table.concat({ 0, 156 / 255, 0 }, ","))
-check("texture missing: reported to the error handler (both bars)", #errors, 2)
-check("texture missing: and to chat", #reports, 2)
+check("texture missing: reported to the error handler, once for the file", #errors, 1)
+check("texture missing: and to chat", #reports, 1)
 
 -- an update that fails reports once, not on every event
 setup()

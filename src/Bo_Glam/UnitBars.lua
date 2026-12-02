@@ -16,7 +16,9 @@ local TEXTURE = ns.BAR_TEXTURE
 local EPSILON = 0.001
 
 local function wanted(entry)
-    return entry.kind == "health" and ns.HEALTH_TINT or ns.powerColor(entry.unit)
+    if entry.kind == "health" then return ns.HEALTH_TINT end
+    if entry.kind == "alternate" then return ns.MANA_TINT end -- the druid's mana bar beside the power bar
+    return ns.powerColor(entry.unit)
 end
 
 local function plain(value) return value ~= nil and not BoCore.isSecret(value) end
@@ -72,18 +74,25 @@ local TEXTURE_CALLS = { "SetAtlas", "SetTexture", "SetDesaturated", "SetVertexCo
 -- A changed power type (shapeshift, vehicle) makes Blizzard set its own art
 -- and colour on the mana bar; the hooks then put ours for the new type in
 -- their place.
-local function build()
-    for _, entry in ipairs(ns.unitBars()) do
-        apply(entry)
-        local function again() apply(entry) end
-        hooksecurefunc(entry.bar, "SetStatusBarTexture", again)
-        hooksecurefunc(entry.bar, "SetStatusBarColor", again)
-        local texture = entry.bar:GetStatusBarTexture()
-        for _, call in ipairs(TEXTURE_CALLS) do
-            -- not every client has every call
-            if texture and texture[call] then hooksecurefunc(texture, call, again) end
-        end
+local hooked = setmetatable({}, { __mode = "k" }) -- bars we hooked
+
+-- Our texture and tint on a bar, and put back whenever Blizzard changes it.
+function ns.restyleBar(entry)
+    apply(entry)
+    if hooked[entry.bar] then return end
+    hooked[entry.bar] = true
+    local function again() apply(entry) end
+    hooksecurefunc(entry.bar, "SetStatusBarTexture", again)
+    hooksecurefunc(entry.bar, "SetStatusBarColor", again)
+    local texture = entry.bar:GetStatusBarTexture()
+    for _, call in ipairs(TEXTURE_CALLS) do
+        -- not every client has every call
+        if texture and texture[call] then hooksecurefunc(texture, call, again) end
     end
+end
+
+local function build()
+    for _, entry in ipairs(ns.unitBars()) do ns.restyleBar(entry) end
 end
 
 ns.atLogin(build)

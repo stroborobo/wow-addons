@@ -111,18 +111,25 @@ Test commands run from the repo root in the dev shell (see Setup);
     (`PlayerBars.lua`), exactly over Blizzard's with the same masks, taking no
     mouse so clicks reach the frame. Health is `Bar.tga` tinted green, power
     the same in light blue for mana and Blizzard's colour for the other types.
-    The shield sits right after the end of the health fill while it fits
-    into the missing health, and at the right end of the bar (filling
-    leftwards) once it doesn't, so its size shows while health is full. Two
-    shield bars do that, in a holder that clips them; the heal prediction
-    calculator's secret "clamped" flag picks the visible one as alpha
-    (`SetAlphaFromBoolean`), no comparison. A client without the calculator
-    says so once and keeps the right-hand shield only. Fill: `media/Shield.tga`
-    (see-through in the middle, nearly opaque at the top and bottom edge)
-    tinted shield blue, with Blizzard's tiled pattern on top; it is as tall
-    as the part of the health bar the mask leaves visible. The numbers are
-    ours too: percent on the left (mana only on the power bar), the
-    shortened current value on the right, white, outlined, above the shield.
+    After the end of the health fill come the incoming heals (mine, then the
+    others', Blizzard's colours), then the shield while it fits into the
+    health that is still missing; once it doesn't, the shield sits at the
+    right end of the bar (filling leftwards), so its size shows while health
+    is full. Heal absorbs lie over the end of the health fill, leftwards.
+    The heal prediction calculator does the clamping and its secret
+    "clamped" flag picks the shield bar that shows (`SetAlphaFromBoolean`);
+    a client without it says so once and keeps the right-hand shield only.
+    The shield is `media/Shield.tga` (see-through in the middle, nearly opaque
+    at the top and bottom edge) tinted shield blue, with Blizzard's tiled
+    pattern on top, as tall as the part of the health bar the mask leaves
+    visible. On the power bar the cost of the spell being cast shows over the
+    end of the fill. The numbers follow Blizzard's status text settings
+    (`statusText` on, or the mouse over the bar; `statusTextDisplay`: numeric
+    "current / max", percent, or percent left and value right, the percent
+    on mana only), white, outlined, above the shield. The bars follow the
+    vehicle while the player frame shows one. The druid's alternate mana bar
+    (Blizzard's own) gets the same texture and the mana tint. Blizzard's
+    animated health loss and max-health loss frames stay as they are.
     Health, absorbs and power are secret values: they only go to the bars and
     texts (percent from `UnitHealthPercent` / `UnitPowerPercent`, value
     through `AbbreviateLargeNumbers`), never into a comparison. Blizzard's

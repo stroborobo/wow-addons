@@ -183,9 +183,12 @@ local function setup(opts)
     _G.Enum = { SpellBookSpellBank = { Player = 0 }, StatusBarTimerDirection = { RemainingTime = 1 },
         UnitDamageAbsorbClampMode = { MissingHealthWithoutIncomingHeals = 1 } }
     _G.CreateUnitHealPredictionCalculator = function()
-        return { SetDamageAbsorbClampMode = function() end, GetDamageAbsorbs = function() return 0, false end }
+        return { SetDamageAbsorbClampMode = function() end, GetDamageAbsorbs = function() return 0, false end,
+            GetIncomingHeals = function() return 0, 0, 0, false end, GetHealAbsorbs = function() return 0, false end }
     end
     _G.UnitGetDetailedHealPrediction = function() end
+    _G.UnitCastingInfo = function() end
+    _G.GetCVar = function() return "1" end
     _G.CustomAuraContainerAuraProcessingPolicy = { None = 0 }
     _G.C_Texture = { GetAtlasInfo = function() return {} end }
     _G.C_Spell = { GetSpellTexture = function(id) return "tex" .. id end }

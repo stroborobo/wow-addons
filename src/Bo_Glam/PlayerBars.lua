@@ -13,12 +13,29 @@
 -- percent functions (UnitHealthPercent, UnitPowerPercent), which return a
 -- secret 0..100 for exactly this.
 --
--- The shield sits right after the end of the health fill while it fits into
--- the missing health, and at the right end of the bar (filling leftwards)
--- once it doesn't, so its size shows while health is full.
+-- What Blizzard's PlayerFrame shows on these bars, mirrored without ever
+-- looking at a secret value (see build): incoming heals (mine, others')
+-- after the health fill, heal absorbs over its end, the shield after those
+-- while it fits and at the right end of the bar (filling leftwards) once it
+-- doesn't, the power cost of the spell being cast, the numbers per the
+-- status text settings, and the vehicle's bars while the frame shows it.
 local _, ns = ...
 
-local UNIT = "player"
+-- The unit the PlayerFrame shows: "vehicle" while Blizzard has swapped to
+-- the vehicle art, else the player. (PlayerFrame.unit is a plain string.)
+local function unit()
+    return PlayerFrame.unit == "vehicle" and "vehicle" or "player"
+end
+local HEAL_TINT = { 0, 0.827, 0.765 }        -- Blizzard's HEALTHBAR_MY_HEAL_PREDICTION_COLOR
+local OTHER_HEAL_TINT = { 0, 0.631, 0.557 }  -- ... OTHER_HEAL_PREDICTION_COLOR
+local HEAL_ABSORB_TINT = { 0.6, 0, 0.1 }     -- ... HEAL_ABSORB_COLOR
+local COST_TINT = { 0.2, 0.4, 1 }            -- MANAPREDICTIONBLUE
+-- Blizzard's own colour when the client defines it (CreateColor objects).
+local function tintOf(name, fallback)
+    local ok, r, g, b = pcall(function() local c = _G[name]; if c then return c:GetRGB() end end)
+    if ok and type(r) == "number" and not BoCore.isSecret(r) then return { r, g, b } end
+    return fallback
+end
 local SHIELD_FILL = "Interface\\AddOns\\Bo_Glam\\media\\Shield.tga"
 local SHIELD_TINT = { 0.7, 0.85, 1 }
 local OVERLAY = "Interface\\RaidFrame\\Shield-Overlay" -- Blizzard's tiled pattern (raid frames, nameplates)
@@ -53,6 +70,9 @@ local function guarded(what, fn)
     end
 end
 
+-- Each file that doesn't load is said once, however many bars use it.
+local reportedFiles = {}
+
 -- A status bar over `rect`, filled with `path` tinted `tint`. Our file that
 -- doesn't load gives a plain fill in the same tint, and says so.
 local function newBar(name, parent, rect, level, path, tint, mask)
@@ -66,7 +86,10 @@ local function newBar(name, parent, rect, level, path, tint, mask)
     bar:SetStatusBarColor(tint[1], tint[2], tint[3])
     local loaded = bar:GetStatusBarTexture():GetTexture()
     if loaded == nil or (plain(loaded) and loaded == "") then
-        ns.report("player bars", path .. " did not load, plain fill instead")
+        if not reportedFiles[path] then
+            reportedFiles[path] = true
+            ns.report("player bars", path .. " did not load, plain fill instead")
+        end
         bar:SetStatusBarTexture(PLAIN)
         bar:SetStatusBarColor(tint[1], tint[2], tint[3])
     end
@@ -89,7 +112,8 @@ local function newNumbers(parent, rect, level)
         fs:SetPoint(point, frame, point, x, 0)
         return fs
     end
-    return { left = text("LEFT", TEXT_MARGIN), right = text("RIGHT", -TEXT_MARGIN) }
+    local centre = text("CENTER", 0)
+    return { left = text("LEFT", TEXT_MARGIN), right = text("RIGHT", -TEXT_MARGIN), centre = centre }
 end
 
 -- Blizzard's own fill of a bar and what hangs on it. SetAlpha(0) is
@@ -114,15 +138,15 @@ local function percentOf(secretPercent, value, max)
     if plain(value) and plain(max) and max > 0 then return value / max * 100 end
 end
 
-local function healthPercent()
+local function healthPercent(u)
     if UnitHealthPercent and CurveConstants and CurveConstants.ScaleTo100 then
-        return UnitHealthPercent(UNIT, true, CurveConstants.ScaleTo100)
+        return UnitHealthPercent(u, true, CurveConstants.ScaleTo100)
     end
 end
 
-local function powerPercent(powerType)
+local function powerPercent(u, powerType)
     if UnitPowerPercent and CurveConstants and CurveConstants.ScaleTo100 then
-        return UnitPowerPercent(UNIT, powerType, false, CurveConstants.ScaleTo100)
+        return UnitPowerPercent(u, powerType, false, CurveConstants.ScaleTo100)
     end
 end
 
@@ -137,16 +161,45 @@ end
 -- The unit's power type: its number for the API calls and whether it is mana,
 -- which gets a percentage like Blizzard shows it (the other types show their
 -- value only). Both plain.
-local function powerKind()
-    local ok, powerType, token = pcall(UnitPowerType, UNIT)
+local function powerKind(u)
+    local ok, powerType, token = pcall(UnitPowerType, u)
     if not (ok and plain(powerType) and type(powerType) == "number") then return 0, true end
     return powerType, not (plain(token) and token ~= "MANA")
 end
 
--- The calculator that tells how much of the shield fits into the missing
--- health. A client without it keeps the shield at the right end only, said
--- once in chat.
-local function shieldCalculator(frame)
+-- The numbers like Blizzard's TextStatusBar shows them: only while the
+-- "statusText" setting is on or the mouse is over the bar, and as the
+-- "statusTextDisplay" setting says: NUMERIC (and NONE) "current / max" in the
+-- middle, PERCENT the percentage in the middle, BOTH the percentage on the
+-- left (mana only) and the current value on the right.
+local function cvar(name)
+    local ok, value = pcall(GetCVar, name)
+    if ok and plain(value) then return value end
+end
+
+local function writeNumbers(numbers, shown, parts)
+    numbers.left:SetText("")
+    numbers.centre:SetText("")
+    numbers.right:SetText("")
+    if not shown then return end
+    local mode = cvar("statusTextDisplay")
+    if mode == "PERCENT" then
+        setPercent(numbers.centre, parts.percent)
+    elseif mode == "BOTH" then
+        if parts.withPercent then setPercent(numbers.left, parts.percent) end
+        numbers.right:SetText(short(parts.current))
+    else
+        numbers.centre:SetFormattedText("%s / %s", short(parts.current), short(parts.max))
+    end
+end
+
+-- The calculator that tells how much of the incoming heals, heal absorbs and
+-- shield fits where. Blizzard's clamping: heals up to the maximum health,
+-- the shield into the health that is still missing after the heals, heal
+-- absorbs reduced by incoming heals and up to the current health. A client
+-- without the calculator keeps the shield at the right end only, said once
+-- in chat.
+local function predictionCalculator(frame)
     local missing = not (CreateUnitHealPredictionCalculator and UnitGetDetailedHealPrediction
         and Enum and Enum.UnitDamageAbsorbClampMode and frame.SetAlphaFromBoolean)
     if missing then
@@ -154,8 +207,27 @@ local function shieldCalculator(frame)
         return nil
     end
     local calculator = CreateUnitHealPredictionCalculator()
-    calculator:SetDamageAbsorbClampMode(Enum.UnitDamageAbsorbClampMode.MissingHealthWithoutIncomingHeals)
+    calculator:SetDamageAbsorbClampMode(Enum.UnitDamageAbsorbClampMode.MissingHealth)
+    if Enum.UnitIncomingHealClampMode and calculator.SetIncomingHealClampMode then
+        calculator:SetIncomingHealClampMode(Enum.UnitIncomingHealClampMode.MissingHealth)
+        calculator:SetIncomingHealOverflowPercent(1.0)
+    end
+    if Enum.UnitHealAbsorbMode and calculator.SetHealAbsorbMode then
+        calculator:SetHealAbsorbMode(Enum.UnitHealAbsorbMode.ReducedByIncomingHeals)
+        calculator:SetHealAbsorbClampMode(Enum.UnitHealAbsorbClampMode.CurrentHealth)
+    end
     return calculator
+end
+
+-- A bar the size of `rect` for a segment of `value / max` of its width: it
+-- fills from its left edge, or from its right edge when `leftwards`. The
+-- caller anchors it to the texture it follows.
+local function segment(name, parent, rect, level, tint, mask, leftwards)
+    local bar = newBar(name, parent, rect, level, ns.BAR_TEXTURE, tint, mask)
+    bar:ClearAllPoints()
+    bar:SetSize(rect:GetWidth(), rect:GetHeight())
+    bar:SetReverseFill(leftwards or false)
+    return bar
 end
 
 local function build()
@@ -169,28 +241,37 @@ local function build()
         return
     end
     local level = healthRect:GetFrameLevel()
+    local mask = container.HealthBarMask
 
-    -- health, shield and numbers
-    local health = newBar("BoGlamHealth", container, healthRect, level + 3, ns.BAR_TEXTURE, ns.HEALTH_TINT, container.HealthBarMask)
+    -- health; incoming heals (mine, others') after its fill; heal absorbs
+    -- over its end
+    local health = newBar("BoGlamHealth", container, healthRect, level + 3, ns.BAR_TEXTURE, ns.HEALTH_TINT, mask)
+    local myHeal = segment("BoGlamMyHeal", container, healthRect, level + 3, tintOf("HEALTHBAR_MY_HEAL_PREDICTION_COLOR", HEAL_TINT), mask)
+    myHeal:SetPoint("LEFT", health:GetStatusBarTexture(), "RIGHT", 0, 0)
+    local otherHeal = segment("BoGlamOtherHeal", container, healthRect, level + 3, tintOf("HEALTHBAR_OTHER_HEAL_PREDICTION_COLOR", OTHER_HEAL_TINT), mask)
+    otherHeal:SetPoint("LEFT", myHeal:GetStatusBarTexture(), "RIGHT", 0, 0)
+    local healAbsorb = segment("BoGlamHealAbsorb", container, healthRect, level + 4, tintOf("HEALTHBAR_HEAL_ABSORB_COLOR", HEAL_ABSORB_TINT), mask, true)
+    healAbsorb:SetPoint("RIGHT", health:GetStatusBarTexture(), "RIGHT", 0, 0)
+
     -- Two shield bars in a holder that clips them to the visible band. While
     -- the shield fits into the missing health ("after") it starts at the end
-    -- of the health fill; once it doesn't, it sits at the right end of the
+    -- of the incoming heals; once it doesn't, it sits at the right end of the
     -- bar and fills leftwards ("right"), so a full bar still shows its size.
     -- Which one shows is the secret "clamped" flag of the heal prediction
     -- calculator, applied as alpha without any comparison.
     local holder = CreateFrame("Frame", "BoGlamShieldClip", container)
     holder:SetPoint("TOPLEFT", healthRect, "TOPLEFT", 0, -SHIELD_INSET)
     holder:SetPoint("BOTTOMRIGHT", healthRect, "BOTTOMRIGHT", 0, SHIELD_INSET)
-    holder:SetFrameLevel(level + 4)
+    holder:SetFrameLevel(level + 5)
     holder:SetClipsChildren(true)
     holder:EnableMouse(false)
     local function newShield(name)
-        local bar = newBar(name, holder, holder, level + 5, SHIELD_FILL, SHIELD_TINT, container.HealthBarMask)
+        local bar = newBar(name, holder, holder, level + 6, SHIELD_FILL, SHIELD_TINT, mask)
         if hasFile(OVERLAY) then
             local overlay = bar:CreateTexture(nil, "ARTWORK", nil, 1)
             overlay:SetAllPoints(bar:GetStatusBarTexture())
             overlay:SetTexture(OVERLAY, true, true) -- tiled both ways, as Blizzard's
-            if container.HealthBarMask then overlay:AddMaskTexture(container.HealthBarMask) end
+            if mask then overlay:AddMaskTexture(mask) end
         end
         return bar
     end
@@ -198,34 +279,58 @@ local function build()
     shield:SetReverseFill(true)
     local after = newShield("BoGlamShieldAfter")
     after:ClearAllPoints()
-    after:SetPoint("LEFT", health:GetStatusBarTexture(), "RIGHT", 0, 0)
-    local calculator = shieldCalculator(holder)
-    local healthNumbers = newNumbers(container, healthRect, level + 6)
+    after:SetPoint("LEFT", otherHeal:GetStatusBarTexture(), "RIGHT", 0, 0)
+    local calculator = predictionCalculator(holder)
+    local healthNumbers = newNumbers(container, healthRect, level + 7)
 
-    -- power and numbers
-    local powerTint = ns.powerColor(UNIT)
+    -- power, the cost of the spell being cast over its end, and numbers
+    local powerTint = ns.powerColor(unit())
     local power = newBar("BoGlamPower", manaArea, manaRect, manaRect:GetFrameLevel() + 3, ns.BAR_TEXTURE, powerTint, manaRect.ManaBarMask)
-    local powerNumbers = newNumbers(manaArea, manaRect, manaRect:GetFrameLevel() + 4)
+    local cost = segment("BoGlamPowerCost", manaArea, manaRect, manaRect:GetFrameLevel() + 4, tintOf("MANAPREDICTIONBLUE", COST_TINT), manaRect.ManaBarMask, true)
+    cost:SetPoint("RIGHT", power:GetStatusBarTexture(), "RIGHT", 0, 0)
+    local powerNumbers = newNumbers(manaArea, manaRect, manaRect:GetFrameLevel() + 5)
 
     -- Blizzard's side: the fills, the absorb and heal-prediction children
-    -- of the health bar (TotalAbsorbBar, OverAbsorbGlow, ...), the numbers
-    -- (font strings of the container) and the power bar with its text.
+    -- of the health bar (TotalAbsorbBar, MyHealPredictionBar, HealAbsorbBar,
+    -- OverAbsorbGlow, ...), the numbers (font strings of the container) and
+    -- the power bar with its text, cost prediction, feedback and full-power
+    -- flash. The container stays: the frame art, the animated health loss
+    -- (a sibling of the health bar that Blizzard fills as before) and the
+    -- max-health loss.
     invisible(healthRect)
     for _, key in ipairs({ "TextString", "LeftText", "RightText" }) do invisible(healthRect[key]) end
     invisible(manaRect)
 
+    -- Is the mouse over Blizzard's bar? Its hover shows the numbers.
+    local hover = { health = false, power = false }
+
     local updateHealth = guarded("player health bar", function()
-        health:SetMinMaxValues(0, UnitHealthMax(UNIT))
-        health:SetValue(UnitHealth(UNIT))
+        local u = unit()
+        health:SetMinMaxValues(0, UnitHealthMax(u))
+        health:SetValue(UnitHealth(u))
     end)
-    local updateShield = guarded("player shield bar", function()
-        local max = UnitHealthMax(UNIT)
+    local updatePrediction = guarded("player shield bar", function()
+        local u = unit()
+        local max = UnitHealthMax(u)
         shield:SetMinMaxValues(0, max)
-        shield:SetValue(UnitGetTotalAbsorbs(UNIT))
+        shield:SetValue(UnitGetTotalAbsorbs(u))
         if not calculator then return end
-        -- as wide as the health bar, so the same scale: value / max of it
-        after:SetSize(healthRect:GetWidth(), healthRect:GetHeight() - 2 * SHIELD_INSET)
-        UnitGetDetailedHealPrediction(UNIT, nil, calculator)
+        local width, height = healthRect:GetWidth(), healthRect:GetHeight()
+        UnitGetDetailedHealPrediction(u, "player", calculator)
+        -- incoming heals: after the health fill, mine then the others'
+        local _, mine, others = calculator:GetIncomingHeals()
+        for _, bar in ipairs({ myHeal, otherHeal }) do
+            bar:SetSize(width, height)
+            bar:SetMinMaxValues(0, max)
+        end
+        myHeal:SetValue(mine)
+        otherHeal:SetValue(others)
+        -- heal absorbs: over the end of the health fill, leftwards
+        healAbsorb:SetSize(width, height)
+        healAbsorb:SetMinMaxValues(0, max)
+        healAbsorb:SetValue((calculator:GetHealAbsorbs()))
+        -- the shield: as wide as the health bar, so the same scale
+        after:SetSize(width, height - 2 * SHIELD_INSET)
         local amount, clamped = calculator:GetDamageAbsorbs()
         after:SetMinMaxValues(0, max)
         after:SetValue(amount)
@@ -233,63 +338,127 @@ local function build()
         shield:SetAlphaFromBoolean(clamped, 1, 0)
     end)
     local updateHealthNumbers = guarded("player health numbers", function()
-        setPercent(healthNumbers.left, healthPercent() or percentOf(nil, UnitHealth(UNIT), UnitHealthMax(UNIT)))
-        healthNumbers.right:SetText(short(UnitHealth(UNIT)))
+        local u = unit()
+        local shown = cvar("statusText") == "1" or hover.health
+        if not shown then return writeNumbers(healthNumbers, false) end
+        writeNumbers(healthNumbers, true, {
+            current = UnitHealth(u), max = UnitHealthMax(u), withPercent = true,
+            percent = healthPercent(u) or percentOf(nil, UnitHealth(u), UnitHealthMax(u)),
+        })
     end)
     local updatePower = guarded("player power bar", function()
-        local powerType = powerKind()
-        power:SetMinMaxValues(0, UnitPowerMax(UNIT, powerType))
-        power:SetValue(UnitPower(UNIT, powerType))
+        local u = unit()
+        local powerType = powerKind(u)
+        power:SetMinMaxValues(0, UnitPowerMax(u, powerType))
+        power:SetValue(UnitPower(u, powerType))
     end)
     local updatePowerNumbers = guarded("player power numbers", function()
-        local powerType, isMana = powerKind()
-        if isMana then
-            setPercent(powerNumbers.left, powerPercent(powerType) or percentOf(nil, UnitPower(UNIT, powerType), UnitPowerMax(UNIT, powerType)))
-        else
-            powerNumbers.left:SetText("")
+        local u = unit()
+        local powerType, isMana = powerKind(u)
+        local shown = cvar("statusText") == "1" or hover.power
+        if not shown then return writeNumbers(powerNumbers, false) end
+        local current, max = UnitPower(u, powerType), UnitPowerMax(u, powerType)
+        writeNumbers(powerNumbers, true, {
+            current = current, max = max, withPercent = isMana,
+            percent = powerPercent(u, powerType) or percentOf(nil, current, max),
+        })
+    end)
+    -- The power cost of the spell being cast, over the end of the power
+    -- fill (Blizzard takes it off the fill and shows it in its own colour:
+    -- the same picture). The cost is only looked up for a spell that is
+    -- plain to us; a spell that isn't counts as no cost.
+    local updateCost = guarded("player power cost", function()
+        local u = unit()
+        local powerType = powerKind(u)
+        local amount = 0
+        local _, _, _, _, _, _, _, _, spellID = UnitCastingInfo(u)
+        if spellID ~= nil and plain(spellID) and C_Spell and C_Spell.GetSpellPowerCost then
+            for _, info in pairs(C_Spell.GetSpellPowerCost(spellID) or {}) do
+                if info.type == powerType then amount = info.cost break end
+            end
         end
-        powerNumbers.right:SetText(short(UnitPower(UNIT, powerType)))
+        cost:SetSize(manaRect:GetWidth(), manaRect:GetHeight())
+        cost:SetMinMaxValues(0, UnitPowerMax(u, powerType))
+        cost:SetValue(amount)
     end)
     -- a new power type (shapeshift, vehicle) brings its own colour
     local updatePowerColor = guarded("player power colour", function()
-        local color = ns.powerColor(UNIT)
+        local color = ns.powerColor(unit())
         power:SetStatusBarColor(color[1], color[2], color[3])
     end)
     -- Blizzard shows and hides its power bar (no power, vehicle): ours follows.
     local followPower = guarded("player power bar visibility", function()
-        power:SetShown(manaRect:IsShown())
-        powerNumbers.left:SetShown(manaRect:IsShown())
+        local shown = manaRect:IsShown()
+        power:SetShown(shown)
+        cost:SetShown(shown)
+        powerNumbers.left:SetShown(shown)
+        powerNumbers.centre:SetShown(shown)
+        powerNumbers.right:SetShown(shown)
     end)
 
     local function allHealth()
-        updateHealth(); updateShield(); updateHealthNumbers()
+        updateHealth(); updatePrediction(); updateHealthNumbers()
     end
     local function allPower()
-        updatePowerColor(); updatePower(); updatePowerNumbers(); followPower()
+        updatePowerColor(); updatePower(); updateCost(); updatePowerNumbers(); followPower()
     end
+    local function everything() allHealth(); allPower() end
+    local function numbers() updateHealthNumbers(); updatePowerNumbers() end
 
     local handlers = {
         UNIT_HEALTH = allHealth,
         UNIT_MAXHEALTH = allHealth,
-        UNIT_ABSORB_AMOUNT_CHANGED = updateShield,
+        UNIT_ABSORB_AMOUNT_CHANGED = updatePrediction,
+        UNIT_HEAL_PREDICTION = updatePrediction,
+        UNIT_HEAL_ABSORB_AMOUNT_CHANGED = updatePrediction,
         UNIT_POWER_FREQUENT = function() updatePower(); updatePowerNumbers() end,
-        UNIT_MAXPOWER = function() updatePower(); updatePowerNumbers() end,
+        UNIT_MAXPOWER = function() updatePower(); updateCost(); updatePowerNumbers() end,
         UNIT_DISPLAYPOWER = allPower,
-        PLAYER_ENTERING_WORLD = function() allHealth(); allPower() end,
+        UNIT_SPELLCAST_START = updateCost,
+        UNIT_SPELLCAST_STOP = updateCost,
+        UNIT_SPELLCAST_FAILED = updateCost,
+        UNIT_SPELLCAST_SUCCEEDED = updateCost,
+        -- the dead player's power bar changes type, a vehicle brings its own
+        PLAYER_DEAD = allPower, PLAYER_ALIVE = allPower, PLAYER_UNGHOST = allPower,
+        PLAYER_GAINS_VEHICLE_DATA = everything, PLAYER_LOSES_VEHICLE_DATA = everything,
+        UNIT_ENTERED_VEHICLE = everything, UNIT_EXITED_VEHICLE = everything,
+        CVAR_UPDATE = numbers,
+        PLAYER_ENTERING_WORLD = everything,
     }
+    local plainEvents = { PLAYER_ENTERING_WORLD = true, PLAYER_DEAD = true, PLAYER_ALIVE = true,
+        PLAYER_UNGHOST = true, CVAR_UPDATE = true, UNIT_ENTERED_VEHICLE = true, UNIT_EXITED_VEHICLE = true }
     local events = CreateFrame("Frame", nil, container)
     for event in pairs(handlers) do
-        if event == "PLAYER_ENTERING_WORLD" then
+        if plainEvents[event] then
             events:RegisterEvent(event)
         else
-            events:RegisterUnitEvent(event, UNIT)
+            events:RegisterUnitEvent(event, "player", "vehicle")
         end
     end
     events:SetScript("OnEvent", function(_, event) handlers[event]() end)
     manaRect:HookScript("OnShow", followPower)
     manaRect:HookScript("OnHide", followPower)
-    allHealth()
-    allPower()
+    -- hover shows the numbers (Blizzard's bars take the mouse, ours don't)
+    local function track(rect, key, update)
+        rect:HookScript("OnEnter", function() hover[key] = true; update() end)
+        rect:HookScript("OnLeave", function() hover[key] = false; update() end)
+    end
+    track(healthRect, "health", updateHealthNumbers)
+    track(manaRect, "power", updatePowerNumbers)
+    -- Blizzard swaps the frame to the vehicle and back with these; the bars
+    -- follow once PlayerFrame.unit has changed.
+    for _, name in ipairs({ "PlayerFrame_ToVehicleArt", "PlayerFrame_ToPlayerArt" }) do
+        if _G[name] then hooksecurefunc(name, everything) end
+    end
+    -- The druid's alternate mana bar is Blizzard's own frame beside ours;
+    -- it gets the same texture and the mana tint.
+    local function styleAlternate()
+        local alternate = PlayerFrame.activeAlternatePowerBar
+        if alternate and ns.restyleBar then ns.restyleBar({ unit = "player", kind = "alternate", bar = alternate }) end
+    end
+    if _G.PlayerFrame_OnAlternatePowerBarEnabled then hooksecurefunc("PlayerFrame_OnAlternatePowerBarEnabled", styleAlternate) end
+    styleAlternate()
+    everything()
 end
 
 ns.atLogin(build)
