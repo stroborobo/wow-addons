@@ -172,8 +172,6 @@ Test commands run from the repo root in the dev shell (see Setup);
     keyboard focus) runs only from "Probe: gamepad check", asks you to press
     gamepad buttons for 3 seconds and then, out of combat, sets
     `GamePadEnable` to 0 and back to 1. Probes listed with `ns.menu` get such an entry.
-    "Probe: unit bars" logs what draws Glam's unit bars (fill, colour, every
-    region and child of the bars and their parents, Glam's own counters).
   - Client facts: assumptions about the client, measured once in the game
     with no work for the player (`src/Bo_Probe/ClientFacts.lua`, engine
     `Facts.lua`). A fact is measured once per client build: one whose saved
@@ -189,7 +187,7 @@ Test commands run from the repo root in the dev shell (see Setup);
     and prints what changed; `data/client-facts-read.md` holds facts that
     were read or remembered, by hand.
   - Test: `lua tools/probe-smoke.lua`,
-    `lua tools/probe-padcheck-smoke.lua`, `lua tools/probe-unitbars-smoke.lua`,
+    `lua tools/probe-padcheck-smoke.lua`,
     `lua tools/facts-smoke.lua`, `lua tools/test-client-facts.lua`
 - **Quartermaster**: class spell macros and consumable macros, kept current;
   home of the Bo's stuff minimap button (click: options, right click:
