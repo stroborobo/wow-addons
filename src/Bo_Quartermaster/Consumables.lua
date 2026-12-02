@@ -51,7 +51,7 @@
 local _, ns = ...
 
 local PREFIX = "|cff88ccffQuartermaster:|r "
-local issecret = issecretvalue or function() return false end
+local issecret = BoCore.isSecret
 local MAX_POTIONS = 3
 -- Only the question-mark icon lets #showtooltip show the item; any other
 -- icon stays fixed. When no item fits, the macro names one that is not in

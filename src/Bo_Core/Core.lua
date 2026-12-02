@@ -5,3 +5,10 @@
 -- One file per topic, listed in Bo_Core.toc; this one comes first and
 -- creates the global the others fill.
 BoCore = BoCore or {}
+
+-- Is this value secret (Forever hides combat data from addons as "secret
+-- values", which can't be compared, computed with or turned into text)? A
+-- client without the concept has none. The global is read at call time.
+function BoCore.isSecret(value)
+    return issecretvalue ~= nil and issecretvalue(value) or false
+end

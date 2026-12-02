@@ -157,6 +157,7 @@ end
 
 -- every file of the toc, in order, with one shared ns
 local function loadAddon()
+    assert(loadfile("src/Bo_Core/Core.lua"))("Bo_Core", {})
     local ns = {}
     for line in io.lines("src/Bo_Glam/Bo_Glam.toc") do
         local file = line:match("^(%S+%.lua)%s*$")
@@ -268,6 +269,22 @@ check("mage: two missing-buff cells", #cells, 2)
 check("mage: two containers", #containers, 2)
 check("mage: no shards", named("BoAurenShards"), nil)
 check("mage: no seal background", named("BoAurenSeal"), nil)
+
+-- The other classes with missing-buff data: how many places each gets
+local function placesFor(class, book)
+    setup({ class = class, book = book })
+    loadAddon()
+    login()
+    local n = 0
+    for _, f in ipairs(PlayerFrame.children) do if not f.name then n = n + 1 end end
+    return n
+end
+check("priest: Fortitude and Inner Fire", placesFor("PRIEST", spells({ "Power Word: Fortitude", 10938 }, { "Inner Fire", 10952 })), 2)
+check("druid: Mark of the Wild", placesFor("DRUID", spells({ "Mark of the Wild", 9885 })), 1)
+check("hunter: an aspect and the pet", placesFor("HUNTER", spells({ "Aspect of the Hawk", 25296 }, { "Call Pet", 883 })), 2)
+check("shaman: a weapon imbue check", placesFor("SHAMAN", spells({ "Rockbiter Weapon", 10399 })), 1)
+check("rogue: a poison check", placesFor("ROGUE", spells({ "Poisons", 2842 })), 1)
+check("priest without the spells: no places", placesFor("PRIEST", spells()), 0)
 
 -- Warrior: nothing to remind of, only the badge
 setup({ class = "WARRIOR", book = spells() })

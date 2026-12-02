@@ -50,7 +50,7 @@ local OUTLINES = {
 local DEFAULT_FONT, DEFAULT_OUTLINE = FONTS[1][1], "OUTLINE"
 
 local db, chatDB -- TeaDB (account: settings), TeaChatDB (character: saved chat)
-local issecret = issecretvalue or function() return false end
+local issecret = BoCore.isSecret
 
 -- Chat frames ---------------------------------------------------------------
 

@@ -3,10 +3,24 @@
 ## Title: Glam
 ## Notes: Blizzard's UI made up: the profession skill bars readable (bigger text, outline, shadow), a readable bag bar, buff displays that work in combat (Auren, English client only)
 ## Version: 0.1
+## Dependencies: Bo_Core
 ## SavedVariables: BoGlamDB
 ## Author: Bo
 ## X-License: ISC
 ## X-Website: https://github.com/stroborobo/wow-addons
 Glam.lua
+Professions.lua
 Bags.lua
+Spells.lua
+Widgets.lua
+Missing.lua
+Paladin.lua
+Priest.lua
+Druid.lua
+Mage.lua
+Warlock.lua
+Hunter.lua
+Shaman.lua
+Rogue.lua
+CreatureBadge.lua
 Auren.lua

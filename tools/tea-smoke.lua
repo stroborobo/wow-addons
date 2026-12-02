@@ -72,7 +72,7 @@ _G.CreateFrame = function()
 end
 local function fire(e, ...) teaFrame.fn(teaFrame, e, ...) end
 stubs.settings()
-_G.BoCore = {}
+assert(loadfile("src/Bo_Core/Core.lua"))("Bo_Core", {})
 assert(loadfile("src/Bo_Core/Settings.lua"))("Bo_Core", {})
 local errors = {}
 _G.geterrorhandler = function() return function(e) errors[#errors + 1] = e end end

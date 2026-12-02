@@ -17,6 +17,7 @@ _G.CreateFrame = function(...)
     return f
 end
 _G.CreateColor = function() return {} end
+_G.C_AddOns = { IsAddOnLoaded = function() return false end }
 _G.tContains = function(list, v)
     for _, x in ipairs(list) do if x == v then return true end end
     return false
@@ -40,8 +41,12 @@ local function knows(...)
     for _, spell in ipairs({ ... }) do book[#book + 1] = { name = spell[1], spellID = spell[2] } end
 end
 
+assert(loadfile("src/Bo_Core/Core.lua"))("Bo_Core", {})
 local ns = {}
-assert(loadfile("src/Bo_Glam/Auren.lua"))("Bo_Glam", ns)
+for line in io.lines("src/Bo_Glam/Bo_Glam.toc") do
+    local file = line:match("^(%S+%.lua)%s*$")
+    if file then assert(loadfile("src/Bo_Glam/" .. file))("Bo_Glam", ns) end
+end
 local test = ns.test
 
 local function has(ids, id)

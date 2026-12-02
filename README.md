@@ -46,7 +46,7 @@ Test commands run from the repo root in the dev shell (see Setup);
 - **Core**: shared code for the other addons: windows as UI panels
   (`BoCore.panel`), scroll lists for the controller (`BoCore.scrollList`),
   the Bo's stuff options page, item counts that stay readable on any icon
-  (`BoCore.countText`, used by Zap). Kept small: a bug here breaks every
+  (`BoCore.countText`, used by Zap), `BoCore.isSecret` (is a value a secret value). Kept small: a bug here breaks every
   addon on it.
   - Changes on its own: nothing.
   - Open: Options → AddOns → Bo's stuff → All addons: larger item counts,
@@ -101,14 +101,21 @@ Test commands run from the repo root in the dev shell (see Setup);
     changes the bar's alpha. Shows at login (no setting).
   - Open: the small arrow left of the backpack folds the small bags away,
     kept per account; Shift-drag on the arrow moves the bar.
-  - Needs: for Auren, the English client (it knows spells, zones and
+  - Needs: Core; for Auren, the English client (it knows spells, zones and
     creature types by name). A spell learned later gets its display after
     `/reload`; new ranks of known spells count at once.
   - Auren: other classes get missing-buff reminders, Warlocks soul shards
     under the portrait, every class a creature type badge on the target.
     Nothing keyed to the time left.
   - Test: `lua tools/glam-smoke.lua`, `lua tools/glam-bags-smoke.lua`,
-    `lua tools/auren-smoke.lua`
+    `lua tools/auren-smoke.lua`, `lua tools/glam-auren-smoke.lua`
+  - Files (`src/Bo_Glam`): `Glam.lua` is the base (font, portrait mask,
+    saved variables), `Professions.lua` and `Bags.lua` the readable bars,
+    `Widgets.lua` the building blocks of the combat displays, `Spells.lua`
+    and `Missing.lua` what every class shares, one file per class
+    (`Paladin.lua` holds everything Paladin: timer bars, seal background,
+    stance bar), `CreatureBadge.lua`, and `Auren.lua` starts them at login
+    (out of combat).
 - **Hush**: mutes the target change and target loss sounds.
   - Changes on its own: mutes those sound files, client-wide until logout,
     again on every target change, since other addons may unmute them.

@@ -7,7 +7,7 @@
 local _, ns = ...
 
 local SPELL, ENCHANTING, WAIT = 13262, 333, 2
-local secret = issecretvalue or function() return false end
+local secret = BoCore.isSecret
 
 local function enchantingRank()
     for i = 1, 5 do

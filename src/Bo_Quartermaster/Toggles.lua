@@ -41,7 +41,7 @@ for _, spell in ipairs(TOGGLES) do
     buttons[spell] = b
 end
 
-local issecret = issecretvalue or function() return false end
+local issecret = BoCore.isSecret
 
 -- true or false; nil while auras are secret
 local function hasBuff(spell)

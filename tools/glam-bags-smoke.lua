@@ -88,21 +88,23 @@ _G.C_Container = { GetContainerNumFreeSlots = function(b) return unpack(bags[b])
 
 local ns = {}
 check("normal bags only", (function()
+    assert(loadfile("src/Bo_Glam/Glam.lua"))("Bo_Glam", ns) -- the base: font, mask, saved table
     assert(loadfile("src/Bo_Glam/Bags.lua"))("Bo_Glam", ns)
     return ns.freeNormalSlots(C_Container.GetContainerNumFreeSlots, 4)
 end)(), 12)
 
--- the frame that starts the bar: the one waiting for the addon's load
-local starter
-for _, f in ipairs(created) do
-    if f.events.ADDON_LOADED then starter = f; break end
+-- the client's events go to every frame that asked for them
+local function fire(event, ...)
+    for _, f in ipairs({ unpack(created) }) do
+        if f.events[event] and f.scripts.OnEvent then f.scripts.OnEvent(f, event, ...) end
+    end
 end
 _G.BoGlamDB = nil
-starter.scripts.OnEvent(starter, "ADDON_LOADED", "Bo_Other")
+fire("ADDON_LOADED", "Bo_Other")
 check("another addon's load starts nothing", BoGlamDB, nil)
-starter.scripts.OnEvent(starter, "ADDON_LOADED", "Bo_Glam")
+fire("ADDON_LOADED", "Bo_Glam")
 check("saved table made", type(BoGlamDB), "table")
-starter.scripts.OnEvent(starter, "PLAYER_LOGIN")
+fire("PLAYER_LOGIN")
 
 check("backpack is big", MainMenuBarBackpackButton.scale, 1.25)
 check("count font makes up for the scale", math.floor(countText.font[2] * 1.25 + 0.5), 20)

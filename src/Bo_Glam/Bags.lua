@@ -16,7 +16,6 @@ ns = ns or {}
 
 local BIG, SMALL = 1.25, 0.6 -- scale of the backpack button and the others
 local GAP = 4
-local FONT = "Fonts\\FRIZQT__.TTF"
 local COUNT_SIZE = 20 -- points on screen; the button is scaled, the font made up for it
 local OVERHANG = 3 -- default position: this far past the right edge of Blizzard's bar
 
@@ -30,7 +29,6 @@ local OVERHANG = 3 -- default position: this far past the right edge of Blizzard
 -- the portraits).
 local RING, RING_HIGHLIGHT = "bag-main", "bag-main-highlight"
 local HIGHLIGHT_ALPHA = 0.6 -- Blizzard's 0.4 on a thin glow is faint; this glow covers the bag too, as on Retail
-local MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 
 -- Free slots of the normal bags: quivers, ammo pouches and profession bags
 -- (bag family not 0) hold only their own kind of item, so their free space
@@ -78,7 +76,7 @@ local function build()
     toggle:RegisterForDrag("LeftButton")
 
     local count = backpack:CreateFontString(nil, "OVERLAY", nil, 7)
-    count:SetFont(FONT, COUNT_SIZE / BIG, "THICKOUTLINE")
+    count:SetFont(ns.FONT, COUNT_SIZE / BIG, ns.OUTLINE)
     count:SetPoint("BOTTOM", backpack, "BOTTOM", 0, 6)
 
     -- Round: with the ring, Blizzard's own icon and square frame art go
@@ -92,7 +90,7 @@ local function build()
         ring:SetAtlas(RING)
     end
     local mask = backpack:CreateMaskTexture()
-    mask:SetTexture(MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    mask:SetTexture(ns.MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
     mask:SetPoint("TOPLEFT", backpack, "TOPLEFT", 2, -2)
     mask:SetPoint("BOTTOMRIGHT", backpack, "BOTTOMRIGHT", -3, 3)
     -- The hover and open-bag highlights are Blizzard's square border glow,
@@ -210,13 +208,8 @@ local function build()
 end
 
 local frame = CreateFrame("Frame")
-frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("PLAYER_LOGIN")
-frame:SetScript("OnEvent", function(self, event, addon)
-    if event == "ADDON_LOADED" then
-        if addon == "Bo_Glam" then BoGlamDB = BoGlamDB or {} end
-    else
-        self:UnregisterAllEvents()
-        build()
-    end
+frame:SetScript("OnEvent", function(self)
+    self:UnregisterAllEvents()
+    build()
 end)
