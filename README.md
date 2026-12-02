@@ -86,7 +86,7 @@ Test commands run from the repo root in the dev shell (see Setup);
   font, two points bigger, thick outline and shadow) and a readable bag bar:
   a round backpack button with the free slot count in a large font, the
   other bags as small buttons next to it. The health and mana numbers on the
-  player and target frames get the same font treatment as the skill bars.
+  player and target frames get the same font treatment as the skill bars, without the shadow.
   Also home of Auren: buff displays that work in combat (prototype), my TBC
   WeakAuras for the Paladin rebuilt for Forever, and missing-buff reminders
   for the other classes. In combat Forever hides aura data from addons, so

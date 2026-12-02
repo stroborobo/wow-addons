@@ -44,11 +44,18 @@ function ns.baseSize(text, fallback, objectFirst)
     return first() or second() or fallback
 end
 
--- Our font, outline and shadow on a font string, at this size.
-function ns.styleFont(text, size)
+-- Our font, outline and shadow on a font string, at this size. With
+-- { shadow = false } the shadow is cleared explicitly, so the one of
+-- Blizzard's font object doesn't stay.
+function ns.styleFont(text, size, options)
     text:SetFont(ns.FONT, size, ns.OUTLINE)
-    text:SetShadowColor(0, 0, 0, 1)
-    text:SetShadowOffset(1, -1)
+    if options and options.shadow == false then
+        text:SetShadowColor(0, 0, 0, 0)
+        text:SetShadowOffset(0, 0)
+    else
+        text:SetShadowColor(0, 0, 0, 1)
+        text:SetShadowOffset(1, -1)
+    end
 end
 
 function ns.healthBars()

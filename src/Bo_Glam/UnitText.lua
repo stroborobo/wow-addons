@@ -1,7 +1,7 @@
 -- The health and mana numbers on the player and target frames, readable the
 -- way Glam makes the profession bars: the standard font, two points bigger,
--- thick outline, shadow. The three font strings of each bar (centre, left,
--- right) are Blizzard's TextStatusBar texts; Blizzard only changes their
+-- thick outline, no shadow (it would cover the shield bar). The three font
+-- strings of each bar (centre, left, right) are Blizzard's TextStatusBar texts; Blizzard only changes their
 -- text, except that it sets a font object on the focus frame's, so that call
 -- is hooked to style them again. Text only, no keys written into Blizzard's
 -- tables.
@@ -17,7 +17,7 @@ local hooked = setmetatable({}, { __mode = "k" }) -- font strings we hooked
 -- GetFont of the string itself (secret there, see ns.baseSize); and a
 -- font string is styled again on every call, so there is nothing to compare.
 local function style(text)
-    ns.styleFont(text, ns.baseSize(text, FALLBACK_SIZE, true) + GROW)
+    ns.styleFont(text, ns.baseSize(text, FALLBACK_SIZE, true) + GROW, { shadow = false })
 end
 
 local function styleBar(bar)
