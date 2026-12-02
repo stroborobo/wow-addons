@@ -6,9 +6,9 @@
 -- left (3:1 wanted, a warning only).
 -- Usage: direnv exec . lua tools/test-bar-contrast.lua   (exit 0 ok, 1 failed)
 
--- The tints: HEALTH is UnitBars.lua's; MANA is Blizzard's PowerBarColor.MANA
--- (PowerBarColorUtil.lua), the bluest of the power colours.
-local TINTS = { health = { 0, 1, 0 }, mana = { 0, 0, 1 } }
+-- The tints are UnitBars.lua's HEALTH and MANA; the other power types use
+-- Blizzard's colours, which are brighter than mana blue.
+local TINTS = { health = { 0, 1, 0 }, mana = { 0.1, 0.8, 1 } }
 local NEEDED, WANTED = 4.5, 3
 
 local f = assert(io.open("src/Bo_Glam/media/Bar.tga", "rb"))
@@ -43,6 +43,9 @@ for _, name in ipairs({ "health", "mana" }) do
     local right = contrast(TINTS[name], width - quarter, width - 1)
     local left = contrast(TINTS[name], 0, quarter - 1)
     local ok = right >= NEEDED
+    local t = TINTS[name]
+    local function rgb(column) local g = gray(column, 8) return string.format("(%d,%d,%d)", t[1] * g + 0.5, t[2] * g + 0.5, t[3] * g + 0.5) end
+    io.write(string.format("     %s bar: left end %s, middle %s, right end %s\n", name, rgb(0), rgb(math.floor(width / 2)), rgb(width - 1)))
     io.write(string.format("%s %s right number %.1f:1 (needs %.1f), left %.1f:1 (wanted %.1f)%s\n",
         ok and "ok  " or "FAIL", name, right, NEEDED, left, WANTED, left < WANTED and "  WARNING: below wanted" or ""))
     failed = failed or not ok

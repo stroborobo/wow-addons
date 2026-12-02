@@ -11,16 +11,23 @@ local PATH = "Interface\\AddOns\\Bo_Glam\\media\\Bar.tga"
 local loads = true -- does the fake client find our file?
 
 local function statusBar()
-    local b = { texture = nil, r = 1, g = 1, b = 1, textureCalls = 0, colorCalls = 0 }
-    local fill = {}
-    function fill.GetTexture() return b.texture end
+    local b = { textureCalls = 0, colorCalls = 0 }
+    local fill = { texture = nil, atlas = nil, desaturated = false, r = 1, g = 1, b = 1 }
+    function fill:GetTexture() return self.texture end
+    function fill:GetAtlas() return self.atlas end
+    function fill:IsDesaturated() return self.desaturated end
+    function fill:GetVertexColor() return self.r, self.g, self.b end
+    function fill:SetAtlas(a) self.atlas, self.texture = a, 123456 end -- an atlas shows as a file id
+    function fill:SetTexture(t) self.atlas, self.texture = nil, t end
+    function fill:SetDesaturated(d) self.desaturated = d end
+    function fill:SetVertexColor(r, g, bl) self.r, self.g, self.b = r, g, bl end
     function b:SetStatusBarTexture(t)
         self.textureCalls = self.textureCalls + 1
-        if t == PATH and not loads then self.texture = nil else self.texture = t end
+        if t == PATH and not loads then fill.atlas, fill.texture = nil, nil else fill.atlas, fill.texture = nil, t end
     end
-    function b:SetStatusBarColor(r, g, bl) self.colorCalls = self.colorCalls + 1; self.r, self.g, self.b = r, g, bl end
-    function b:GetStatusBarColor() return self.r, self.g, self.b end
+    function b:SetStatusBarColor(r, g, bl) self.colorCalls = self.colorCalls + 1; fill.r, fill.g, fill.b = r, g, bl end
     function b:GetStatusBarTexture() return fill end
+    b.fill = fill
     return b
 end
 
@@ -63,44 +70,56 @@ local function load()
 end
 load()
 
-local function color(b) return table.concat({ b.r, b.g, b.b }, ",") end
-check("player health: our texture", playerHealth.texture, PATH)
+local function color(b) return table.concat({ b.fill.r, b.fill.g, b.fill.b }, ",") end
+check("player health: our texture", playerHealth.fill.texture, PATH)
 check("player health: green", color(playerHealth), "0,1,0")
-check("target health: our texture", targetHealth.texture, PATH)
+check("target health: our texture", targetHealth.fill.texture, PATH)
 check("target health: green", color(targetHealth), "0,1,0")
-check("player mana: our texture", playerMana.texture, PATH)
-check("player mana: Blizzard's mana colour", color(playerMana), "0,0,1")
-check("target mana: Blizzard's mana colour", color(targetMana), "0,0,1")
+check("player mana: our texture", playerMana.fill.texture, PATH)
+check("player mana: light blue", color(playerMana), "0.1,0.8,1")
+check("target mana: light blue", color(targetMana), "0.1,0.8,1")
 check("nothing reported", #handled + #printed, 0)
 
 -- Blizzard sets texture or colour again: ours comes back
 playerHealth:SetStatusBarColor(1, 1, 1)
 check("health colour reset: ours stays", color(playerHealth), "0,1,0")
 playerHealth:SetStatusBarTexture("UI-HUD-UnitFrame-Player-PortraitOn-Bar-Health")
-check("health texture reset: ours stays", playerHealth.texture, PATH)
+check("health texture reset: ours stays", playerHealth.fill.texture, PATH)
 
 -- only when it differs
-local textureCalls, colorCalls = playerHealth.textureCalls, playerHealth.colorCalls
+local textureCalls, colorCalls = playerHealth.fill.textureCalls, playerHealth.colorCalls
 playerHealth:SetStatusBarColor(0, 1, 0) -- Blizzard sets what we already have
-check("same colour: no texture call from us", playerHealth.textureCalls, textureCalls)
+check("same colour: no texture call from us", playerHealth.fill.textureCalls, textureCalls)
 check("same colour: only Blizzard's own colour call", playerHealth.colorCalls, colorCalls + 1)
 playerHealth:SetStatusBarTexture(PATH)
 check("same texture: no colour call from us", playerHealth.colorCalls, colorCalls + 1)
 playerHealth:SetStatusBarColor(1, 1, 1)
 check("a different colour is put back (one pass, no loop)", playerHealth.colorCalls - colorCalls, 3)
 
+-- Blizzard calls the texture itself: ours comes back
+playerHealth.fill:SetAtlas("UI-HUD-UnitFrame-Target-PortraitOn-Bar-Health")
+check("an atlas set on the texture: ours again", playerHealth.fill.texture, PATH)
+check("an atlas set on the texture: the atlas is gone", playerHealth.fill.atlas, nil)
+playerMana.fill:SetDesaturated(true)
+check("desaturated by Blizzard: colour again", playerMana.fill.desaturated, false)
+playerHealth.fill:SetVertexColor(0.6, 0.9, 0.3)
+check("a vertex colour set on the texture: ours again", color(playerHealth), "0,1,0")
+local calls = playerHealth.textureCalls
+playerHealth.fill:SetVertexColor(0, 1, 0)
+check("nothing to do when it is ours already", playerHealth.textureCalls, calls)
+
 -- the power type changes
 token = "RAGE"
 playerMana:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
 playerMana:SetStatusBarColor(1, 1, 1)
 check("mana bar on rage: red", color(playerMana), "1,0,0")
-check("mana bar on rage: still our texture", playerMana.texture, PATH)
+check("mana bar on rage: still our texture", playerMana.fill.texture, PATH)
 token = secret
 playerMana:SetStatusBarColor(1, 1, 1)
-check("a secret power token: mana colour, nothing compared", color(playerMana), "0,0,1")
+check("a secret power token: mana colour, nothing compared", color(playerMana), "0.1,0.8,1")
 token = "NO_SUCH_POWER"
 playerMana:SetStatusBarColor(1, 1, 1)
-check("an unknown power type: mana colour", color(playerMana), "0,0,1")
+check("an unknown power type: Blizzard has no colour for it, blue", color(playerMana), "0,0,1")
 check("still nothing reported", #handled + #printed, 0)
 
 -- a texture the client can't load: loud, once

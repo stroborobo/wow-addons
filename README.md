@@ -89,8 +89,9 @@ Test commands run from the repo root in the dev shell (see Setup);
   player and target frames get the same face two points bigger, a normal
   outline and no shadow. Their health and mana bars get a texture of
   our own (`media/Bar.tga`, drawn by `tools/make-bar-texture.py`), tinted:
-  health green, power bars in Blizzard's colour for their type; said in chat
-  if the file does not load.
+  health green, mana light blue, other power bars in Blizzard's colour for
+  their type; put back whenever Blizzard sets texture, colour or atlas on
+  them; said in chat if the file does not load.
   Also home of Auren: buff displays that work in combat (prototype), my TBC
   WeakAuras for the Paladin rebuilt for Forever, and missing-buff reminders
   for the other classes. In combat Forever hides aura data from addons, so
