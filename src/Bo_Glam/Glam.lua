@@ -23,10 +23,29 @@ function ns.healthBars()
     return main and main.HealthBarsContainer
 end
 
+-- Displays that are built once, out of combat: ns.atLogin(fn) runs fn at
+-- PLAYER_LOGIN, or at the end of the first fight when the login is in one.
+-- A failing fn says so in chat and does not stop the others.
+local startups = {}
+function ns.atLogin(fn) startups[#startups + 1] = fn end
+
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("ADDON_LOADED")
-frame:SetScript("OnEvent", function(self, _, addon)
-    if addon ~= "Bo_Glam" then return end
-    BoGlamDB = BoGlamDB or {}
+frame:RegisterEvent("PLAYER_LOGIN")
+frame:SetScript("OnEvent", function(self, event, addon)
+    if event == "ADDON_LOADED" then
+        if addon ~= "Bo_Glam" then return end
+        BoGlamDB = BoGlamDB or {}
+        self:UnregisterEvent("ADDON_LOADED")
+        return
+    end
+    if InCombatLockdown() then
+        self:RegisterEvent("PLAYER_REGEN_ENABLED")
+        return
+    end
     self:UnregisterAllEvents()
+    for _, fn in ipairs(startups) do
+        local ok, err = pcall(fn)
+        if not ok then print("|cff88ccffGlam:|r |cffff6666failed|r: " .. tostring(err)) end
+    end
 end)

@@ -24,6 +24,7 @@ local function fake(name)
     function f:SetScript(n, fn) self.scripts[n] = fn end
     function f:RegisterEvent(e) self.events[e] = true end
     function f:UnregisterAllEvents() self.events = {} end
+    function f:UnregisterEvent(e) self.events[e] = nil end
     function f:CreateFontString() return fake("count") end
     function f:CreateTexture() return fake("tex") end
     function f:CreateMaskTexture() local m = fake("mask"); self.mask = m; return m end

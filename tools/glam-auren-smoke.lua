@@ -53,9 +53,18 @@ local function new(kind, name, parent, template)
     function f:UnregisterAllEvents() self.events = {} end
     function f:UnregisterEvent(e) self.events[e] = nil end
     function f:GetStatusBarTexture() self.fill = self.fill or new("Texture"); return self.fill end
+    function f:SetStatusBarTexture(t) self.statusTexture = t; self.fill = self.fill or new("Texture") end
+    function f:SetReverseFill(r) self.reverse = r end
+    function f:SetMinMaxValues(a, b) self.min, self.max = a, b end
+    function f:SetValue(v) self.value = v end
     function f:SetDurationBar(bar) self.durationBar = bar end
     function f:SetApplicationBar(bar, opts) self.applicationBar, self.applicationMax = bar, opts and opts.maxApplications end
-    function f:CreateTexture() return new("Texture", nil, self) end
+    function f:CreateTexture()
+        local t = new("Texture", nil, self)
+        self.textures = self.textures or {}
+        self.textures[#self.textures + 1] = t
+        return t
+    end
     function f:CreateMaskTexture() return new("Mask", nil, self) end
     function f:CreateFontString() return new("FontString", nil, self) end
     function f:GetChildren() return unpack(self.children) end
@@ -108,7 +117,7 @@ local world
 local function setup(opts)
     world = opts
     install()
-    for _, name in ipairs({ "BoAurenTracked", "BoAurenSeal", "BoAurenShards", "BoAurenCreature", "BoGlamBags" }) do
+    for _, name in ipairs({ "BoAurenTracked", "BoAurenSeal", "BoAurenShards", "BoAurenCreature", "BoGlamBags", "BoGlamAbsorb" }) do
         _G[name] = nil
     end
     _G.BoGlamDB = nil
@@ -146,6 +155,9 @@ local function setup(opts)
     _G.GetRealZoneText = function() return "Elwynn Forest" end
     _G.UnitExists = function() return world.target or false end
     _G.UnitIsDead = function() return false end
+    _G.UnitGetTotalAbsorbs = function() return 0 end
+    _G.UnitHealthMax = function() return 1000 end
+    _G.GetFileIDFromPath = nil
     _G.UnitCreatureType = function() return world.creature end
     _G.RegisterStateDriver = function(frame, state, rule) world.driver = { frame = frame, state = state, rule = rule } end
     _G.C_SpellBook = {
@@ -290,9 +302,46 @@ check("priest without the spells: no places", placesFor("PRIEST", spells()), 0)
 setup({ class = "WARRIOR", book = spells() })
 loadAddon()
 login()
-check("warrior: nothing on the PlayerFrame", #PlayerFrame.children, 0)
+check("warrior: no reminders on the PlayerFrame", count(PlayerFrame.children, function(f) return f.name ~= "BoGlamAbsorb" end), 0)
 check("warrior: no containers", #containers, 0)
 check("warrior: creature badge", named("BoAurenCreature") ~= nil, true)
+
+-- The shield bar: reverse fill over the health bar, secret values only
+-- handed through, a plain fill if the client lacks Blizzard's texture
+local secretAbsorb = setmetatable({}, { __tostring = function() error("secret") end })
+setup({ class = "WARRIOR", book = spells() })
+_G.issecretvalue = function(v) return v == secretAbsorb end
+_G.UnitGetTotalAbsorbs = function() return secretAbsorb end
+loadAddon()
+login()
+local shield = named("BoGlamAbsorb")
+check("shield: bar exists on the PlayerFrame", shield and shield.parent, PlayerFrame)
+check("shield: covers the health bars", shield.allPoints, _G.bars)
+check("shield: fills from the right", shield.reverse, true)
+check("shield: Blizzard's shield texture", shield.statusTexture, "Interface\\RaidFrame\\Shield-Fill")
+check("shield: tiled pattern on top of the fill", shield.textures and shield.textures[1].texture, "Interface\\RaidFrame\\Shield-Overlay")
+check("shield: range is the max health", shield.max, 1000)
+check("shield: the secret value goes to the bar as it is", shield.value, secretAbsorb)
+check("shield: no mouse", shield.mouse ~= true, true)
+local watcher = shield.children[1]
+check("shield: follows absorb changes of the player", watcher.events.UNIT_ABSORB_AMOUNT_CHANGED, "player")
+check("shield: follows max health changes of the player", watcher.events.UNIT_MAXHEALTH, "player")
+_G.UnitHealthMax = function() return 1200 end
+fire("UNIT_MAXHEALTH", "player")
+check("shield: a new max reaches the bar", shield.max, 1200)
+
+setup({ class = "WARRIOR", book = spells() })
+_G.GetFileIDFromPath = function() return nil end
+loadAddon()
+login()
+shield = named("BoGlamAbsorb")
+check("shield: without Blizzard's texture a plain fill", shield.statusTexture, "Interface\\Buttons\\WHITE8X8")
+
+setup({ class = "WARRIOR", book = spells() })
+_G.UnitGetTotalAbsorbs = nil
+loadAddon()
+login()
+check("shield: no absorb function, no bar", named("BoGlamAbsorb"), nil)
 
 -- Combat at login: nothing is built until combat ends, and then only once
 setup({ class = "PALADIN", combat = true, book = spells({ "Righteous Fury", 25780 }) })

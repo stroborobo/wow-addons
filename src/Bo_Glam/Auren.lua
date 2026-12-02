@@ -25,28 +25,20 @@ end
 
 local function build()
     run("creature badge", ns.creatureBadge) -- every class
-    local def = ns.classes[select(2, UnitClass("player"))]
+    local class = select(2, UnitClass("player"))
+    local def = ns.classes[class]
     if not def then return end
     if def.own then
         def.own(run)
         return
     end
     if def.missing then
-        run("missing buffs", function() ns.missingBuffs(ns.classMissing(select(2, UnitClass("player")))) end)
+        run("missing buffs", function() ns.missingBuffs(ns.classMissing(class)) end)
     end
     if def.extras then def.extras(run) end
 end
 
-local frame = CreateFrame("Frame")
-frame:RegisterEvent("PLAYER_LOGIN")
-frame:SetScript("OnEvent", function(self)
-    if InCombatLockdown() then
-        self:RegisterEvent("PLAYER_REGEN_ENABLED")
-        return
-    end
-    self:UnregisterAllEvents()
-    build()
-end)
+ns.atLogin(build)
 
 -- the pure parts, for tools/auren-smoke.lua
 ns.test = { classMissing = ns.classMissing, noEnchant = ns.noEnchant, whenTrue = ns.whenTrue,

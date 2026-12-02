@@ -24,3 +24,4 @@ Shaman.lua
 Rogue.lua
 CreatureBadge.lua
 Auren.lua
+Absorb.lua

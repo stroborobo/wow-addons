@@ -99,6 +99,11 @@ Test commands run from the repo root in the dev shell (see Setup);
     bar and a creature type badge on the target frame. The Paladin's stance
     bar (his auras) shows only while no aura is on, also in combat; it only
     changes the bar's alpha. Shows at login (no setting).
+    A shield bar (`Absorb.lua`) lies over the player frame's health bar and
+    fills from its right end leftwards, so the size of a shield shows while
+    health is full; Blizzard's shield texture, a plain light blue (said in
+    chat) if the client lacks it. The values are secret and only handed to
+    the bar.
   - Open: the small arrow left of the backpack folds the small bags away,
     kept per account; Shift-drag on the arrow moves the bar.
   - Needs: Core; for Auren, the English client (it knows spells, zones and
@@ -111,7 +116,7 @@ Test commands run from the repo root in the dev shell (see Setup);
     `lua tools/auren-smoke.lua`, `lua tools/glam-auren-smoke.lua`
   - Files (`src/Bo_Glam`): `Glam.lua` is the base (font, portrait mask,
     saved variables), `Professions.lua` and `Bags.lua` the readable bars,
-    `Widgets.lua` the building blocks of the combat displays, `Spells.lua`
+    `Widgets.lua` the building blocks of the combat displays, `Absorb.lua`, `Spells.lua`
     and `Missing.lua` what every class shares, one file per class
     (`Paladin.lua` holds everything Paladin: timer bars, seal background,
     stance bar), `CreatureBadge.lua`, and `Auren.lua` starts them at login
@@ -155,12 +160,7 @@ Test commands run from the repo root in the dev shell (see Setup);
     raw and mapped gamepad state, the frames that take gamepad buttons,
     keyboard focus) runs only from "Probe: gamepad check", asks you to press
     gamepad buttons for 3 seconds and then, out of combat, sets
-    `GamePadEnable` to 0 and back to 1.
-    `absorb` (are shields absorbs on the player, and does a hidden
-    StatusBar accept the values in combat?) logs on
-    `UNIT_ABSORB_AMOUNT_CHANGED` and on entering and leaving combat, the
-    newest 40 lines, and once from "Probe: absorb check". Probes listed
-    with `ns.menu` get such an entry.
+    `GamePadEnable` to 0 and back to 1. Probes listed with `ns.menu` get such an entry.
   - Client facts: assumptions about the client, measured once in the game
     with no work for the player (`src/Bo_Probe/ClientFacts.lua`, engine
     `Facts.lua`). A fact is measured once per client build: one whose saved
@@ -177,7 +177,6 @@ Test commands run from the repo root in the dev shell (see Setup);
     were read or remembered, by hand.
   - Test: `lua tools/probe-smoke.lua`,
     `lua tools/probe-padcheck-smoke.lua`,
-    `lua tools/probe-absorb-smoke.lua`,
     `lua tools/facts-smoke.lua`, `lua tools/test-client-facts.lua`
 - **Quartermaster**: class spell macros and consumable macros, kept current;
   home of the Bo's stuff minimap button (click: options, right click:
