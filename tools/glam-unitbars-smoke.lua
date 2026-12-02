@@ -1,5 +1,5 @@
--- Glam's unit bars against fake status bars: our own texture on the player
--- and target health and mana bars, health tinted green, power bars in
+-- Glam's unit bars against fake status bars: our own texture on the target
+-- health and mana bars (the player's are PlayerBars.lua's, left alone here), health tinted green, power bars in
 -- Blizzard's colour for their type, all put back after Blizzard sets texture
 -- or colour (and only then), and a loud report if the texture doesn't load.
 -- Also checks the committed texture file against its generator's rules.
@@ -73,55 +73,53 @@ load()
 local HEALTH = table.concat({ 0, 156 / 255, 0 }, ",")
 local MANA = table.concat({ 0.06, 0.47, 1 }, ",")
 local function color(b) return table.concat({ b.fill.r, b.fill.g, b.fill.b }, ",") end
-check("player health: our texture", playerHealth.fill.texture, PATH)
-check("player health: green", color(playerHealth), HEALTH)
+check("player health: not ours to touch (PlayerBars.lua draws its own)", playerHealth.fill.texture, nil)
+check("player mana: not ours to touch", playerMana.fill.texture, nil)
 check("target health: our texture", targetHealth.fill.texture, PATH)
 check("target health: green", color(targetHealth), HEALTH)
-check("player mana: our texture", playerMana.fill.texture, PATH)
-check("player mana: light blue", color(playerMana), MANA)
 check("target mana: light blue", color(targetMana), MANA)
 check("nothing reported", #handled + #printed, 0)
 
 -- Blizzard sets texture or colour again: ours comes back
-playerHealth:SetStatusBarColor(1, 1, 1)
-check("health colour reset: ours stays", color(playerHealth), HEALTH)
-playerHealth:SetStatusBarTexture("UI-HUD-UnitFrame-Player-PortraitOn-Bar-Health")
-check("health texture reset: ours stays", playerHealth.fill.texture, PATH)
+targetHealth:SetStatusBarColor(1, 1, 1)
+check("health colour reset: ours stays", color(targetHealth), HEALTH)
+targetHealth:SetStatusBarTexture("UI-HUD-UnitFrame-Player-PortraitOn-Bar-Health")
+check("health texture reset: ours stays", targetHealth.fill.texture, PATH)
 
 -- only when it differs
-local textureCalls, colorCalls = playerHealth.fill.textureCalls, playerHealth.colorCalls
-playerHealth:SetStatusBarColor(0, 156 / 255, 0) -- Blizzard sets what we already have
-check("same colour: no texture call from us", playerHealth.fill.textureCalls, textureCalls)
-check("same colour: only Blizzard's own colour call", playerHealth.colorCalls, colorCalls + 1)
-playerHealth:SetStatusBarTexture(PATH)
-check("same texture: no colour call from us", playerHealth.colorCalls, colorCalls + 1)
-playerHealth:SetStatusBarColor(1, 1, 1)
-check("a different colour is put back (one pass, no loop)", playerHealth.colorCalls - colorCalls, 3)
+local textureCalls, colorCalls = targetHealth.fill.textureCalls, targetHealth.colorCalls
+targetHealth:SetStatusBarColor(0, 156 / 255, 0) -- Blizzard sets what we already have
+check("same colour: no texture call from us", targetHealth.fill.textureCalls, textureCalls)
+check("same colour: only Blizzard's own colour call", targetHealth.colorCalls, colorCalls + 1)
+targetHealth:SetStatusBarTexture(PATH)
+check("same texture: no colour call from us", targetHealth.colorCalls, colorCalls + 1)
+targetHealth:SetStatusBarColor(1, 1, 1)
+check("a different colour is put back (one pass, no loop)", targetHealth.colorCalls - colorCalls, 3)
 
 -- Blizzard calls the texture itself: ours comes back
-playerHealth.fill:SetAtlas("UI-HUD-UnitFrame-Target-PortraitOn-Bar-Health")
-check("an atlas set on the texture: ours again", playerHealth.fill.texture, PATH)
-check("an atlas set on the texture: the atlas is gone", playerHealth.fill.atlas, nil)
-playerMana.fill:SetDesaturated(true)
-check("desaturated by Blizzard: colour again", playerMana.fill.desaturated, false)
-playerHealth.fill:SetVertexColor(0.6, 0.9, 0.3)
-check("a vertex colour set on the texture: ours again", color(playerHealth), HEALTH)
-local calls = playerHealth.textureCalls
-playerHealth.fill:SetVertexColor(0, 156 / 255, 0)
-check("nothing to do when it is ours already", playerHealth.textureCalls, calls)
+targetHealth.fill:SetAtlas("UI-HUD-UnitFrame-Target-PortraitOn-Bar-Health")
+check("an atlas set on the texture: ours again", targetHealth.fill.texture, PATH)
+check("an atlas set on the texture: the atlas is gone", targetHealth.fill.atlas, nil)
+targetMana.fill:SetDesaturated(true)
+check("desaturated by Blizzard: colour again", targetMana.fill.desaturated, false)
+targetHealth.fill:SetVertexColor(0.6, 0.9, 0.3)
+check("a vertex colour set on the texture: ours again", color(targetHealth), HEALTH)
+local calls = targetHealth.textureCalls
+targetHealth.fill:SetVertexColor(0, 156 / 255, 0)
+check("nothing to do when it is ours already", targetHealth.textureCalls, calls)
 
 -- the power type changes
 token = "RAGE"
-playerMana:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
-playerMana:SetStatusBarColor(1, 1, 1)
-check("mana bar on rage: red", color(playerMana), "1,0,0")
-check("mana bar on rage: still our texture", playerMana.fill.texture, PATH)
+targetMana:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+targetMana:SetStatusBarColor(1, 1, 1)
+check("mana bar on rage: red", color(targetMana), "1,0,0")
+check("mana bar on rage: still our texture", targetMana.fill.texture, PATH)
 token = secret
-playerMana:SetStatusBarColor(1, 1, 1)
-check("a secret power token: mana colour, nothing compared", color(playerMana), MANA)
+targetMana:SetStatusBarColor(1, 1, 1)
+check("a secret power token: mana colour, nothing compared", color(targetMana), MANA)
 token = "NO_SUCH_POWER"
-playerMana:SetStatusBarColor(1, 1, 1)
-check("an unknown power type: Blizzard has no colour for it, blue", color(playerMana), "0,0,1")
+targetMana:SetStatusBarColor(1, 1, 1)
+check("an unknown power type: Blizzard has no colour for it, blue", color(targetMana), "0,0,1")
 check("still nothing reported", #handled + #printed, 0)
 
 -- a texture the client can't load: loud, once
@@ -165,10 +163,6 @@ do
     check("Shield.tga: white", b1 + g1 + r1, 765)
     check("Shield.tga: nearly opaque at the edges", alphaEdge >= 0.85 * 255 and alphaOtherEdge >= 0.85 * 255, true)
     check("Shield.tga: see-through in the middle", alphaMiddle <= 0.25 * 255, true)
-    -- the visible band: the middle 0.67 of the height (SHIELD_VISIBLE in the generator)
-    local half = (sh - 1) / 2
-    local _, _, _, alphaVisibleEdge = pixel(3, math.floor(half - 0.67 * half + 0.5))
-    check("Shield.tga: opaque at the edge of the visible band", alphaVisibleEdge >= 0.85 * 255, true)
     local _, _, _, farAlpha = pixel(sw - 1, 0)
     check("Shield.tga: the same along the bar", farAlpha, alphaEdge)
 end

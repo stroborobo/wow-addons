@@ -1,0 +1,311 @@
+-- Glam's own player bars against fake frames: the bars lie over Blizzard's
+-- rects with the same masks and take no mouse, Blizzard's fills and numbers
+-- are made invisible (alpha only), health, shield and power follow the unit
+-- events, and secret values (health, absorbs, percents, abbreviated numbers)
+-- only ever go to the bars and texts, never into a comparison or a
+-- concatenation. Also: a plain fallback for a texture that doesn't load, a
+-- computed percentage for a client without the percent functions, and one
+-- report (not one per event) for an update that fails.
+-- Usage: direnv exec . lua tools/glam-playerbars-smoke.lua   (exit 0 ok, 1 failed)
+local stubs = dofile("tools/stubs.lua")
+local check, finish = stubs.checker()
+
+local function secretValue(label)
+    return setmetatable({ label = label }, {
+        __eq = function() error("compared a secret") end, __lt = function() error("compared a secret") end,
+        __le = function() error("compared a secret") end, __add = function() error("computed a secret") end,
+        __div = function() error("computed a secret") end, __concat = function() error("joined a secret") end,
+        __tostring = function() error("printed a secret") end,
+    })
+end
+local secrets = {}
+local function secret(label) local s = secretValue(label); secrets[s] = true; return s end
+_G.issecretvalue = function(v) return secrets[v] == true end
+
+local created
+local missing = {} -- files the fake client can't load
+local function new(kind, name, parent)
+    local f = { kind = kind, name = name, parent = parent, shown = true, alpha = 1, level = 1,
+        points = {}, events = {}, scripts = {}, children = {}, masks = {}, textures = {} }
+    function f:SetPoint(...) self.points[#self.points + 1] = { ... } end
+    function f:ClearAllPoints() self.points = {} end
+    function f:SetAllPoints(o) self.allPoints = o end
+    function f:SetAlpha(a) self.alpha = a end
+    function f:Show() self.shown = true end
+    function f:Hide() self.shown = false end
+    function f:SetShown(s) self.shown = s and true or false end
+    function f:IsShown() return self.shown end
+    function f:SetFrameLevel(l) self.level = l end
+    function f:GetFrameLevel() return self.level end
+    function f:EnableMouse(m) self.mouse = m end
+    function f:SetScript(n, fn) self.scripts[n] = fn end
+    function f:HookScript(n, fn) self.hooks = self.hooks or {}; self.hooks[n] = fn end
+    function f:RegisterEvent(e) self.events[e] = true end
+    function f:RegisterUnitEvent(e, u) self.events[e] = u end
+    function f:UnregisterEvent(e) self.events[e] = nil end
+    function f:UnregisterAllEvents() self.events = {} end
+    function f:AddMaskTexture(m) self.masks[#self.masks + 1] = m end
+    function f:SetTexture(t) self.texture = t end
+    function f:GetTexture() return self.texture end
+    function f:SetStatusBarTexture(t)
+        self.statusTexture = t
+        self.fill = self.fill or new("Texture", nil, self)
+        if missing[t] then self.fill.texture = nil else self.fill.texture = t end
+    end
+    function f:GetStatusBarTexture() return self.fill end
+    function f:SetStatusBarColor(...) self.color = { ... } end
+    function f:SetReverseFill(r) self.reverse = r end
+    function f:SetMinMaxValues(a, b) self.min, self.max = a, b end
+    function f:SetValue(v) self.value = v end
+    function f:CreateTexture()
+        local t = new("Texture", nil, self)
+        self.textures[#self.textures + 1] = t
+        return t
+    end
+    function f:CreateFontString()
+        local t = new("FontString", nil, self)
+        self.children[#self.children + 1] = t
+        t.font = {}
+        function t:SetFont(...) self.font = { ... } end
+        function t:SetShadowColor() end
+        function t:SetShadowOffset() end
+        function t:SetTextColor(...) self.textColor = { ... } end
+        function t:SetText(v) self.text, self.format, self.args = v, nil, nil end
+        function t:SetFormattedText(fmt, ...) self.text, self.format, self.args = nil, fmt, { ... } end
+        return t
+    end
+    return f
+end
+
+local errors, reports
+local function install()
+    created, errors = {}, {}
+    _G.CreateFrame = function(kind, name, parent)
+        local f = new(kind, name, parent)
+        created[#created + 1] = f
+        if parent then parent.children[#parent.children + 1] = f end
+        if name then _G[name] = f end
+        return f
+    end
+    _G.geterrorhandler = function() return function(e) errors[#errors + 1] = e end end
+    reports = {}
+    _G.print = function(line) reports[#reports + 1] = line end
+end
+local function fire(event, ...)
+    for _, f in ipairs({ unpack(created) }) do
+        if f.events[event] and f.scripts.OnEvent then f.scripts.OnEvent(f, event, ...) end
+    end
+end
+
+-- the client's values, per test
+local W
+local function world()
+    return {
+        health = secret("health"), maxHealth = 1000, absorbs = secret("absorbs"),
+        healthPercent = secret("healthPercent"), power = secret("power"), maxPower = 100,
+        powerPercent = secret("powerPercent"), powerToken = "MANA", powerType = 0,
+        abbreviated = secret("abbreviated"),
+    }
+end
+
+local bars, manaArea
+local function setup()
+    install()
+    for _, n in ipairs({ "BoGlamHealth", "BoGlamShield", "BoGlamPower" }) do _G[n] = nil end
+    W = world()
+    bars = new("Frame", "HealthBarsContainer")
+    bars.HealthBar = new("StatusBar", "HealthBar", bars)
+    bars.HealthBarMask = new("Mask", "HealthBarMask", bars)
+    bars.HealthBar.TotalAbsorbBar = new("Frame", "TotalAbsorbBar", bars.HealthBar)
+    for _, key in ipairs({ "TextString", "LeftText", "RightText" }) do
+        bars.HealthBar[key] = new("FontString", key, bars)
+    end
+    manaArea = new("Frame", "ManaBarArea")
+    manaArea.ManaBar = new("StatusBar", "ManaBar", manaArea)
+    manaArea.ManaBar.ManaBarMask = new("Mask", "ManaBarMask", manaArea.ManaBar)
+    _G.PlayerFrame = new("Frame", "PlayerFrame")
+    PlayerFrame.PlayerFrameContent = { PlayerFrameContentMain = { HealthBarsContainer = bars, ManaBarArea = manaArea } }
+    _G.InCombatLockdown = function() return false end
+    _G.PowerBarColor = { MANA = { r = 0, g = 0, b = 1 }, RAGE = { r = 1, g = 0, b = 0 } }
+    _G.UnitPowerType = function() return W.powerType, W.powerToken end
+    _G.UnitHealth = function() return W.health end
+    _G.UnitHealthMax = function() return W.maxHealth end
+    _G.UnitGetTotalAbsorbs = function() return W.absorbs end
+    _G.UnitPower = function() return W.power end
+    _G.UnitPowerMax = function() return W.maxPower end
+    _G.CurveConstants = { ScaleTo100 = {} }
+    _G.UnitHealthPercent = function(unit, predicted, curve)
+        assert(unit == "player" and predicted == true and curve == CurveConstants.ScaleTo100)
+        return W.healthPercent
+    end
+    _G.UnitPowerPercent = function(unit, powerType, unmodified, curve)
+        assert(unit == "player" and powerType == W.powerType and unmodified == false and curve == CurveConstants.ScaleTo100)
+        return W.powerPercent
+    end
+    _G.AbbreviateLargeNumbers = function() return W.abbreviated end
+    _G.GetFileIDFromPath = nil
+    _G.hooksecurefunc = function() end
+end
+
+local function load()
+    assert(loadfile("src/Bo_Core/Core.lua"))("Bo_Core", {})
+    local ns = {}
+    for _, file in ipairs({ "Glam.lua", "PlayerBars.lua" }) do
+        assert(loadfile("src/Bo_Glam/" .. file))("Bo_Glam", ns)
+    end
+    fire("PLAYER_LOGIN")
+    return ns
+end
+local function color(bar) return table.concat(bar.color, ",") end
+
+setup()
+load()
+local health, shield, power = _G.BoGlamHealth, _G.BoGlamShield, _G.BoGlamPower
+check("health bar exists", health ~= nil, true)
+check("health bar: exactly over Blizzard's health bar", health.allPoints, bars.HealthBar)
+check("health bar: Blizzard's mask on the fill", health.fill.masks[1], bars.HealthBarMask)
+check("health bar: our texture", health.statusTexture, "Interface\\AddOns\\Bo_Glam\\media\\Bar.tga")
+check("health bar: green", color(health), table.concat({ 0, 156 / 255, 0 }, ","))
+check("health bar: no mouse, so clicks reach the secure frame", health.mouse, false)
+check("health bar: above Blizzard's", health.level > bars.HealthBar.level, true)
+check("power bar: exactly over Blizzard's power bar", power.allPoints, manaArea.ManaBar)
+check("power bar: Blizzard's mask on the fill", power.fill.masks[1], manaArea.ManaBar.ManaBarMask)
+check("power bar: light blue for mana", color(power), table.concat({ 0.06, 0.47, 1 }, ","))
+check("power bar: no mouse", power.mouse, false)
+check("shield: fills from the right", shield.reverse, true)
+check("shield: our fill", shield.statusTexture, "Interface\\AddOns\\Bo_Glam\\media\\Shield.tga")
+check("shield: tinted shield blue", color(shield), "0.7,0.85,1")
+check("shield: cut by the same mask", shield.fill.masks[1], bars.HealthBarMask)
+check("shield: tiled pattern on top", shield.textures[1].texture, "Interface\\RaidFrame\\Shield-Overlay")
+check("shield: pattern cut by the mask too", shield.textures[1].masks[1], bars.HealthBarMask)
+check("shield: above the health fill", shield.level > health.level, true)
+check("shield: inset from the top", shield.points[1][5], -3)
+check("shield: inset from the bottom", shield.points[2][5], 3)
+check("shield: no mouse", shield.mouse, false)
+
+check("Blizzard's health bar is invisible (with its absorb and prediction children)", bars.HealthBar.alpha, 0)
+check("Blizzard's power bar is invisible (with its text)", manaArea.ManaBar.alpha, 0)
+for _, key in ipairs({ "TextString", "LeftText", "RightText" }) do
+    check("Blizzard's health " .. key .. " is invisible", bars.HealthBar[key].alpha, 0)
+end
+check("the container itself stays visible (frame art, animated loss)", bars.alpha, 1)
+check("nothing was hidden", bars.HealthBar.shown and manaArea.ManaBar.shown, true)
+check("nothing reported at build", #errors + #reports, 0)
+
+-- values: secrets go through as they are
+check("health: max", health.max, 1000)
+check("health: the secret value goes to the bar", health.value, W.health)
+check("shield: max health as range", shield.max, 1000)
+check("shield: the secret absorb goes to the bar", shield.value, W.absorbs)
+check("power: range", power.max, 100)
+check("power: the secret value goes to the bar", power.value, W.power)
+local healthText = bars.children
+local function texts(bar)
+    for _, f in ipairs(created) do
+        if f.kind == "Frame" and f.parent == bar and f.children[1] and f.children[1].kind == "FontString" then
+            return { left = f.children[1], right = f.children[2], frame = f }
+        end
+    end
+end
+local hn, pn = texts(bars), texts(manaArea)
+check("health numbers: left is the percent", hn.left.format, "%.0f%%")
+check("health numbers: the secret percent goes in as it is", hn.left.args[1], W.healthPercent)
+check("health numbers: right is the abbreviated value", hn.right.text, W.abbreviated)
+check("health numbers: white", table.concat(hn.right.textColor, ","), "1,1,1")
+check("health numbers: our font, outline, size 12", table.concat(hn.right.font, ","), "Fonts\\FRIZQT__.TTF,12,OUTLINE")
+check("health numbers: above the shield", hn.frame.level > shield.level, true)
+check("health numbers: no mouse", hn.frame.mouse, false)
+check("mana numbers: percent on the left", pn.left.args[1], W.powerPercent)
+check("mana numbers: value on the right", pn.right.text, W.abbreviated)
+
+-- events
+local newHealth, newAbsorbs = secret("health2"), secret("absorbs2")
+W.health, W.absorbs, W.maxHealth = newHealth, newAbsorbs, 1200
+fire("UNIT_HEALTH", "player")
+check("UNIT_HEALTH: the value reaches the bar", health.value, newHealth)
+check("UNIT_HEALTH: the new max reaches the bar", health.max, 1200)
+W.absorbs = secret("absorbs3")
+fire("UNIT_ABSORB_AMOUNT_CHANGED", "player")
+check("UNIT_ABSORB_AMOUNT_CHANGED: the shield follows", shield.value, W.absorbs)
+W.maxHealth = 1500
+fire("UNIT_MAXHEALTH", "player")
+check("UNIT_MAXHEALTH: bar and shield get it", health.max == 1500 and shield.max == 1500, true)
+check("health events are for the player only", _G.BoGlamHealth.parent.children[#bars.children].events.UNIT_HEALTH, "player")
+W.power, W.maxPower = secret("power2"), 150
+fire("UNIT_POWER_FREQUENT", "player")
+check("UNIT_POWER_FREQUENT: the value reaches the bar", power.value, W.power)
+fire("UNIT_MAXPOWER", "player")
+check("UNIT_MAXPOWER: the new max reaches the bar", power.max, 150)
+fire("PLAYER_ENTERING_WORLD")
+check("PLAYER_ENTERING_WORLD: everything again", shield.max, 1500)
+
+-- another power type: Blizzard's colour, a value only
+W.powerToken, W.powerType = "RAGE", 1
+fire("UNIT_DISPLAYPOWER", "player")
+check("rage: Blizzard's colour", color(power), "1,0,0")
+check("rage: no percent on the left", pn.left.text, "")
+check("rage: the value on the right", pn.right.text, W.abbreviated)
+W.powerToken, W.powerType = "MANA", 0
+fire("UNIT_DISPLAYPOWER", "player")
+check("back to mana: ours again", color(power), table.concat({ 0.06, 0.47, 1 }, ","))
+check("back to mana: the percent returns", pn.left.format, "%.0f%%")
+
+-- Blizzard hides its power bar (no power, vehicle): ours follows
+manaArea.ManaBar:Hide()
+manaArea.ManaBar.hooks.OnHide()
+check("power bar hidden with Blizzard's", power.shown, false)
+manaArea.ManaBar:Show()
+manaArea.ManaBar.hooks.OnShow()
+check("power bar shown with Blizzard's", power.shown, true)
+
+check("secrets were never compared, computed or joined", #errors + #reports, 0)
+
+-- a client without the percent functions: computed from plain values
+setup()
+_G.UnitHealthPercent, _G.UnitPowerPercent = nil, nil
+W.health, W.power = 250, 40
+load()
+hn = texts(bars)
+check("no percent function, plain values: computed", hn.left.args[1], 25)
+check("no percent function, plain mana: computed", texts(manaArea).left.args[1], 40)
+setup()
+_G.UnitHealthPercent = nil
+load()
+check("no percent function, secret values: no percent, no error", texts(bars).left.text, "")
+check("no percent function: nothing reported", #errors + #reports, 0)
+
+-- Abbreviation missing: BreakUpLargeNumbers, then the value as it is
+setup()
+_G.AbbreviateLargeNumbers = nil
+_G.BreakUpLargeNumbers = function() return "broken up" end
+load()
+check("no AbbreviateLargeNumbers: BreakUpLargeNumbers", texts(bars).right.text, "broken up")
+
+-- our texture does not load: said so, plain fill in the same tint
+setup()
+missing["Interface\\AddOns\\Bo_Glam\\media\\Bar.tga"] = true
+load()
+missing = {}
+check("texture missing: plain fill for the health bar", _G.BoGlamHealth.statusTexture, "Interface\\Buttons\\WHITE8X8")
+check("texture missing: still green", color(_G.BoGlamHealth), table.concat({ 0, 156 / 255, 0 }, ","))
+check("texture missing: reported to the error handler (both bars)", #errors, 2)
+check("texture missing: and to chat", #reports, 2)
+
+-- an update that fails reports once, not on every event
+setup()
+load()
+_G.UnitHealth = function() error("no health") end
+for _ = 1, 5 do fire("UNIT_HEALTH", "player") end
+local healthFailures = 0
+for _, e in ipairs(errors) do if e:find("no health", 1, true) then healthFailures = healthFailures + 1 end end
+check("a failing health update: reported once per part, not per event", healthFailures, 2) -- the bar and the numbers
+check("a failing health update: the shield keeps working", _G.BoGlamShield.value, W.absorbs)
+
+-- missing frames: said so, no crash
+setup()
+manaArea.ManaBar = nil
+load()
+check("no Blizzard power bar: reported", #errors, 1)
+check("no Blizzard power bar: nothing built", _G.BoGlamHealth, nil)
+
+finish()

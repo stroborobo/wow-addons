@@ -1,4 +1,5 @@
--- The fill of the player and target health and mana bars: our own texture
+-- The fill of the target's health and mana bars (the player's are drawn by
+-- PlayerBars.lua): our own texture
 -- (media/Bar.tga, drawn by tools/make-bar-texture.py: grayscale, light on the
 -- left and dark on the right) tinted with a saturated colour, in the spirit
 -- of the TBC bars. Health is green, mana a light blue, other power bars
@@ -11,28 +12,11 @@
 -- values are read: only the unit's power type, which is plain text.
 local _, ns = ...
 
-local TEXTURE = "Interface\\AddOns\\Bo_Glam\\media\\Bar.tga"
--- The texture is as bright as it gets (gray 255 at the left) and a tint only
--- darkens it, so each tint is the brightness wanted at the left end.
-local HEALTH = { 0, 156 / 255, 0 } -- TBC green
--- Light blue like the TBC mana bars; Blizzard's mana blue (0, 0, 1) is too dark.
-local MANA = { 0.06, 0.47, 1 }
-local FALLBACK_POWER = { 0, 0, 1 }
+local TEXTURE = ns.BAR_TEXTURE
 local EPSILON = 0.001
 
--- The colour of the unit's power type: ours for mana, Blizzard's
--- (PowerBarColor) for the others.
-local function powerColor(unit)
-    local ok, _, token = pcall(UnitPowerType, unit)
-    if not (ok and type(token) == "string" and not BoCore.isSecret(token)) then return MANA end
-    if token == "MANA" then return MANA end
-    local info = PowerBarColor and PowerBarColor[token]
-    if info and type(info.r) == "number" then return { info.r, info.g, info.b } end
-    return FALLBACK_POWER
-end
-
 local function wanted(entry)
-    return entry.kind == "health" and HEALTH or powerColor(entry.unit)
+    return entry.kind == "health" and ns.HEALTH_TINT or ns.powerColor(entry.unit)
 end
 
 local function plain(value) return value ~= nil and not BoCore.isSecret(value) end

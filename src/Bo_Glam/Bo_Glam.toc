@@ -24,6 +24,6 @@ Shaman.lua
 Rogue.lua
 CreatureBadge.lua
 Auren.lua
-Absorb.lua
 UnitBars.lua
+PlayerBars.lua
 UnitText.lua

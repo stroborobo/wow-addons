@@ -135,7 +135,7 @@ local function hasId(set, id) return set and set[id] and true or false end
 local function setup(opts)
     world = opts
     install()
-    for _, name in ipairs({ "BoAurenTracked", "BoAurenSeal", "BoAurenShards", "BoAurenCreature", "BoGlamBags", "BoGlamAbsorb", "BoGlamAbsorbText" }) do
+    for _, name in ipairs({ "BoAurenTracked", "BoAurenSeal", "BoAurenShards", "BoAurenCreature", "BoGlamBags", "BoGlamHealth", "BoGlamShield", "BoGlamPower" }) do
         _G[name] = nil
     end
     _G.BoGlamDB = nil
@@ -143,7 +143,7 @@ local function setup(opts)
     -- the health numbers: font strings of the container, anchored to it
     bars.HealthBar = new("StatusBar", "HealthBar", bars)
     bars.HealthBarMask = new("Mask", "HealthBarMask", bars)
-    -- Blizzard's own shield display and the heal prediction on the health bar
+    -- Blizzard's own shield display, heal prediction and numbers on the health bar
     bars.HealthBar.TotalAbsorbBar = new("Frame", "TotalAbsorbBar", bars.HealthBar)
     bars.HealthBar.OverAbsorbGlow = new("Texture", "OverAbsorbGlow", bars.HealthBar)
     bars.HealthBar.MyHealPredictionBar = new("Frame", "MyHealPredictionBar", bars.HealthBar)
@@ -152,9 +152,12 @@ local function setup(opts)
         text:SetPoint("CENTER", bars, "CENTER", 0, 0)
         bars.HealthBar[key] = text
     end
+    local manaArea = new("Frame", "ManaBarArea")
+    manaArea.ManaBar = new("StatusBar", "ManaBar", manaArea)
+    manaArea.ManaBar.ManaBarMask = new("Mask", "ManaBarMask", manaArea.ManaBar)
     local portrait = new("Texture", "PlayerPortrait")
     _G.PlayerFrame = new("Frame", "PlayerFrame")
-    PlayerFrame.PlayerFrameContent = { PlayerFrameContentMain = { HealthBarsContainer = bars } }
+    PlayerFrame.PlayerFrameContent = { PlayerFrameContentMain = { HealthBarsContainer = bars, ManaBarArea = manaArea } }
     PlayerFrame.PlayerFrameContainer = { PlayerPortrait = portrait }
     _G.bars, _G.portrait = bars, portrait
     _G.TargetFrame = new("Frame", "TargetFrame")
@@ -192,6 +195,9 @@ local function setup(opts)
     _G.geterrorhandler = function() return function(e) errors[#errors + 1] = e end end
     _G.UnitGetTotalAbsorbs = function() return 0 end
     _G.UnitHealthMax = function() return 1000 end
+    _G.UnitHealth = function() return 800 end
+    _G.UnitPower = function() return 50 end
+    _G.UnitPowerMax = function() return 100 end
     _G.GetFileIDFromPath = nil
     _G.UnitCreatureType = function() return world.creature end
     _G.RegisterStateDriver = function(frame, state, rule) world.driver = { frame = frame, state = state, rule = rule } end
@@ -337,66 +343,17 @@ check("priest without the spells: no places", placesFor("PRIEST", spells()), 0)
 setup({ class = "WARRIOR", book = spells() })
 loadAddon()
 login()
-check("warrior: no reminders on the PlayerFrame", count(PlayerFrame.children, function(f) return f.name ~= "BoGlamAbsorb" end), 0)
+check("warrior: no reminders on the PlayerFrame", count(PlayerFrame.children, function() return true end), 0)
 check("warrior: no containers", #containers, 0)
 check("warrior: creature badge", named("BoAurenCreature") ~= nil, true)
 
--- The shield bar: reverse fill over the health bar, secret values only
--- handed through, a plain fill if the client lacks Blizzard's texture
-local secretAbsorb = setmetatable({}, { __tostring = function() error("secret") end })
+-- The player bars (PlayerBars.lua, tested in detail in glam-playerbars-smoke):
+-- built with the rest, nothing reached the error handler
 setup({ class = "WARRIOR", book = spells() })
-_G.issecretvalue = function(v) return v == secretAbsorb end
-_G.UnitGetTotalAbsorbs = function() return secretAbsorb end
 loadAddon()
 login()
-local shield = named("BoGlamAbsorb")
-check("shield: bar exists on the PlayerFrame", shield and shield.parent, PlayerFrame)
-check("shield: covers the health bar itself, not the container", shield.allPoints, _G.bars.HealthBar)
-check("shield: fill cut by the health bar's mask", shield.fill.masks and shield.fill.masks[1], _G.bars.HealthBarMask)
-check("shield: pattern cut by it too", shield.textures[1].masks and shield.textures[1].masks[1], _G.bars.HealthBarMask)
-check("shield: fills from the right", shield.reverse, true)
-check("shield: our own fill", shield.statusTexture, "Interface\\AddOns\\Bo_Glam\\media\\Shield.tga")
-check("shield: tinted shield blue", table.concat(shield.color, ","), "0.7,0.85,1")
-check("shield: tiled pattern on top of the fill", shield.textures and shield.textures[1].texture, "Interface\\RaidFrame\\Shield-Overlay")
-check("shield: the texture carries the alpha, the bar is opaque", shield.alpha, 1)
-local numbers = named("BoGlamAbsorbText")
-check("shield: the numbers have a frame of their own", numbers and numbers.parent, _G.bars)
-check("shield: that frame is above the shield", numbers.level > shield.level, true)
-for _, key in ipairs({ "TextString", "LeftText", "RightText" }) do
-    check("shield: " .. key .. " lifted onto it", _G.bars.HealthBar[key].parent, numbers)
-    check("shield: " .. key .. " anchored to the container", point(_G.bars.HealthBar[key])[2], _G.bars)
-end
-local anchors = {}
-for _, key in ipairs({ "TextString", "LeftText", "RightText" }) do
-    local p = point(_G.bars.HealthBar[key])
-    anchors[#anchors + 1] = table.concat({ p[1], p[3], p[4], p[5] }, ",")
-end
-check("shield: the numbers sit where Blizzard's XML puts them", table.concat(anchors, " "), "CENTER,CENTER,0,0 LEFT,LEFT,2,0 RIGHT,RIGHT,-2,0")
-check("Blizzard's own shield bar is invisible", _G.bars.HealthBar.TotalAbsorbBar.alpha, 0)
-check("Blizzard's over-shield glow is invisible", _G.bars.HealthBar.OverAbsorbGlow.alpha, 0)
-check("heal prediction is left alone", _G.bars.HealthBar.MyHealPredictionBar.alpha, 1)
-check("shield: nothing went to the error handler", #errors, 0)
-check("shield: range is the max health", shield.max, 1000)
-check("shield: the secret value goes to the bar as it is", shield.value, secretAbsorb)
-check("shield: no mouse", shield.mouse ~= true, true)
-local watcher = shield.children[1]
-check("shield: follows absorb changes of the player", watcher.events.UNIT_ABSORB_AMOUNT_CHANGED, "player")
-check("shield: follows max health changes of the player", watcher.events.UNIT_MAXHEALTH, "player")
-_G.UnitHealthMax = function() return 1200 end
-fire("UNIT_MAXHEALTH", "player")
-check("shield: a new max reaches the bar", shield.max, 1200)
-
-setup({ class = "WARRIOR", book = spells(), missing = { ["Interface\\AddOns\\Bo_Glam\\media\\Shield.tga"] = true } })
-loadAddon()
-login()
-shield = named("BoGlamAbsorb")
-check("shield: if our file does not load, a plain fill", shield.statusTexture, "Interface\\Buttons\\WHITE8X8")
-
-setup({ class = "WARRIOR", book = spells() })
-_G.UnitGetTotalAbsorbs = nil
-loadAddon()
-login()
-check("shield: no absorb function, no bar", named("BoGlamAbsorb"), nil)
+check("player bars: health, shield and power bars exist", named("BoGlamHealth") and named("BoGlamShield") and named("BoGlamPower") and true, true)
+check("player bars: nothing went to the error handler", #errors, 0)
 
 -- A caught error goes to the error handler too, so BugSack records it
 setup({ class = "WARRIOR", book = spells() })

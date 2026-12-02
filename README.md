@@ -85,9 +85,10 @@ Test commands run from the repo root in the dev shell (see Setup);
 - **Glam**: readable text on the profession skill bars (Blizzard's standard
   font, two points bigger, thick outline and shadow) and a readable bag bar:
   a round backpack button with the free slot count in a large font, the
-  other bags as small buttons next to it. The health and mana numbers on the
-  player and target frames get the same face two points bigger, a normal
-  outline and no shadow. Their health and mana bars get a texture of
+  other bags as small buttons next to it. The player frame's health and
+  power bars are drawn by Glam itself (`PlayerBars.lua`, see Changes); the
+  target frame's health and mana numbers get the standard font two points
+  bigger, a normal outline and no shadow, and its bars a texture of
   our own (`media/Bar.tga`, drawn by `tools/make-bar-texture.py`), tinted:
   health green, mana light blue, other power bars in Blizzard's colour for
   their type; put back whenever Blizzard sets texture, colour or atlas on
@@ -106,18 +107,25 @@ Test commands run from the repo root in the dev shell (see Setup);
     bar and a creature type badge on the target frame. The Paladin's stance
     bar (his auras) shows only while no aura is on, also in combat; it only
     changes the bar's alpha. Shows at login (no setting).
-    A shield bar (`Absorb.lua`) lies over the player frame's health bar and
-    fills from its right end leftwards, so the size of a shield shows while
-    health is full, cut by the health bar's own mask. The fill is our own
-    texture (`media/Shield.tga`, drawn by `tools/make-bar-texture.py`: see-through
-    in the middle, nearly opaque at the top and bottom edge of the part the
-    mask leaves visible, so the white
-    numbers stay readable) tinted shield blue, with Blizzard's tiled pattern on
-    top; a plain light blue (said in chat) if the file does not load. The
-    values are secret and only handed to the bar. Blizzard's own shield on the
-    player frame (its absorb bar and the glow at the right edge) is made
-    invisible with SetAlpha(0), so the shield does not show twice; the target
-    frame is untouched.
+    The player frame's health and power bars are Glam's own status bars
+    (`PlayerBars.lua`), exactly over Blizzard's with the same masks, taking no
+    mouse so clicks reach the frame. Health is `Bar.tga` tinted green, power
+    the same in light blue for mana and Blizzard's colour for the other types.
+    The shield is a bar over the health bar that fills from its right end
+    leftwards, so its size shows while health is full: `media/Shield.tga`
+    (see-through in the middle, nearly opaque at the top and bottom edge)
+    tinted shield blue, with Blizzard's tiled pattern on top; it is as tall
+    as the part of the health bar the mask leaves visible. The numbers are
+    ours too: percent on the left (mana only on the power bar), the
+    shortened current value on the right, white, outlined, above the shield.
+    Health, absorbs and power are secret values: they only go to the bars and
+    texts (percent from `UnitHealthPercent` / `UnitPowerPercent`, value
+    through `AbbreviateLargeNumbers`), never into a comparison. Blizzard's
+    fills with their absorb and heal prediction, its numbers and its power
+    bar are made invisible with SetAlpha(0), never hidden. Portrait, name,
+    frame art, clicks and menus stay Blizzard's. Anything that fails is said
+    in chat and goes to the error handler, once. The target frame's bars are
+    the ones `UnitBars.lua` restyles.
   - Open: the small arrow left of the backpack folds the small bags away,
     kept per account; Shift-drag on the arrow moves the bar.
   - Needs: Core; for Auren, the English client (it knows spells, zones and
@@ -129,12 +137,14 @@ Test commands run from the repo root in the dev shell (see Setup);
   - Test: `lua tools/glam-smoke.lua`, `lua tools/glam-bags-smoke.lua`,
     `lua tools/auren-smoke.lua`, `lua tools/glam-auren-smoke.lua`,
     `lua tools/glam-unittext-smoke.lua`, `lua tools/glam-unitbars-smoke.lua`,
+    `lua tools/glam-playerbars-smoke.lua`,
     `lua tools/test-bar-contrast.lua` (white numbers on the tinted bar texture
     reach the WCAG contrast the right-hand number needs)
   - Files (`src/Bo_Glam`): `Glam.lua` is the base (font, portrait mask,
     saved variables), `Professions.lua` and `Bags.lua` the readable bars,
-    `Widgets.lua` the building blocks of the combat displays, `Absorb.lua`, `UnitBars.lua` (bar texture and tint), `UnitText.lua` (the unit frame
-    numbers), `Spells.lua`
+    `Widgets.lua` the building blocks of the combat displays,
+    `PlayerBars.lua` (the player frame's own bars), `UnitBars.lua` (the target's
+    bar texture and tint), `UnitText.lua` (the target's numbers), `Spells.lua`
     and `Missing.lua` what every class shares, one file per class
     (`Paladin.lua` holds everything Paladin: timer bars, seal background,
     stance bar), `CreatureBadge.lua`, and `Auren.lua` starts them at login

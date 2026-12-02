@@ -59,17 +59,34 @@ function ns.styleFont(text, size, options)
     end
 end
 
--- The status bars of the player and target frames, found without writing
--- into Blizzard's tables: a list of { unit, kind = "health" | "mana", bar }.
+-- The bar texture and the tints of the unit bars (UnitBars.lua draws them on
+-- the target's bars, PlayerBars.lua on our own player bars). The texture is
+-- as bright as it gets (gray 255 at the left) and a tint only darkens it, so
+-- each tint is the brightness wanted at the left end.
+ns.BAR_TEXTURE = "Interface\\AddOns\\Bo_Glam\\media\\Bar.tga"
+ns.HEALTH_TINT = { 0, 156 / 255, 0 } -- TBC green
+-- Light blue like the TBC mana bars; Blizzard's mana blue (0, 0, 1) is too dark.
+ns.MANA_TINT = { 0.06, 0.47, 1 }
+
+-- The colour of the unit's power type: ours for mana, Blizzard's
+-- (PowerBarColor) for the others.
+function ns.powerColor(unit)
+    local ok, _, token = pcall(UnitPowerType, unit)
+    if not (ok and type(token) == "string" and not BoCore.isSecret(token)) then return ns.MANA_TINT end
+    if token == "MANA" then return ns.MANA_TINT end
+    local info = PowerBarColor and PowerBarColor[token]
+    if info and type(info.r) == "number" then return { info.r, info.g, info.b } end
+    return { 0, 0, 1 }
+end
+
+-- The status bars of the target frame, found without writing into Blizzard's
+-- tables: a list of { unit, kind = "health" | "mana", bar }. The player's own
+-- bars are drawn by PlayerBars.lua instead.
 function ns.unitBars()
     local list = {}
     local function add(unit, kind, bar)
         if bar then list[#list + 1] = { unit = unit, kind = kind, bar = bar } end
     end
-    local content = PlayerFrame and PlayerFrame.PlayerFrameContent
-    local main = content and content.PlayerFrameContentMain
-    add("player", "health", main and main.HealthBarsContainer and main.HealthBarsContainer.HealthBar)
-    add("player", "mana", main and main.ManaBarArea and main.ManaBarArea.ManaBar)
     local targetContent = TargetFrame and TargetFrame.TargetFrameContent
     local targetMain = targetContent and targetContent.TargetFrameContentMain
     add("target", "health", targetMain and targetMain.HealthBarsContainer and targetMain.HealthBarsContainer.HealthBar)

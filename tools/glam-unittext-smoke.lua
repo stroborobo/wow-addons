@@ -1,5 +1,5 @@
--- Glam's unit frame numbers against fake frames: the player's and the
--- target's health and mana texts get the standard font, two points bigger,
+-- Glam's unit frame numbers against fake frames: the target's health and
+-- mana texts (the player's are PlayerBars.lua's) get the standard font, two points bigger,
 -- outline and shadow, once, and again when Blizzard sets a font object.
 -- Usage: direnv exec . lua tools/glam-unittext-smoke.lua   (exit 0 ok, 1 failed)
 local stubs = dofile("tools/stubs.lua")
@@ -54,20 +54,19 @@ end
 fire("PLAYER_LOGIN")
 
 local function font(t) return table.concat(t.font, ",") end
-check("player health text", font(playerHealth.TextString), "Fonts\\FRIZQT__.TTF,12,OUTLINE")
-check("player health left text", playerHealth.LeftText.font[2], 12)
-check("player health right text", playerHealth.RightText.font[2], 12)
-check("player mana text", font(playerMana.TextString), "Fonts\\FRIZQT__.TTF,12,OUTLINE")
-check("target health text", targetHealth.TextString.font[2], 12)
+check("player health text: left to PlayerBars.lua", playerHealth.TextString.font[2], 10)
+check("player mana text: left to PlayerBars.lua", playerMana.TextString.font[2], 10)
+check("target health text", font(targetHealth.TextString), "Fonts\\FRIZQT__.TTF,12,OUTLINE")
+check("target health left text", targetHealth.LeftText.font[2], 12)
 check("target mana right text", targetMana.RightText.font[2], 12)
-check("no shadow: it would cover the shield", table.concat(playerMana.TextString.shadow, ","), "0,0,0,0")
-check("no shadow offset", table.concat(playerMana.TextString.offset, ","), "0,0")
+check("no shadow", table.concat(targetMana.TextString.shadow, ","), "0,0,0,0")
+check("no shadow offset", table.concat(targetMana.TextString.offset, ","), "0,0")
 
-playerHealth.TextString:SetFontObject()
-check("Blizzard sets a font object: styled again", font(playerHealth.TextString), "Fonts\\FRIZQT__.TTF,12,OUTLINE")
-local sets = playerHealth.TextString.sets
-playerHealth.TextString:SetFontObject()
-check("and every time", playerHealth.TextString.sets, sets + 1)
+targetHealth.TextString:SetFontObject()
+check("Blizzard sets a font object: styled again", font(targetHealth.TextString), "Fonts\\FRIZQT__.TTF,12,OUTLINE")
+local sets = targetHealth.TextString.sets
+targetHealth.TextString:SetFontObject()
+check("and every time", targetHealth.TextString.sets, sets + 1)
 
 -- Forever answers GetFont with secret values on these strings: nothing is
 -- compared, the size comes from the font object, and it still works
@@ -75,7 +74,7 @@ local secretBar = bar()
 for _, key in ipairs({ "TextString", "LeftText", "RightText" }) do
     secretBar[key].GetFont = function() return secret, secret, secret end
 end
-_G.PlayerFrame.PlayerFrameContent.PlayerFrameContentMain.HealthBarsContainer.HealthBar = secretBar
+_G.TargetFrame.TargetFrameContent.TargetFrameContentMain.HealthBarsContainer.HealthBar = secretBar
 local ns3 = {}
 for _, file in ipairs({ "Glam.lua", "UnitText.lua" }) do
     assert(loadfile("src/Bo_Glam/" .. file))("Bo_Glam", ns3)
