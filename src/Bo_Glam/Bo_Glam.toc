@@ -27,3 +27,4 @@ Auren.lua
 UnitBars.lua
 PlayerBars.lua
 UnitText.lua
+Tuning.lua

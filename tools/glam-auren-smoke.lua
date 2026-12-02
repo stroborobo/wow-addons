@@ -228,7 +228,9 @@ end
 
 -- every file of the toc, in order, with one shared ns
 local function loadAddon()
+    stubs.settings()
     assert(loadfile("src/Bo_Core/Core.lua"))("Bo_Core", {})
+    assert(loadfile("src/Bo_Core/Settings.lua"))("Bo_Core", {})
     local ns = {}
     for line in io.lines("src/Bo_Glam/Bo_Glam.toc") do
         local file = line:match("^(%S+%.lua)%s*$")

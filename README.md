@@ -149,6 +149,15 @@ Test commands run from the repo root in the dev shell (see Setup);
     The missing-buff reminders are quiet, as in the TBC WeakAuras, while dead,
     mounted, on a flight path, in a capital city, or without a weapon or
     shield equipped (a fishing pole alone counts as none).
+    The look is tunable: Options → AddOns → Bo's stuff → Glam, "Bars" has a
+    0..1 slider (step 0.01) for the cost preview tint and opacity, the shield
+    tint and an opacity multiplier, the opacity of my incoming heal, the
+    others' and the heal absorb, and the health and mana tints (the latter two
+    also tint the target's bars); "Reset bars" puts all back. A change applies
+    to the live bars at once. The defaults are in code; `BoGlamDB.tune` (key
+    to number, `costR/G/B/A`, `shieldR/G/B`, `shieldAlpha`, `healAlpha`,
+    `otherHealAlpha`, `healAbsorbAlpha`, `healthR/G/B`, `manaR/G/B`) holds
+    only the values that differ. Colours and alphas only, no textures.
   - Test: `lua tools/glam-smoke.lua`, `lua tools/glam-bags-smoke.lua`,
     `lua tools/auren-smoke.lua`, `lua tools/glam-auren-smoke.lua`,
     `lua tools/glam-unittext-smoke.lua`, `lua tools/glam-unitbars-smoke.lua`,
@@ -159,8 +168,8 @@ Test commands run from the repo root in the dev shell (see Setup);
     saved variables), `Professions.lua` and `Bags.lua` the readable bars,
     `Widgets.lua` the building blocks of the combat displays,
     `PlayerBars.lua` (the player frame's own bars), `UnitBars.lua` (the target's
-    bar texture and tint), `UnitText.lua` (the target's numbers), `Spells.lua`
-    and `Missing.lua` what every class shares, one file per class
+    bar texture and tint), `UnitText.lua` (the target's numbers), `Tuning.lua`
+    (the "Bars" sliders), `Spells.lua` and `Missing.lua` what every class shares, one file per class
     (`Paladin.lua` holds everything Paladin: timer bars, seal background,
     stance bar), `CreatureBadge.lua`, and `Auren.lua` starts them at login
     (out of combat).

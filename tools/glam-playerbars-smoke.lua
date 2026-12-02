@@ -492,6 +492,46 @@ check("texture missing: still green", color(_G.BoGlamHealth), table.concat({ 0, 
 check("texture missing: reported to the error handler, once for the file", #errors, 1)
 check("texture missing: and to chat", #reports, 1)
 
+-- the tuned look: sliders move numbers in BoGlamDB.tune, the live bars follow at once
+setup()
+local settings = stubs.settings()
+_G.BoGlamDB = {}
+assert(loadfile("src/Bo_Core/Core.lua"))("Bo_Core", {})
+assert(loadfile("src/Bo_Core/Settings.lua"))("Bo_Core", {})
+local tns = {}
+for _, file in ipairs({ "Glam.lua", "UnitBars.lua", "PlayerBars.lua", "Tuning.lua" }) do
+    assert(loadfile("src/Bo_Glam/" .. file))("Bo_Glam", tns)
+end
+fire("PLAYER_LOGIN")
+local th, ts, ta, tp = _G.BoGlamHealth, _G.BoGlamShield, _G.BoGlamShieldAfter, _G.BoGlamPower
+check("tuning: no override, the look is the default", color(th) .. "|" .. color(ts) .. "|" .. color(tp),
+    table.concat({ 0, 156 / 255, 0 }, ",") .. "|0.7,0.85,1|" .. table.concat({ 0.06, 0.47, 1 }, ","))
+check("tuning: a slider per number", settings["BoGlam_tune_healthR"] ~= nil and settings["BoGlam_tune_otherHealAlpha"] ~= nil, true)
+check("tuning: slider range 0..1 in steps of 0.01", settings["BoGlam_tune_manaB"].options.min .. settings["BoGlam_tune_manaB"].options.max .. settings["BoGlam_tune_manaB"].options.rate, "010.01")
+check("tuning: a slider shows the default", settings["BoGlam_tune_shieldAlpha"].get(), 1)
+settings["BoGlam_tune_healthR"].set(1)
+check("tuning: health tint red: the live bar re-tints", color(th), table.concat({ 1, 156 / 255, 0 }, ","))
+check("tuning: only the changed value is saved", BoGlamDB.tune.healthR == 1 and next(BoGlamDB.tune, "healthR"), nil)
+settings["BoGlam_tune_manaG"].set(0.2)
+check("tuning: mana tint: the live power bar re-tints", color(tp), table.concat({ 0.06, 0.2, 1 }, ","))
+settings["BoGlam_tune_shieldB"].set(0.1)
+check("tuning: shield tint: both shields re-tint", color(ts) .. "|" .. color(ta), "0.7,0.85,0.1|0.7,0.85,0.1")
+settings["BoGlam_tune_shieldAlpha"].set(0.5)
+check("tuning: shield opacity: the after bar (shown while the shield fits)", ta.alpha, 0.5)
+check("tuning: shield opacity: the flag still decides", ts.alphaIfTrue .. "/" .. ts.alphaIfFalse, "0.5/0")
+settings["BoGlam_tune_healAlpha"].set(0.25)
+settings["BoGlam_tune_costA"].set(0.4)
+check("tuning: heal opacity goes to the status bar colour", _G.BoGlamMyHeal.color[4], 0.25)
+check("tuning: cost opacity goes to the status bar colour", _G.BoGlamPowerCost.color[4], 0.4)
+settings["BoGlam_tune_healthR"].set(0)
+check("tuning: back to the default drops the override", BoGlamDB.tune.healthR, nil)
+settings.buttons["Reset bars"]()
+check("tuning: Reset bars clears the table", next(BoGlamDB.tune), nil)
+check("tuning: Reset bars: the live bars look as before", color(tp) .. "|" .. color(ts) .. "|" .. ta.alpha,
+    table.concat({ 0.06, 0.47, 1 }, ",") .. "|0.7,0.85,1|1")
+check("tuning: Reset bars: the sliders show the defaults again", settings["BoGlam_tune_manaG"].get(), 0.47)
+check("tuning: nothing reported", #errors + #reports, 0)
+
 -- an update that fails reports once, not on every event
 setup()
 load()
@@ -508,7 +548,7 @@ _G.CreateUnitHealPredictionCalculator = nil
 load()
 check("no calculator: reported once", #errors, 1)
 check("no calculator: the right shield still works", _G.BoGlamShield.value, W.absorbs)
-check("no calculator: and nothing set an alpha on it", _G.BoGlamShield.alpha, 1)
+check("no calculator: the shield keeps its tuned opacity", _G.BoGlamShield.alpha, 1)
 
 -- missing frames: said so, no crash
 setup()

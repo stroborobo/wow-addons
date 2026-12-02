@@ -16,8 +16,8 @@ local TEXTURE = ns.BAR_TEXTURE
 local EPSILON = 0.001
 
 local function wanted(entry)
-    if entry.kind == "health" then return ns.HEALTH_TINT end
-    if entry.kind == "alternate" then return ns.MANA_TINT end -- the druid's mana bar beside the power bar
+    if entry.kind == "health" then return ns.healthTint() end
+    if entry.kind == "alternate" then return ns.manaTint() end -- the druid's mana bar beside the power bar
     return ns.powerColor(entry.unit)
 end
 
@@ -75,12 +75,15 @@ local TEXTURE_CALLS = { "SetAtlas", "SetTexture", "SetDesaturated", "SetVertexCo
 -- and colour on the mana bar; the hooks then put ours for the new type in
 -- their place.
 local hooked = setmetatable({}, { __mode = "k" }) -- bars we hooked
+local entries = {} -- and their entries, to tint again when the tint is tuned
+ns.onTune(function() for _, entry in ipairs(entries) do apply(entry) end end)
 
 -- Our texture and tint on a bar, and put back whenever Blizzard changes it.
 function ns.restyleBar(entry)
     apply(entry)
     if hooked[entry.bar] then return end
     hooked[entry.bar] = true
+    entries[#entries + 1] = entry
     local function again() apply(entry) end
     hooksecurefunc(entry.bar, "SetStatusBarTexture", again)
     hooksecurefunc(entry.bar, "SetStatusBarColor", again)

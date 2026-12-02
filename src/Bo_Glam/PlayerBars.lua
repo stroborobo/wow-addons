@@ -38,6 +38,20 @@ local function tintOf(name, fallback)
 end
 local SHIELD_FILL = "Interface\\AddOns\\Bo_Glam\\media\\Shield.tga"
 local SHIELD_TINT = { 0.7, 0.85, 1 }
+-- The look that can be tuned live (Tuning.lua); the defaults are the values
+-- above, Blizzard's own colours where it defines them.
+local function registerDefaults()
+    local cost = tintOf("MANAPREDICTIONBLUE", COST_TINT)
+    for i, channel in ipairs({ "R", "G", "B" }) do
+        ns.tuneDefault("cost" .. channel, cost[i])
+        ns.tuneDefault("shield" .. channel, SHIELD_TINT[i])
+    end
+    ns.tuneDefault("costA", 1)
+    ns.tuneDefault("shieldAlpha", 1)
+    ns.tuneDefault("healAlpha", 1)
+    ns.tuneDefault("otherHealAlpha", 1)
+    ns.tuneDefault("healAbsorbAlpha", 1)
+end
 local OVERLAY = "Interface\\RaidFrame\\Shield-Overlay" -- Blizzard's tiled pattern (raid frames, nameplates)
 local PLAIN = "Interface\\Buttons\\WHITE8X8"
 -- The health bar is 20 px tall and its container's mask leaves about two
@@ -240,12 +254,13 @@ local function build()
         ns.report("player bars", "no Blizzard health or power bar found, not built")
         return
     end
+    registerDefaults()
     local level = healthRect:GetFrameLevel()
     local mask = container.HealthBarMask
 
     -- health; incoming heals (mine, others') after its fill; heal absorbs
     -- over its end
-    local health = newBar("BoGlamHealth", container, healthRect, level + 3, ns.BAR_TEXTURE, ns.HEALTH_TINT, mask)
+    local health = newBar("BoGlamHealth", container, healthRect, level + 3, ns.BAR_TEXTURE, ns.healthTint(), mask)
     local myHeal = segment("BoGlamMyHeal", container, healthRect, level + 3, tintOf("HEALTHBAR_MY_HEAL_PREDICTION_COLOR", HEAL_TINT), mask)
     myHeal:SetPoint("LEFT", health:GetStatusBarTexture(), "RIGHT", 0, 0)
     local otherHeal = segment("BoGlamOtherHeal", container, healthRect, level + 3, tintOf("HEALTHBAR_OTHER_HEAL_PREDICTION_COLOR", OTHER_HEAL_TINT), mask)
@@ -266,7 +281,7 @@ local function build()
     holder:SetClipsChildren(true)
     holder:EnableMouse(false)
     local function newShield(name)
-        local bar = newBar(name, holder, holder, level + 6, SHIELD_FILL, SHIELD_TINT, mask)
+        local bar = newBar(name, holder, holder, level + 6, SHIELD_FILL, ns.rgb("shield"), mask)
         if hasFile(OVERLAY) then
             local overlay = bar:CreateTexture(nil, "ARTWORK", nil, 1)
             overlay:SetAllPoints(bar:GetStatusBarTexture())
@@ -286,7 +301,7 @@ local function build()
     -- power, the cost of the spell being cast over its end, and numbers
     local powerTint = ns.powerColor(unit())
     local power = newBar("BoGlamPower", manaArea, manaRect, manaRect:GetFrameLevel() + 3, ns.BAR_TEXTURE, powerTint, manaRect.ManaBarMask)
-    local cost = segment("BoGlamPowerCost", manaArea, manaRect, manaRect:GetFrameLevel() + 4, tintOf("MANAPREDICTIONBLUE", COST_TINT), manaRect.ManaBarMask, true)
+    local cost = segment("BoGlamPowerCost", manaArea, manaRect, manaRect:GetFrameLevel() + 4, ns.rgb("cost"), manaRect.ManaBarMask, true)
     cost:SetPoint("RIGHT", power:GetStatusBarTexture(), "RIGHT", 0, 0)
     local powerNumbers = newNumbers(manaArea, manaRect, manaRect:GetFrameLevel() + 5)
 
@@ -314,7 +329,7 @@ local function build()
         local max = UnitHealthMax(u)
         shield:SetMinMaxValues(0, max)
         shield:SetValue(UnitGetTotalAbsorbs(u))
-        if not calculator then return end
+        if not calculator then return shield:SetAlpha(ns.tune("shieldAlpha")) end
         local width, height = healthRect:GetWidth(), healthRect:GetHeight()
         UnitGetDetailedHealPrediction(u, "player", calculator)
         -- incoming heals: after the health fill, mine then the others'
@@ -334,8 +349,9 @@ local function build()
         local amount, clamped = calculator:GetDamageAbsorbs()
         after:SetMinMaxValues(0, max)
         after:SetValue(amount)
-        after:SetAlphaFromBoolean(clamped, 0, 1)
-        shield:SetAlphaFromBoolean(clamped, 1, 0)
+        local alpha = ns.tune("shieldAlpha")
+        after:SetAlphaFromBoolean(clamped, 0, alpha)
+        shield:SetAlphaFromBoolean(clamped, alpha, 0)
     end)
     local updateHealthNumbers = guarded("player health numbers", function()
         local u = unit()
@@ -458,6 +474,25 @@ local function build()
     end
     if _G.PlayerFrame_OnAlternatePowerBarEnabled then hooksecurefunc("PlayerFrame_OnAlternatePowerBarEnabled", styleAlternate) end
     styleAlternate()
+
+    -- The tuned look: colours and alphas only, applied to the live bars.
+    local function tintAll()
+        local function color(bar, rgb, alpha) bar:SetStatusBarColor(rgb[1], rgb[2], rgb[3], alpha) end
+        health:SetStatusBarColor(unpack(ns.healthTint()))
+        local shieldTint = ns.rgb("shield")
+        color(shield, shieldTint); color(after, shieldTint)
+        for bar, alpha in pairs({ [myHeal] = "healAlpha", [otherHeal] = "otherHealAlpha", [healAbsorb] = "healAbsorbAlpha" }) do
+            color(bar, bar.tint, ns.tune(alpha))
+        end
+        color(cost, ns.rgb("cost"), ns.tune("costA"))
+        updatePowerColor()
+        updatePrediction()
+    end
+    -- Blizzard's own colours are the heal bars' tints: kept, only the alpha is tuned.
+    myHeal.tint, otherHeal.tint, healAbsorb.tint = tintOf("HEALTHBAR_MY_HEAL_PREDICTION_COLOR", HEAL_TINT),
+        tintOf("HEALTHBAR_OTHER_HEAL_PREDICTION_COLOR", OTHER_HEAL_TINT), tintOf("HEALTHBAR_HEAL_ABSORB_COLOR", HEAL_ABSORB_TINT)
+    ns.onTune(tintAll)
+    tintAll()
     everything()
 end
 

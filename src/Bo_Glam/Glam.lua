@@ -64,16 +64,54 @@ end
 -- as bright as it gets (gray 255 at the left) and a tint only darkens it, so
 -- each tint is the brightness wanted at the left end.
 ns.BAR_TEXTURE = "Interface\\AddOns\\Bo_Glam\\media\\Bar.tga"
-ns.HEALTH_TINT = { 0, 156 / 255, 0 } -- TBC green
--- Light blue like the TBC mana bars; Blizzard's mana blue (0, 0, 1) is too dark.
-ns.MANA_TINT = { 0.06, 0.47, 1 }
+
+-- Live-tunable look: the defaults live in code (ns.tuneDefault, here and in
+-- PlayerBars.lua), BoGlamDB.tune holds only the numbers Bo changed in the
+-- settings (Tuning.lua), so a default changed later still reaches the rest.
+-- ns.tune(key) is the override if there is one, else the default; a change
+-- calls every ns.onTune listener, which re-tints the live bars.
+local tuneDefaults, tuneListeners = {}, {}
+function ns.tuneDefault(key, value) tuneDefaults[key] = value end
+function ns.tuneDefaultOf(key) return tuneDefaults[key] end
+function ns.tune(key)
+    local tune = BoGlamDB and BoGlamDB.tune
+    local value = tune and tune[key]
+    if type(value) == "number" then return value end
+    return tuneDefaults[key]
+end
+function ns.onTune(fn) tuneListeners[#tuneListeners + 1] = fn end
+local function tuned()
+    for _, fn in ipairs(tuneListeners) do
+        local ok, err = pcall(fn)
+        if not ok then ns.report("tuning", err) end
+    end
+end
+function ns.setTune(key, value)
+    BoGlamDB.tune = type(BoGlamDB.tune) == "table" and BoGlamDB.tune or {}
+    if value == tuneDefaults[key] then BoGlamDB.tune[key] = nil else BoGlamDB.tune[key] = value end
+    tuned()
+end
+function ns.resetTune()
+    BoGlamDB.tune = {}
+    tuned()
+end
+-- { r, g, b } of the keys prefixR, prefixG, prefixB
+function ns.rgb(prefix) return { ns.tune(prefix .. "R"), ns.tune(prefix .. "G"), ns.tune(prefix .. "B") } end
+
+for i, channel in ipairs({ "R", "G", "B" }) do
+    ns.tuneDefault("health" .. channel, ({ 0, 156 / 255, 0 })[i]) -- TBC green
+    -- Light blue like the TBC mana bars; Blizzard's mana blue (0, 0, 1) is too dark.
+    ns.tuneDefault("mana" .. channel, ({ 0.06, 0.47, 1 })[i])
+end
+function ns.healthTint() return ns.rgb("health") end
+function ns.manaTint() return ns.rgb("mana") end
 
 -- The colour of the unit's power type: ours for mana, Blizzard's
 -- (PowerBarColor) for the others.
 function ns.powerColor(unit)
     local ok, _, token = pcall(UnitPowerType, unit)
-    if not (ok and type(token) == "string" and not BoCore.isSecret(token)) then return ns.MANA_TINT end
-    if token == "MANA" then return ns.MANA_TINT end
+    if not (ok and type(token) == "string" and not BoCore.isSecret(token)) then return ns.manaTint() end
+    if token == "MANA" then return ns.manaTint() end
     local info = PowerBarColor and PowerBarColor[token]
     if info and type(info.r) == "number" then return { info.r, info.g, info.b } end
     return { 0, 0, 1 }

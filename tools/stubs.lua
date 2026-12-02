@@ -12,17 +12,27 @@ function stubs.settings()
     _G.Settings = {
         RegisterVerticalLayoutCategory = function() return {}, { AddInitializer = function() end } end,
         RegisterAddOnCategory = function() end,
-        VarType = { Boolean = "boolean", String = "string" },
-        RegisterProxySetting = function(_, variable, _, _, _, get, set)
-            local s = { get = get, set = set }
+        VarType = { Boolean = "boolean", String = "string", Number = "number" },
+        RegisterProxySetting = function(_, variable, _, _, default, get, set)
+            local s = { get = get, set = set, default = default }
             function s:SetValueChangedCallback(cb) self.cb = cb end
+            function s:SetValue(value) set(value) end
             byVariable[variable] = s
             return s
         end,
         CreateCheckbox = function() end,
         CreateDropdown = function() end,
+        CreateSliderOptions = function(min, max, rate)
+            local o = { min = min, max = max, rate = rate }
+            function o:SetLabelFormatter() end
+            return o
+        end,
+        CreateSlider = function(_, setting, options) setting.options = options end,
     }
     _G.CreateSettingsListSectionHeaderInitializer = function() end
+    -- the button's click handler is kept on byVariable.buttons[text]
+    byVariable.buttons = {}
+    _G.CreateSettingsButtonInitializer = function(_, text, onClick) byVariable.buttons[text] = onClick end
     return byVariable
 end
 
