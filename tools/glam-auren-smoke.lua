@@ -1,0 +1,294 @@
+-- Characterization test for Glam's combat displays (the Auren part): loads
+-- every file listed in src/Bo_Glam/Bo_Glam.toc, in order, against recording
+-- fake frames and checks per class which frames and aura containers get
+-- built, what they hang on, and that building waits for the end of combat.
+-- Coarse on purpose: it fails when a restructure drops or moves an element,
+-- not when a pixel offset changes. The fake client dispatches events to
+-- every frame that registered for them, so it doesn't care which file owns
+-- the bootstrap.
+-- Usage: direnv exec . lua tools/glam-auren-smoke.lua   (exit 0 ok, 1 failed)
+local stubs = dofile("tools/stubs.lua")
+local check, finish = stubs.checker()
+
+local created, containers
+
+-- A fake region: records what the addon sets and ignores the rest. A method
+-- the fake doesn't know returns a fresh fake, which is what CreateAnimation
+-- and friends need.
+local function new(kind, name, parent, template)
+    local f = { kind = kind, name = name, parent = parent, template = template, shown = true,
+        alpha = 1, level = 1, points = {}, events = {}, scripts = {}, children = {} }
+    setmetatable(f, { __index = function(_, k)
+        if type(k) == "string" and k:match("^%u%l") then
+            return function() return new("sub") end
+        end
+    end })
+    function f:SetPoint(...) self.points[#self.points + 1] = { ... } end
+    function f:ClearAllPoints() self.points = {} end
+    function f:SetAllPoints(rel) self.allPoints = rel or self.parent end
+    function f:SetSize(w, h) self.w, self.h = w, h end
+    function f:GetSize() return self.w or 0, self.h or 0 end
+    function f:SetWidth(w) self.w = w end
+    function f:SetHeight(h) self.h = h end
+    function f:SetScale(s) self.scale = s end
+    function f:SetAlpha(a) self.alpha = a end
+    function f:GetAlpha() return self.alpha end
+    function f:SetShown(s) self.shown = s and true or false end
+    function f:Show() self.shown = true end
+    function f:Hide() self.shown = false end
+    function f:IsShown() return self.shown end
+    function f:SetFrameStrata(s) self.strata = s end
+    function f:SetFrameLevel(l) self.level = l end
+    function f:GetFrameLevel() return self.level end
+    function f:SetEnabled(e) self.enabled = e end
+    function f:SetUnit(u) self.unit = u end
+    function f:SetAtlas(a) self.atlas = a end
+    function f:SetTexture(t) self.texture = t end
+    function f:SetText(t) self.text = t end
+    function f:SetIcon(i) self.icon = i end
+    function f:SetScript(n, fn) self.scripts[n] = fn end
+    function f:HookScript(n, fn) self.scripts[n] = fn end
+    function f:RegisterEvent(e) self.events[e] = true end
+    function f:RegisterUnitEvent(e, u) self.events[e] = u end
+    function f:UnregisterAllEvents() self.events = {} end
+    function f:UnregisterEvent(e) self.events[e] = nil end
+    function f:GetStatusBarTexture() self.fill = self.fill or new("Texture"); return self.fill end
+    function f:SetDurationBar(bar) self.durationBar = bar end
+    function f:SetApplicationBar(bar, opts) self.applicationBar, self.applicationMax = bar, opts and opts.maxApplications end
+    function f:CreateTexture() return new("Texture", nil, self) end
+    function f:CreateMaskTexture() return new("Mask", nil, self) end
+    function f:CreateFontString() return new("FontString", nil, self) end
+    function f:GetChildren() return unpack(self.children) end
+    if template == "ActionButtonSpellAlertTemplate" then
+        f.ProcStartFlipbook, f.ProcLoop = new("sub"), new("sub")
+    end
+    if kind == "AuraContainer" then
+        containers[#containers + 1] = f
+        f.auras = {}
+        local function add(mode, _, _, opts)
+            local button = new("Button", nil, f)
+            f.auras[#f.auras + 1] = { mode = mode, ids = opts.candidateFilters and opts.candidateFilters.includeSpellIDs,
+                button = button }
+            if opts.initializeFrame then opts.initializeFrame(button) end
+        end
+        function f:AddAuraSlot(...) add("slot", ...) end
+        function f:AddAuraGroup(...) add("group", ...) end
+    end
+    return f
+end
+
+-- The client: frames made by CreateFrame, events dispatched to all of them.
+local function install()
+    created, containers = {}, {}
+    _G.CreateFrame = function(kind, name, parent, template)
+        local f = new(kind, name, parent, template)
+        created[#created + 1] = f
+        if parent and parent.children then parent.children[#parent.children + 1] = f end
+        if name then _G[name] = f end
+        return f
+    end
+end
+local function fire(event, ...)
+    for _, f in ipairs({ unpack(created) }) do
+        if f.events[event] and f.scripts.OnEvent then f.scripts.OnEvent(f, event, ...) end
+    end
+end
+
+local function named(name) return _G[name] end
+local function point(f, i) return f and f.points[i or 1] or {} end
+local function count(list, pred)
+    local n = 0
+    for _, x in ipairs(list) do if pred(x) then n = n + 1 end end
+    return n
+end
+local function hasId(set, id) return set and set[id] and true or false end
+
+-- the world around the addon, per scenario
+local world
+local function setup(opts)
+    world = opts
+    install()
+    for _, name in ipairs({ "BoAurenTracked", "BoAurenSeal", "BoAurenShards", "BoAurenCreature", "BoGlamBags" }) do
+        _G[name] = nil
+    end
+    _G.BoGlamDB = nil
+    local bars = new("Frame", "HealthBarsContainer")
+    local portrait = new("Texture", "PlayerPortrait")
+    _G.PlayerFrame = new("Frame", "PlayerFrame")
+    PlayerFrame.PlayerFrameContent = { PlayerFrameContentMain = { HealthBarsContainer = bars } }
+    PlayerFrame.PlayerFrameContainer = { PlayerPortrait = portrait }
+    _G.bars, _G.portrait = bars, portrait
+    _G.TargetFrame = new("Frame", "TargetFrame")
+    TargetFrame.TargetFrameContainer = { Portrait = new("Texture", "TargetPortrait") }
+    _G.StanceBar = new("Frame", "StanceBar")
+    _G.UIParent = new("Frame", "UIParent")
+    _G.GameTooltip = new("Frame", "GameTooltip")
+    _G.C_AddOns = { IsAddOnLoaded = function() return false end }
+    _G.hooksecurefunc = function() end
+    _G.STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
+    _G.CreateColor = function() return {} end
+    _G.tContains = function(list, v)
+        for _, x in ipairs(list) do if x == v then return true end end
+        return false
+    end
+    _G.issecretvalue = function() return false end
+    _G.Enum = { SpellBookSpellBank = { Player = 0 }, StatusBarTimerDirection = { RemainingTime = 1 } }
+    _G.CustomAuraContainerAuraProcessingPolicy = { None = 0 }
+    _G.C_Texture = { GetAtlasInfo = function() return {} end }
+    _G.C_Spell = { GetSpellTexture = function(id) return "tex" .. id end }
+    _G.C_Item = { GetItemIconByID = function(id) return "item" .. id end, GetItemCount = function() return 0 end }
+    _G.C_Timer = { After = function() end }
+    _G.UnitClass = function() return world.class, world.class end
+    _G.InCombatLockdown = function() return world.combat or false end
+    _G.UnitIsDeadOrGhost = function() return false end
+    _G.IsMounted = function() return false end
+    _G.UnitOnTaxi = function() return false end
+    _G.GetRealZoneText = function() return "Elwynn Forest" end
+    _G.UnitExists = function() return world.target or false end
+    _G.UnitIsDead = function() return false end
+    _G.UnitCreatureType = function() return world.creature end
+    _G.RegisterStateDriver = function(frame, state, rule) world.driver = { frame = frame, state = state, rule = rule } end
+    _G.C_SpellBook = {
+        GetNumSpellBookSkillLines = function() return 1 end,
+        GetSpellBookSkillLineInfo = function() return { itemIndexOffset = 0, numSpellBookItems = #world.book } end,
+        GetSpellBookItemInfo = function(i) return world.book[i] end,
+    }
+end
+
+-- every file of the toc, in order, with one shared ns
+local function loadAddon()
+    local ns = {}
+    for line in io.lines("src/Bo_Glam/Bo_Glam.toc") do
+        local file = line:match("^(%S+%.lua)%s*$")
+        if file then assert(loadfile("src/Bo_Glam/" .. file))("Bo_Glam", ns) end
+    end
+    return ns
+end
+
+local function login()
+    fire("ADDON_LOADED", "Bo_Glam")
+    fire("PLAYER_LOGIN")
+end
+
+local function spells(...)
+    local book = {}
+    for _, s in ipairs({ ... }) do book[#book + 1] = { name = s[1], spellID = s[2] } end
+    return book
+end
+
+-- Paladin: tracked bars, seal background, missing buffs, aura glow, stance bar
+setup({ class = "PALADIN", book = spells({ "Seal of Righteousness", 25742 }, { "Seal of Wisdom", 20357 },
+    { "Devotion Aura", 10293 }, { "Righteous Fury", 25780 }, { "Blessing of Might", 25291 },
+    { "Holy Shield", 20928 }) })
+loadAddon()
+login()
+local tracked = named("BoAurenTracked")
+check("paladin: tracked group exists", tracked ~= nil, true)
+check("paladin: tracked group hangs on the PlayerFrame", tracked.parent, PlayerFrame)
+check("paladin: tracked group is scaled", tracked.scale, 0.8)
+check("paladin: tracked group anchored to the health bars", point(tracked)[2], _G.bars)
+local trackedContainers = {}
+for _, bar in ipairs(tracked.children) do
+    for _, c in ipairs(bar.children) do if c.kind == "AuraContainer" then trackedContainers[#trackedContainers + 1] = c end end
+end
+check("paladin: four timer bars (seals, Holy Shield, Redoubt, Reckoning)", #trackedContainers, 4)
+check("paladin: a timer bar for Redoubt", count(trackedContainers, function(c) return hasId(c.auras[1].ids, 20128) end), 1)
+check("paladin: a timer bar for Reckoning", count(trackedContainers, function(c) return hasId(c.auras[1].ids, 20182) end), 1)
+check("paladin: every timer bar has a duration bar", count(trackedContainers, function(c) return c.auras[1].button.durationBar ~= nil end), 4)
+local pips = {}
+for _, c in ipairs(trackedContainers) do
+    if c.auras[1].button.applicationMax then pips[#pips + 1] = c.auras[1].button.applicationMax end
+end
+table.sort(pips)
+check("paladin: stack pips on three bars", table.concat(pips, ","), "4,5,8")
+local seal = named("BoAurenSeal")
+check("paladin: seal background exists", seal ~= nil, true)
+check("paladin: seal background hangs on the PlayerFrame", seal.parent, PlayerFrame)
+check("paladin: seal background is behind", seal.strata, "BACKGROUND")
+check("paladin: seal background anchored to the health bars", point(seal)[2], _G.bars)
+local sealContainers = 0
+for _, c in ipairs(seal.children) do if c.kind == "AuraContainer" then sealContainers = sealContainers + 1 end end
+check("paladin: one seal slot per known seal", sealContainers, 2)
+local cells = {}
+for _, f in ipairs(PlayerFrame.children) do
+    if not f.name then cells[#cells + 1] = f end
+end
+check("paladin: missing-buff cells (Righteous Fury, a blessing)", #cells, 2)
+check("paladin: cells are scaled", cells[1].scale, 0.8)
+check("paladin: cells are anchored to the health bars", point(cells[1])[2], _G.bars)
+check("paladin: cells hide when quiet", count(cells[1].children, function(c) return c.events.PLAYER_DEAD end), 1)
+check("paladin: nine aura containers in all", #containers, 9)
+check("paladin: the aura glow sits at the stance bar", count(created, function(f)
+    return f.parent == UIParent and point(f)[2] == StanceBar end), 1)
+check("paladin: the stance bar follows [nostance]", world.driver and world.driver.rule, "[nostance] none; on")
+local badge = named("BoAurenCreature")
+check("paladin: creature badge on the TargetFrame", badge and badge.parent, TargetFrame)
+check("paladin: no shard row", named("BoAurenShards"), nil)
+
+-- the badge follows the target
+check("badge: hidden without a target", badge.shown, false)
+world.target, world.creature = true, "Beast"
+fire("PLAYER_TARGET_CHANGED")
+check("badge: shown for a beast", badge.shown, true)
+world.creature = "Critter"
+fire("PLAYER_TARGET_CHANGED")
+check("badge: hidden for a type without an icon", badge.shown, false)
+
+-- Warlock: shards, and missing buffs of three kinds
+setup({ class = "WARLOCK", book = spells({ "Demon Armor", 11735 }, { "Create Healthstone", 5699 },
+    { "Summon Imp", 688 }) })
+loadAddon()
+login()
+local shards = named("BoAurenShards")
+check("warlock: shard row exists", shards ~= nil, true)
+check("warlock: shard row hangs on the PlayerFrame", shards.parent, PlayerFrame)
+check("warlock: shard row anchored to the portrait", point(shards)[2], _G.portrait)
+check("warlock: shard row follows the bags", shards.events.BAG_UPDATE_DELAYED, true)
+cells = {}
+for _, f in ipairs(PlayerFrame.children) do
+    if not f.name then cells[#cells + 1] = f end
+end
+check("warlock: three missing-buff cells (armor, healthstone, pet)", #cells, 3)
+check("warlock: only the armor is a buff container", #containers, 1)
+check("warlock: a check listens to the bags", count(created, function(f)
+    return f.events.BAG_UPDATE_DELAYED and f ~= shards and f.parent and f.parent.parent == PlayerFrame end), 1)
+check("warlock: a check listens to the pet", count(created, function(f) return f.events.UNIT_PET == "player" end), 1)
+check("warlock: no tracked bars", named("BoAurenTracked"), nil)
+check("warlock: creature badge too", named("BoAurenCreature") ~= nil, true)
+
+-- Mage: missing buffs only
+setup({ class = "MAGE", book = spells({ "Arcane Intellect", 10157 }, { "Frost Armor", 7301 }) })
+loadAddon()
+login()
+cells = {}
+for _, f in ipairs(PlayerFrame.children) do
+    if not f.name then cells[#cells + 1] = f end
+end
+check("mage: two missing-buff cells", #cells, 2)
+check("mage: two containers", #containers, 2)
+check("mage: no shards", named("BoAurenShards"), nil)
+check("mage: no seal background", named("BoAurenSeal"), nil)
+
+-- Warrior: nothing to remind of, only the badge
+setup({ class = "WARRIOR", book = spells() })
+loadAddon()
+login()
+check("warrior: nothing on the PlayerFrame", #PlayerFrame.children, 0)
+check("warrior: no containers", #containers, 0)
+check("warrior: creature badge", named("BoAurenCreature") ~= nil, true)
+
+-- Combat at login: nothing is built until combat ends, and then only once
+setup({ class = "PALADIN", combat = true, book = spells({ "Righteous Fury", 25780 }) })
+loadAddon()
+login()
+check("combat: no badge yet", named("BoAurenCreature"), nil)
+check("combat: no containers yet", #containers, 0)
+world.combat = false
+fire("PLAYER_REGEN_ENABLED")
+check("combat over: badge built", named("BoAurenCreature") ~= nil, true)
+check("combat over: containers built", #containers > 0, true)
+local built = #containers
+fire("PLAYER_REGEN_ENABLED")
+check("a second end of combat builds nothing again", #containers, built)
+
+finish()

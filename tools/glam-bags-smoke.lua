@@ -92,7 +92,11 @@ check("normal bags only", (function()
     return ns.freeNormalSlots(C_Container.GetContainerNumFreeSlots, 4)
 end)(), 12)
 
-local starter = created[1]
+-- the frame that starts the bar: the one waiting for the addon's load
+local starter
+for _, f in ipairs(created) do
+    if f.events.ADDON_LOADED then starter = f; break end
+end
 _G.BoGlamDB = nil
 starter.scripts.OnEvent(starter, "ADDON_LOADED", "Bo_Other")
 check("another addon's load starts nothing", BoGlamDB, nil)
