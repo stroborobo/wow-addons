@@ -111,8 +111,13 @@ Test commands run from the repo root in the dev shell (see Setup);
     (`PlayerBars.lua`), exactly over Blizzard's with the same masks, taking no
     mouse so clicks reach the frame. Health is `Bar.tga` tinted green, power
     the same in light blue for mana and Blizzard's colour for the other types.
-    The shield is a bar over the health bar that fills from its right end
-    leftwards, so its size shows while health is full: `media/Shield.tga`
+    The shield sits right after the end of the health fill while it fits
+    into the missing health, and at the right end of the bar (filling
+    leftwards) once it doesn't, so its size shows while health is full. Two
+    shield bars do that, in a holder that clips them; the heal prediction
+    calculator's secret "clamped" flag picks the visible one as alpha
+    (`SetAlphaFromBoolean`), no comparison. A client without the calculator
+    says so once and keeps the right-hand shield only. Fill: `media/Shield.tga`
     (see-through in the middle, nearly opaque at the top and bottom edge)
     tinted shield blue, with Blizzard's tiled pattern on top; it is as tall
     as the part of the health bar the mask leaves visible. The numbers are

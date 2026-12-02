@@ -39,6 +39,8 @@ local function new(kind, name, parent, template)
     function f:SetScale(s) self.scale = s end
     function f:SetAlpha(a) self.alpha = a end
     function f:GetAlpha() return self.alpha end
+    function f:GetWidth() return 124 end
+    function f:GetHeight() return 20 end
     function f:SetShown(s) self.shown = s and true or false end
     function f:Show() self.shown = true end
     function f:Hide() self.shown = false end
@@ -177,7 +179,12 @@ local function setup(opts)
         return false
     end
     _G.issecretvalue = function() return false end
-    _G.Enum = { SpellBookSpellBank = { Player = 0 }, StatusBarTimerDirection = { RemainingTime = 1 } }
+    _G.Enum = { SpellBookSpellBank = { Player = 0 }, StatusBarTimerDirection = { RemainingTime = 1 },
+        UnitDamageAbsorbClampMode = { MissingHealthWithoutIncomingHeals = 1 } }
+    _G.CreateUnitHealPredictionCalculator = function()
+        return { SetDamageAbsorbClampMode = function() end, GetDamageAbsorbs = function() return 0, false end }
+    end
+    _G.UnitGetDetailedHealPrediction = function() end
     _G.CustomAuraContainerAuraProcessingPolicy = { None = 0 }
     _G.C_Texture = { GetAtlasInfo = function() return {} end }
     _G.C_Spell = { GetSpellTexture = function(id) return "tex" .. id end }

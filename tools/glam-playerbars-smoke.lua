@@ -22,6 +22,7 @@ local secrets = {}
 local function secret(label) local s = secretValue(label); secrets[s] = true; return s end
 _G.issecretvalue = function(v) return secrets[v] == true end
 
+local W -- the client's values, per test (see world)
 local created
 local missing = {} -- files the fake client can't load
 local function new(kind, name, parent)
@@ -31,6 +32,16 @@ local function new(kind, name, parent)
     function f:ClearAllPoints() self.points = {} end
     function f:SetAllPoints(o) self.allPoints = o end
     function f:SetAlpha(a) self.alpha = a end
+    function f:SetClipsChildren(c) self.clips = c end
+    function f:SetSize(w, h) self.width, self.height = w, h end
+    function f:GetWidth() return self.width or 0 end
+    function f:GetHeight() return self.height or 0 end
+    -- the flag is a secret: only handed on, never looked at; the fake resolves it by identity
+    function f:SetAlphaFromBoolean(flag, ifTrue, ifFalse)
+        self.flag, self.alphaIfTrue, self.alphaIfFalse = flag, ifTrue, ifFalse
+        assert(rawequal(flag, W.clampedFlag), "the secret flag is handed on as it is")
+        if W.isClamped then self.alpha = ifTrue else self.alpha = ifFalse end
+    end
     function f:Show() self.shown = true end
     function f:Hide() self.shown = false end
     function f:SetShown(s) self.shown = s and true or false end
@@ -98,13 +109,12 @@ local function fire(event, ...)
 end
 
 -- the client's values, per test
-local W
 local function world()
     return {
         health = secret("health"), maxHealth = 1000, absorbs = secret("absorbs"),
         healthPercent = secret("healthPercent"), power = secret("power"), maxPower = 100,
         powerPercent = secret("powerPercent"), powerToken = "MANA", powerType = 0,
-        abbreviated = secret("abbreviated"),
+        abbreviated = secret("abbreviated"), fitAmount = secret("fit"), clampedFlag = secret("clamped"), isClamped = false,
     }
 end
 
@@ -115,6 +125,7 @@ local function setup()
     W = world()
     bars = new("Frame", "HealthBarsContainer")
     bars.HealthBar = new("StatusBar", "HealthBar", bars)
+    bars.HealthBar:SetSize(124, 20)
     bars.HealthBarMask = new("Mask", "HealthBarMask", bars)
     bars.HealthBar.TotalAbsorbBar = new("Frame", "TotalAbsorbBar", bars.HealthBar)
     for _, key in ipairs({ "TextString", "LeftText", "RightText" }) do
@@ -143,6 +154,19 @@ local function setup()
         return W.powerPercent
     end
     _G.AbbreviateLargeNumbers = function() return W.abbreviated end
+    _G.Enum = { UnitDamageAbsorbClampMode = { MissingHealthWithoutIncomingHeals = 1 } }
+    W.calcCalls = 0
+    _G.CreateUnitHealPredictionCalculator = function()
+        local c = {}
+        function c:SetDamageAbsorbClampMode(m) self.mode = m end
+        function c:GetDamageAbsorbs() return W.fitAmount, W.clampedFlag end
+        W.calculator = c
+        return c
+    end
+    _G.UnitGetDetailedHealPrediction = function(unit, healer, calc)
+        assert(unit == "player" and healer == nil and calc == W.calculator)
+        W.calcCalls = W.calcCalls + 1
+    end
     _G.GetFileIDFromPath = nil
     _G.hooksecurefunc = function() end
 end
@@ -160,7 +184,7 @@ local function color(bar) return table.concat(bar.color, ",") end
 
 setup()
 load()
-local health, shield, power = _G.BoGlamHealth, _G.BoGlamShield, _G.BoGlamPower
+local health, shield, power, after = _G.BoGlamHealth, _G.BoGlamShield, _G.BoGlamPower, _G.BoGlamShieldAfter
 check("health bar exists", health ~= nil, true)
 check("health bar: exactly over Blizzard's health bar", health.allPoints, bars.HealthBar)
 check("health bar: Blizzard's mask on the fill", health.fill.masks[1], bars.HealthBarMask)
@@ -179,8 +203,21 @@ check("shield: cut by the same mask", shield.fill.masks[1], bars.HealthBarMask)
 check("shield: tiled pattern on top", shield.textures[1].texture, "Interface\\RaidFrame\\Shield-Overlay")
 check("shield: pattern cut by the mask too", shield.textures[1].masks[1], bars.HealthBarMask)
 check("shield: above the health fill", shield.level > health.level, true)
-check("shield: inset from the top", shield.points[1][5], -3)
-check("shield: inset from the bottom", shield.points[2][5], 3)
+local holder = _G.BoGlamShieldClip
+check("shield holder: inset from the top", holder.points[1][5], -3)
+check("shield holder: inset from the bottom", holder.points[2][5], 3)
+check("shield holder: clips its children", holder.clips, true)
+check("shield: both shields in the holder, exactly over it", shield.allPoints == holder and after.allPoints == holder, true)
+check("after: our fill", after.statusTexture, "Interface\\AddOns\\Bo_Glam\\media\\Shield.tga")
+check("after: tinted shield blue", color(after), "0.7,0.85,1")
+check("after: cut by the same mask", after.fill.masks[1], bars.HealthBarMask)
+check("after: tiled pattern on top, masked", after.textures[1].texture == "Interface\\RaidFrame\\Shield-Overlay" and after.textures[1].masks[1] == bars.HealthBarMask, true)
+check("after: fills from the left", after.reverse, nil)
+check("after: starts at the end of the health fill", after.points[1][1] == "LEFT" and after.points[1][2] == health.fill and after.points[1][3] == "RIGHT", true)
+check("after: as wide as the health bar, so the same scale", after.width, bars.HealthBar.width)
+check("after: as tall as the holder", after.height, bars.HealthBar.height - 6)
+check("after: no mouse", after.mouse, false)
+check("the calculator clamps to the missing health", W.calculator.mode, 1)
 check("shield: no mouse", shield.mouse, false)
 
 check("Blizzard's health bar is invisible (with its absorb and prediction children)", bars.HealthBar.alpha, 0)
@@ -190,6 +227,7 @@ for _, key in ipairs({ "TextString", "LeftText", "RightText" }) do
 end
 check("the container itself stays visible (frame art, animated loss)", bars.alpha, 1)
 check("nothing was hidden", bars.HealthBar.shown and manaArea.ManaBar.shown, true)
+for _, e in ipairs(errors) do io.write("ERR ", tostring(e), "\n") end
 check("nothing reported at build", #errors + #reports, 0)
 
 -- values: secrets go through as they are
@@ -238,6 +276,22 @@ fire("UNIT_MAXPOWER", "player")
 check("UNIT_MAXPOWER: the new max reaches the bar", power.max, 150)
 fire("PLAYER_ENTERING_WORLD")
 check("PLAYER_ENTERING_WORLD: everything again", shield.max, 1500)
+
+-- the shield: after the health fill while it fits, else at the right end
+W.fitAmount, W.isClamped = secret("fit2"), false
+fire("UNIT_ABSORB_AMOUNT_CHANGED", "player")
+check("shield fits: the calculator's amount goes to the after bar", after.value, W.fitAmount)
+check("shield fits: the after bar has the health range", after.max, 1500)
+check("shield fits: the after bar shows", after.alpha, 1)
+check("shield fits: the right bar is hidden", shield.alpha, 0)
+check("shield: the flag decides, as alpha from a boolean: after (0 if clamped, else 1)", after.alphaIfTrue .. after.alphaIfFalse, "01")
+check("shield: right bar (1 if clamped, else 0)", shield.alphaIfTrue .. shield.alphaIfFalse, "10")
+W.isClamped = true
+fire("UNIT_HEALTH", "player")
+check("shield too big: the after bar is hidden", after.alpha, 0)
+check("shield too big: the right bar shows", shield.alpha, 1)
+check("shield too big: the right bar keeps the total absorbs", shield.value, W.absorbs)
+check("the calculator is asked on every update", W.calcCalls >= 2, true)
 
 -- another power type: Blizzard's colour, a value only
 W.powerToken, W.powerType = "RAGE", 1
@@ -300,6 +354,14 @@ local healthFailures = 0
 for _, e in ipairs(errors) do if e:find("no health", 1, true) then healthFailures = healthFailures + 1 end end
 check("a failing health update: reported once per part, not per event", healthFailures, 2) -- the bar and the numbers
 check("a failing health update: the shield keeps working", _G.BoGlamShield.value, W.absorbs)
+
+-- a client without the calculator: said once, the right shield stays
+setup()
+_G.CreateUnitHealPredictionCalculator = nil
+load()
+check("no calculator: reported once", #errors, 1)
+check("no calculator: the right shield still works", _G.BoGlamShield.value, W.absorbs)
+check("no calculator: and nothing set an alpha on it", _G.BoGlamShield.alpha, 1)
 
 -- missing frames: said so, no crash
 setup()

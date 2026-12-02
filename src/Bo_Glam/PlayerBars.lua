@@ -13,9 +13,9 @@
 -- percent functions (UnitHealthPercent, UnitPowerPercent), which return a
 -- secret 0..100 for exactly this.
 --
--- The shield is a bar over the health bar that fills from its right end
--- leftwards, so its size shows while health is full (Blizzard's own absorb
--- bar only fills past the health).
+-- The shield sits right after the end of the health fill while it fits into
+-- the missing health, and at the right end of the bar (filling leftwards)
+-- once it doesn't, so its size shows while health is full.
 local _, ns = ...
 
 local UNIT = "player"
@@ -143,6 +143,21 @@ local function powerKind()
     return powerType, not (plain(token) and token ~= "MANA")
 end
 
+-- The calculator that tells how much of the shield fits into the missing
+-- health. A client without it keeps the shield at the right end only, said
+-- once in chat.
+local function shieldCalculator(frame)
+    local missing = not (CreateUnitHealPredictionCalculator and UnitGetDetailedHealPrediction
+        and Enum and Enum.UnitDamageAbsorbClampMode and frame.SetAlphaFromBoolean)
+    if missing then
+        ns.report("player shield bar", "this client lacks the heal prediction calculator, the shield stays at the right end")
+        return nil
+    end
+    local calculator = CreateUnitHealPredictionCalculator()
+    calculator:SetDamageAbsorbClampMode(Enum.UnitDamageAbsorbClampMode.MissingHealthWithoutIncomingHeals)
+    return calculator
+end
+
 local function build()
     local container = ns.healthBars()
     local main = PlayerFrame.PlayerFrameContent.PlayerFrameContentMain
@@ -157,18 +172,35 @@ local function build()
 
     -- health, shield and numbers
     local health = newBar("BoGlamHealth", container, healthRect, level + 3, ns.BAR_TEXTURE, ns.HEALTH_TINT, container.HealthBarMask)
-    local shield = newBar("BoGlamShield", container, healthRect, level + 4, SHIELD_FILL, SHIELD_TINT, container.HealthBarMask)
-    shield:ClearAllPoints()
-    shield:SetPoint("TOPLEFT", healthRect, "TOPLEFT", 0, -SHIELD_INSET)
-    shield:SetPoint("BOTTOMRIGHT", healthRect, "BOTTOMRIGHT", 0, SHIELD_INSET)
-    shield:SetReverseFill(true)
-    if hasFile(OVERLAY) then
-        local overlay = shield:CreateTexture(nil, "ARTWORK", nil, 1)
-        overlay:SetAllPoints(shield:GetStatusBarTexture())
-        overlay:SetTexture(OVERLAY, true, true) -- tiled both ways, as Blizzard's
-        if container.HealthBarMask then overlay:AddMaskTexture(container.HealthBarMask) end
+    -- Two shield bars in a holder that clips them to the visible band. While
+    -- the shield fits into the missing health ("after") it starts at the end
+    -- of the health fill; once it doesn't, it sits at the right end of the
+    -- bar and fills leftwards ("right"), so a full bar still shows its size.
+    -- Which one shows is the secret "clamped" flag of the heal prediction
+    -- calculator, applied as alpha without any comparison.
+    local holder = CreateFrame("Frame", "BoGlamShieldClip", container)
+    holder:SetPoint("TOPLEFT", healthRect, "TOPLEFT", 0, -SHIELD_INSET)
+    holder:SetPoint("BOTTOMRIGHT", healthRect, "BOTTOMRIGHT", 0, SHIELD_INSET)
+    holder:SetFrameLevel(level + 4)
+    holder:SetClipsChildren(true)
+    holder:EnableMouse(false)
+    local function newShield(name)
+        local bar = newBar(name, holder, holder, level + 5, SHIELD_FILL, SHIELD_TINT, container.HealthBarMask)
+        if hasFile(OVERLAY) then
+            local overlay = bar:CreateTexture(nil, "ARTWORK", nil, 1)
+            overlay:SetAllPoints(bar:GetStatusBarTexture())
+            overlay:SetTexture(OVERLAY, true, true) -- tiled both ways, as Blizzard's
+            if container.HealthBarMask then overlay:AddMaskTexture(container.HealthBarMask) end
+        end
+        return bar
     end
-    local healthNumbers = newNumbers(container, healthRect, level + 5)
+    local shield = newShield("BoGlamShield")
+    shield:SetReverseFill(true)
+    local after = newShield("BoGlamShieldAfter")
+    after:ClearAllPoints()
+    after:SetPoint("LEFT", health:GetStatusBarTexture(), "RIGHT", 0, 0)
+    local calculator = shieldCalculator(holder)
+    local healthNumbers = newNumbers(container, healthRect, level + 6)
 
     -- power and numbers
     local powerTint = ns.powerColor(UNIT)
@@ -187,8 +219,18 @@ local function build()
         health:SetValue(UnitHealth(UNIT))
     end)
     local updateShield = guarded("player shield bar", function()
-        shield:SetMinMaxValues(0, UnitHealthMax(UNIT))
+        local max = UnitHealthMax(UNIT)
+        shield:SetMinMaxValues(0, max)
         shield:SetValue(UnitGetTotalAbsorbs(UNIT))
+        if not calculator then return end
+        -- as wide as the health bar, so the same scale: value / max of it
+        after:SetSize(healthRect:GetWidth(), healthRect:GetHeight() - 2 * SHIELD_INSET)
+        UnitGetDetailedHealPrediction(UNIT, nil, calculator)
+        local amount, clamped = calculator:GetDamageAbsorbs()
+        after:SetMinMaxValues(0, max)
+        after:SetValue(amount)
+        after:SetAlphaFromBoolean(clamped, 0, 1)
+        shield:SetAlphaFromBoolean(clamped, 1, 0)
     end)
     local updateHealthNumbers = guarded("player health numbers", function()
         setPercent(healthNumbers.left, healthPercent() or percentOf(nil, UnitHealth(UNIT), UnitHealthMax(UNIT)))
