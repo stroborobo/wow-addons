@@ -87,11 +87,10 @@ Test commands run from the repo root in the dev shell (see Setup);
   a round backpack button with the free slot count in a large font, the
   other bags as small buttons next to it. The health and mana numbers on the
   player and target frames get the same face two points bigger, a normal
-  outline and no shadow. Their health and mana bars get Retail's bar art
-  (status bar atlases, by power type on the mana bar) and the health bars a
-  gradient, lighter on the left and darker on the right, so the number on the
-  right stands out; a plain saturated colour with the same gradient (said in
-  chat) if the client lacks the atlases.
+  outline and no shadow. Their health and mana bars get a texture of
+  our own (`media/Bar.tga`, drawn by `tools/make-bar-texture.py`), tinted:
+  health green, power bars in Blizzard's colour for their type; said in chat
+  if the file does not load.
   Also home of Auren: buff displays that work in combat (prototype), my TBC
   WeakAuras for the Paladin rebuilt for Forever, and missing-buff reminders
   for the other classes. In combat Forever hides aura data from addons, so
@@ -124,7 +123,7 @@ Test commands run from the repo root in the dev shell (see Setup);
     `lua tools/glam-unittext-smoke.lua`, `lua tools/glam-unitbars-smoke.lua`
   - Files (`src/Bo_Glam`): `Glam.lua` is the base (font, portrait mask,
     saved variables), `Professions.lua` and `Bags.lua` the readable bars,
-    `Widgets.lua` the building blocks of the combat displays, `Absorb.lua`, `UnitBars.lua` (bar art and gradient), `UnitText.lua` (the unit frame
+    `Widgets.lua` the building blocks of the combat displays, `Absorb.lua`, `UnitBars.lua` (bar texture and tint), `UnitText.lua` (the unit frame
     numbers), `Spells.lua`
     and `Missing.lua` what every class shares, one file per class
     (`Paladin.lua` holds everything Paladin: timer bars, seal background,
