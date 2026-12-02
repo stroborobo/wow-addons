@@ -8,15 +8,16 @@
 local _, ns = ...
 
 local GROW = 2
+local FALLBACK_SIZE = 10 -- TextStatusBarText inherits SystemFont_Outline_Small (GameFonts.xml)
 local KEYS = { "TextString", "LeftText", "RightText" }
 
-local applied = setmetatable({}, { __mode = "k" }) -- font string -> the size we set
+local hooked = setmetatable({}, { __mode = "k" }) -- font strings we hooked
 
+-- The size comes from the font object the string inherits, never from
+-- GetFont of the string itself (secret there, see ns.baseSize); and a
+-- font string is styled again on every call, so there is nothing to compare.
 local function style(text)
-    local font, size = text:GetFont()
-    if not font or (font == ns.FONT and size == applied[text]) then return end
-    applied[text] = size + GROW
-    ns.styleFont(text, size + GROW)
+    ns.styleFont(text, ns.baseSize(text, FALLBACK_SIZE, true) + GROW)
 end
 
 local function styleBar(bar)
@@ -25,7 +26,10 @@ local function styleBar(bar)
         local text = bar[key]
         if text then
             style(text)
-            pcall(hooksecurefunc, text, "SetFontObject", function() style(text) end)
+            if not hooked[text] then
+                hooked[text] = true
+                pcall(hooksecurefunc, text, "SetFontObject", function() style(text) end)
+            end
         end
     end
 end

@@ -28,6 +28,7 @@ local campText = text(12)
 local children = { { StatusBar = { rankText = bookText } }, { StatusBar = { Rank = { Text = campText } } }, {} }
 _G.ProfessionsBookFrame = frame({ ProfessionsContentFrame = { GetChildren = function() return unpack(children) end } })
 
+assert(loadfile("src/Bo_Core/Core.lua"))("Bo_Core", {})
 local ns = {}
 assert(loadfile("src/Bo_Glam/Glam.lua"))("Bo_Glam", ns)
 assert(loadfile("src/Bo_Glam/Professions.lua"))("Bo_Glam", ns)

@@ -11,6 +11,7 @@ local stubs = dofile("tools/stubs.lua")
 local check, finish = stubs.checker()
 
 local created, containers
+local errors -- what reached the error handler
 
 -- A fake region: records what the addon sets and ignores the rest. A method
 -- the fake doesn't know returns a fresh fake, which is what CreateAnimation
@@ -25,7 +26,8 @@ local function new(kind, name, parent, template)
     end })
     function f:SetPoint(...) self.points[#self.points + 1] = { ... } end
     function f:GetNumPoints() return #self.points end
-    function f:GetPoint(i) return unpack(self.points[i]) end
+    -- GetPoint may return secret values, which SetPoint refuses: never read
+    function f:GetPoint() error("GetPoint must not be read back") end
     function f:SetParent(p) self.parent = p end
     function f:ClearAllPoints() self.points = {} end
     function f:SetAllPoints(rel) self.allPoints = rel or self.parent end
@@ -171,6 +173,8 @@ local function setup(opts)
     _G.GetRealZoneText = function() return "Elwynn Forest" end
     _G.UnitExists = function() return world.target or false end
     _G.UnitIsDead = function() return false end
+    errors = {}
+    _G.geterrorhandler = function() return function(e) errors[#errors + 1] = e end end
     _G.UnitGetTotalAbsorbs = function() return 0 end
     _G.UnitHealthMax = function() return 1000 end
     _G.GetFileIDFromPath = nil
@@ -342,8 +346,15 @@ check("shield: the numbers have a frame of their own", numbers and numbers.paren
 check("shield: that frame is above the shield", numbers.level > shield.level, true)
 for _, key in ipairs({ "TextString", "LeftText", "RightText" }) do
     check("shield: " .. key .. " lifted onto it", _G.bars.HealthBar[key].parent, numbers)
-    check("shield: " .. key .. " keeps its anchor", point(_G.bars.HealthBar[key])[2], _G.bars)
+    check("shield: " .. key .. " anchored to the container", point(_G.bars.HealthBar[key])[2], _G.bars)
 end
+local anchors = {}
+for _, key in ipairs({ "TextString", "LeftText", "RightText" }) do
+    local p = point(_G.bars.HealthBar[key])
+    anchors[#anchors + 1] = table.concat({ p[1], p[3], p[4], p[5] }, ",")
+end
+check("shield: the numbers sit where Blizzard's XML puts them", table.concat(anchors, " "), "CENTER,CENTER,0,0 LEFT,LEFT,2,0 RIGHT,RIGHT,-2,0")
+check("shield: nothing went to the error handler", #errors, 0)
 check("shield: range is the max health", shield.max, 1000)
 check("shield: the secret value goes to the bar as it is", shield.value, secretAbsorb)
 check("shield: no mouse", shield.mouse ~= true, true)
@@ -366,6 +377,18 @@ _G.UnitGetTotalAbsorbs = nil
 loadAddon()
 login()
 check("shield: no absorb function, no bar", named("BoGlamAbsorb"), nil)
+
+-- A caught error goes to the error handler too, so BugSack records it
+setup({ class = "WARRIOR", book = spells() })
+local ns = loadAddon()
+ns.atLogin(function() error("boom") end)
+login()
+check("a failing start-up function reaches the error handler", errors[1] and errors[1]:find("boom", 1, true) ~= nil, true)
+setup({ class = "MAGE", book = spells({ "Frost Armor", 7301 }) })
+_G.C_Spell = { GetSpellTexture = function() error("no texture") end }
+loadAddon()
+login()
+check("a failing Auren part reaches the error handler", errors[1] and errors[1]:find("no texture", 1, true) ~= nil, true)
 
 -- Combat at login: nothing is built until combat ends, and then only once
 setup({ class = "PALADIN", combat = true, book = spells({ "Righteous Fury", 25780 }) })

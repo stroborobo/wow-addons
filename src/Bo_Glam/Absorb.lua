@@ -20,7 +20,6 @@ local FILL = "Interface\\RaidFrame\\Shield-Fill"
 local OVERLAY = "Interface\\RaidFrame\\Shield-Overlay"
 local FALLBACK = { 0.55, 0.8, 1, 0.9 } -- plain light blue if the client lacks the fill
 local ALPHA = 0.8 -- the health under the shield stays visible
-local TEXT_KEYS = { "TextString", "LeftText", "RightText" }
 
 -- Does the client know this file? A client without the lookup can't tell;
 -- then Blizzard's own files are trusted.
@@ -30,16 +29,20 @@ local function hasFile(path)
     return not ok or (type(id) == "number" and id > 0)
 end
 
--- Moves a font string onto `overlay`, keeping its anchors to `container`.
-local function lift(text, container, overlay)
-    local points = {}
-    for i = 1, text:GetNumPoints() do
-        local point, relative, relativePoint, x, y = text:GetPoint(i)
-        points[i] = { point, relative or container, relativePoint, x, y }
-    end
+-- Where Blizzard anchors the three numbers on the container (PlayerFrame.xml,
+-- HealthBarText CENTER 0,0; LeftText LEFT 2,0; RightText RIGHT -2,0). Not
+-- read back with GetPoint: it can return secret values, which SetPoint refuses.
+local ANCHORS = {
+    TextString = { "CENTER", 0, 0 },
+    LeftText = { "LEFT", 2, 0 },
+    RightText = { "RIGHT", -2, 0 },
+}
+
+-- Moves a font string onto `overlay`, anchored to `container` as before.
+local function lift(text, container, overlay, anchor)
     text:SetParent(overlay)
     text:ClearAllPoints()
-    for _, p in ipairs(points) do text:SetPoint(unpack(p)) end
+    text:SetPoint(anchor[1], container, anchor[1], anchor[2], anchor[3])
 end
 
 local function liftNumbers(bars, bar)
@@ -49,8 +52,8 @@ local function liftNumbers(bars, bar)
     overlay:SetAllPoints(bars)
     overlay:SetFrameLevel(bar:GetFrameLevel() + 1)
     overlay:EnableMouse(false)
-    for _, key in ipairs(TEXT_KEYS) do
-        if health[key] then lift(health[key], bars, overlay) end
+    for key, anchor in pairs(ANCHORS) do
+        if health[key] then lift(health[key], bars, overlay, anchor) end
     end
 end
 
@@ -84,7 +87,7 @@ local function build()
     end
 
     local lifted, err = pcall(liftNumbers, bars, bar)
-    if not lifted then print(PREFIX .. "shield bar: the health numbers stay under it: " .. tostring(err)) end
+    if not lifted then ns.report("shield bar, lifting the health numbers", err) end
 
     local failed = false
     local function update()
@@ -94,7 +97,7 @@ local function build()
         end)
         if not ok and not failed then
             failed = true
-            print(PREFIX .. "shield bar: " .. tostring(err))
+            ns.report("shield bar", err)
         end
     end
     local events = CreateFrame("Frame", nil, bar)

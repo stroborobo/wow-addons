@@ -3,6 +3,7 @@
 -- into Blizzard's tables, so nothing Blizzard reads later is tainted.
 local _, ns = ...
 
+local FALLBACK_SIZE = 10 -- if the string's size can't be read (a secret value)
 local GROW = 2 -- points added to Blizzard's size; the crafting bar is 18 high
 -- Blizzard's narrow number font is hard to read on the bright fills; the
 -- standard face with a thick outline holds up on any color (ns.styleFont).
@@ -11,10 +12,8 @@ local done = setmetatable({}, { __mode = "k" }) -- font strings already styled
 
 local function style(text)
     if not text or done[text] then return end
-    local font, size = text:GetFont()
-    if not font then return end
     done[text] = true
-    ns.styleFont(text, size + GROW)
+    ns.styleFont(text, ns.baseSize(text, FALLBACK_SIZE) + GROW)
     text:SetHeight(0) -- the crafting bar's text is fixed at 9 high; let it grow
 end
 

@@ -14,13 +14,11 @@
 
 local _, ns = ...
 
-local PREFIX = "|cff88ccffAuren:|r "
-
 -- Each part on its own: one that the client refuses must not take the
 -- others down, and must say so.
 local function run(name, fn)
     local ok, err = pcall(fn)
-    if not ok then print(PREFIX .. "|cffff6666" .. name .. " failed|r: " .. tostring(err)) end
+    if not ok then ns.report("Auren " .. name, err) end
 end
 
 local function build()

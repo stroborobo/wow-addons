@@ -17,6 +17,33 @@ ns.MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 -- offsets stay put.
 ns.SCALE = 0.8
 
+-- An error Glam caught goes to chat and to the error handler, so BugSack and
+-- BugGrabber record it with the others. Never swallow one with a print alone.
+function ns.report(what, err)
+    pcall(function() print("|cff88ccffGlam:|r " .. what .. " failed: " .. tostring(err)) end)
+    geterrorhandler()(err)
+end
+
+-- The size a font string starts from, to add to. Forever returns secret
+-- values from GetFont on some of Blizzard's font strings, which can't be
+-- compared or computed with, so a secret answer is skipped: the font object
+-- the string inherits (TextStatusBarText and the like) is asked instead, and
+-- at last `fallback`. objectFirst asks the font object before the string.
+local function plainSize(...)
+    local ok, _, size = pcall(...)
+    if ok and type(size) == "number" and not BoCore.isSecret(size) then return size end
+end
+function ns.baseSize(text, fallback, objectFirst)
+    local function fromObject()
+        local ok, object = pcall(text.GetFontObject, text)
+        return ok and object and plainSize(object.GetFont, object)
+    end
+    local function fromString() return plainSize(text.GetFont, text) end
+    local first, second = fromString, fromObject
+    if objectFirst then first, second = fromObject, fromString end
+    return first() or second() or fallback
+end
+
 -- Our font, outline and shadow on a font string, at this size.
 function ns.styleFont(text, size)
     text:SetFont(ns.FONT, size, ns.OUTLINE)
@@ -53,6 +80,6 @@ frame:SetScript("OnEvent", function(self, event, addon)
     self:UnregisterAllEvents()
     for _, fn in ipairs(startups) do
         local ok, err = pcall(fn)
-        if not ok then print("|cff88ccffGlam:|r |cffff6666failed|r: " .. tostring(err)) end
+        if not ok then ns.report("start-up", err) end
     end
 end)
