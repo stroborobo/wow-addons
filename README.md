@@ -84,7 +84,8 @@ Test commands run from the repo root in the dev shell (see Setup);
 - **Glam**: readable text on the profession skill bars (Blizzard's standard
   font, two points bigger, thick outline and shadow) and a readable bag bar:
   a round backpack button with the free slot count in a large font, the
-  other bags as small buttons next to it.
+  other bags as small buttons next to it. The health and mana numbers on the
+  player and target frames get the same font treatment as the skill bars.
   Also home of Auren: buff displays that work in combat (prototype), my TBC
   WeakAuras for the Paladin rebuilt for Forever, and missing-buff reminders
   for the other classes. In combat Forever hides aura data from addons, so
@@ -113,10 +114,11 @@ Test commands run from the repo root in the dev shell (see Setup);
     under the portrait, every class a creature type badge on the target.
     Nothing keyed to the time left.
   - Test: `lua tools/glam-smoke.lua`, `lua tools/glam-bags-smoke.lua`,
-    `lua tools/auren-smoke.lua`, `lua tools/glam-auren-smoke.lua`
+    `lua tools/auren-smoke.lua`, `lua tools/glam-auren-smoke.lua`,
+    `lua tools/glam-unittext-smoke.lua`
   - Files (`src/Bo_Glam`): `Glam.lua` is the base (font, portrait mask,
     saved variables), `Professions.lua` and `Bags.lua` the readable bars,
-    `Widgets.lua` the building blocks of the combat displays, `Absorb.lua`, `Spells.lua`
+    `Widgets.lua` the building blocks of the combat displays, `Absorb.lua`, `UnitText.lua` (the unit frame numbers), `Spells.lua`
     and `Missing.lua` what every class shares, one file per class
     (`Paladin.lua` holds everything Paladin: timer bars, seal background,
     stance bar), `CreatureBadge.lua`, and `Auren.lua` starts them at login

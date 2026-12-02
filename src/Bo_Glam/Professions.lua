@@ -5,8 +5,7 @@ local _, ns = ...
 
 local GROW = 2 -- points added to Blizzard's size; the crafting bar is 18 high
 -- Blizzard's narrow number font is hard to read on the bright fills; the
--- standard face with a thick outline holds up on any color (ns.FONT).
-local FONT, OUTLINE = ns.FONT, ns.OUTLINE
+-- standard face with a thick outline holds up on any color (ns.styleFont).
 
 local done = setmetatable({}, { __mode = "k" }) -- font strings already styled
 
@@ -15,9 +14,7 @@ local function style(text)
     local font, size = text:GetFont()
     if not font then return end
     done[text] = true
-    text:SetFont(FONT, size + GROW, OUTLINE)
-    text:SetShadowColor(0, 0, 0, 1)
-    text:SetShadowOffset(1, -1)
+    ns.styleFont(text, size + GROW)
     text:SetHeight(0) -- the crafting bar's text is fixed at 9 high; let it grow
 end
 

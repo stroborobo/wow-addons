@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Category-enUS: Bo's stuff
 ## Title: Glam
-## Notes: Blizzard's UI made up: the profession skill bars readable (bigger text, outline, shadow), a readable bag bar, buff displays that work in combat (Auren, English client only)
+## Notes: Blizzard's UI made up: the profession skill bars readable (bigger text, outline, shadow), a readable bag bar, readable health and mana numbers, a shield bar, buff displays that work in combat (Auren, English client only)
 ## Version: 0.1
 ## Dependencies: Bo_Core
 ## SavedVariables: BoGlamDB
@@ -25,3 +25,4 @@ Rogue.lua
 CreatureBadge.lua
 Auren.lua
 Absorb.lua
+UnitText.lua

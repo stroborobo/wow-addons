@@ -17,6 +17,13 @@ ns.MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 -- offsets stay put.
 ns.SCALE = 0.8
 
+-- Our font, outline and shadow on a font string, at this size.
+function ns.styleFont(text, size)
+    text:SetFont(ns.FONT, size, ns.OUTLINE)
+    text:SetShadowColor(0, 0, 0, 1)
+    text:SetShadowOffset(1, -1)
+end
+
 function ns.healthBars()
     local content = PlayerFrame.PlayerFrameContent
     local main = content and content.PlayerFrameContentMain
