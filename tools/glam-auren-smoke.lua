@@ -24,6 +24,9 @@ local function new(kind, name, parent, template)
         end
     end })
     function f:SetPoint(...) self.points[#self.points + 1] = { ... } end
+    function f:GetNumPoints() return #self.points end
+    function f:GetPoint(i) return unpack(self.points[i]) end
+    function f:SetParent(p) self.parent = p end
     function f:ClearAllPoints() self.points = {} end
     function f:SetAllPoints(rel) self.allPoints = rel or self.parent end
     function f:SetSize(w, h) self.w, self.h = w, h end
@@ -68,6 +71,11 @@ local function new(kind, name, parent, template)
     function f:CreateMaskTexture() return new("Mask", nil, self) end
     function f:CreateFontString() return new("FontString", nil, self) end
     function f:GetChildren() return unpack(self.children) end
+    if kind == "FontString" then
+        f.font = { "Fonts\\ARIALN.TTF", 10, "OUTLINE" }
+        function f:GetFont() return unpack(self.font) end
+        function f:SetFont(...) self.font = { ... } end
+    end
     if template == "ActionButtonSpellAlertTemplate" then
         f.ProcStartFlipbook, f.ProcLoop = new("sub"), new("sub")
     end
@@ -117,11 +125,18 @@ local world
 local function setup(opts)
     world = opts
     install()
-    for _, name in ipairs({ "BoAurenTracked", "BoAurenSeal", "BoAurenShards", "BoAurenCreature", "BoGlamBags", "BoGlamAbsorb" }) do
+    for _, name in ipairs({ "BoAurenTracked", "BoAurenSeal", "BoAurenShards", "BoAurenCreature", "BoGlamBags", "BoGlamAbsorb", "BoGlamAbsorbText" }) do
         _G[name] = nil
     end
     _G.BoGlamDB = nil
     local bars = new("Frame", "HealthBarsContainer")
+    -- the health numbers: font strings of the container, anchored to it
+    bars.HealthBar = {}
+    for _, key in ipairs({ "TextString", "LeftText", "RightText" }) do
+        local text = new("FontString", key, bars)
+        text:SetPoint("CENTER", bars, "CENTER", 0, 0)
+        bars.HealthBar[key] = text
+    end
     local portrait = new("Texture", "PlayerPortrait")
     _G.PlayerFrame = new("Frame", "PlayerFrame")
     PlayerFrame.PlayerFrameContent = { PlayerFrameContentMain = { HealthBarsContainer = bars } }
@@ -129,6 +144,7 @@ local function setup(opts)
     _G.bars, _G.portrait = bars, portrait
     _G.TargetFrame = new("Frame", "TargetFrame")
     TargetFrame.TargetFrameContainer = { Portrait = new("Texture", "TargetPortrait") }
+    TargetFrame.TargetFrameContent = {}
     _G.StanceBar = new("Frame", "StanceBar")
     _G.UIParent = new("Frame", "UIParent")
     _G.GameTooltip = new("Frame", "GameTooltip")
@@ -320,6 +336,14 @@ check("shield: covers the health bars", shield.allPoints, _G.bars)
 check("shield: fills from the right", shield.reverse, true)
 check("shield: Blizzard's shield texture", shield.statusTexture, "Interface\\RaidFrame\\Shield-Fill")
 check("shield: tiled pattern on top of the fill", shield.textures and shield.textures[1].texture, "Interface\\RaidFrame\\Shield-Overlay")
+check("shield: a little transparent", shield.alpha, 0.8)
+local numbers = named("BoGlamAbsorbText")
+check("shield: the numbers have a frame of their own", numbers and numbers.parent, _G.bars)
+check("shield: that frame is above the shield", numbers.level > shield.level, true)
+for _, key in ipairs({ "TextString", "LeftText", "RightText" }) do
+    check("shield: " .. key .. " lifted onto it", _G.bars.HealthBar[key].parent, numbers)
+    check("shield: " .. key .. " keeps its anchor", point(_G.bars.HealthBar[key])[2], _G.bars)
+end
 check("shield: range is the max health", shield.max, 1000)
 check("shield: the secret value goes to the bar as it is", shield.value, secretAbsorb)
 check("shield: no mouse", shield.mouse ~= true, true)
