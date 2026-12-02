@@ -9,7 +9,7 @@ local check, finish = stubs.checker()
 -- the simulator test (sim/tests/Bo_Core).
 local settings = stubs.settings()
 local fire = stubs.frames()
-for _, f in ipairs({ "Core.lua", "List.lua", "Settings.lua", "Loot.lua", "Store.lua", "Macros.lua" }) do
+for _, f in ipairs({ "Core.lua", "List.lua", "Settings.lua", "Loot.lua", "Tooltip.lua", "Store.lua", "Macros.lua" }) do
     assert(loadfile("src/Bo_Core/" .. f))("Bo_Core", {})
 end
 
@@ -216,6 +216,34 @@ do
     link, n = BoCore.ownLoot("You receive loot: |Hitem:10978::|h[Shard]|h|r.")
     check("own line without a count", n, 1)
     check("someone else's line", BoCore.ownLoot("Mate receives loot: |Hitem:10978::|h[Shard]|h|r."), nil)
+end
+
+-- showTooltip: refilled on a modifier change while GameTooltip is still the
+-- owner's, left alone once it isn't.
+do
+    local owner, shown, fills = nil, false, 0
+    _G.GameTooltip = {
+        SetOwner = function(_, o) owner = o end,
+        GetOwner = function() return owner end,
+        IsShown = function() return shown end,
+        Show = function() shown = true end,
+    }
+    local a, b = {}, {}
+    BoCore.showTooltip(a, function() fills = fills + 1 end)
+    check("filled once on show", fills, 1)
+    fire("MODIFIER_STATE_CHANGED", "LCTRL", 1)
+    check("refilled when a modifier changes", fills, 2)
+    check("the owner stays", owner, a)
+    owner = b -- another frame took the tooltip
+    fire("MODIFIER_STATE_CHANGED", "LCTRL", 0)
+    check("not refilled for someone else's tooltip", fills, 2)
+    owner = a
+    fire("MODIFIER_STATE_CHANGED", "LCTRL", 1)
+    check("stopped for good once the owner was lost", fills, 2)
+    BoCore.showTooltip(a, function() fills = fills + 1 end)
+    shown = false -- hidden: the mouse left
+    fire("MODIFIER_STATE_CHANGED", "LCTRL", 0)
+    check("not refilled once hidden", fills, 3)
 end
 
 finish()

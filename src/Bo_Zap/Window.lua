@@ -90,9 +90,11 @@ end
 local function tooltip(b)
     local row = b.row
     if not row then return end
-    GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
-    if row.bag then GameTooltip:SetBagItem(row.bag, row.slot) else GameTooltip:SetItemByID(row.id) end
-    GameTooltip:Show()
+    BoCore.showTooltip(b, function(tip)
+        local row = b.row -- the button may be reused while the tooltip is up
+        if not row then return end
+        if row.bag then tip:SetBagItem(row.bag, row.slot) else tip:SetItemByID(row.id) end
+    end)
 end
 
 -- Disenchant without a target: the game asks for the item.
@@ -402,9 +404,7 @@ local function newTile(parent)
     t.count:SetPoint("BOTTOMRIGHT", -2, 2)
     t:SetScript("OnEnter", function(self)
         if not self.item then return end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetHyperlink(self.item)
-        GameTooltip:Show()
+        BoCore.showTooltip(self, function(tip) tip:SetHyperlink(self.item) end)
     end)
     t:SetScript("OnLeave", GameTooltip_Hide)
 

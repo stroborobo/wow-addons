@@ -46,7 +46,8 @@ Test commands run from the repo root in the dev shell (see Setup);
 - **Core**: shared code for the other addons: windows as UI panels
   (`BoCore.panel`), scroll lists for the controller (`BoCore.scrollList`),
   the Bo's stuff options page, item counts that stay readable on any icon
-  (`BoCore.countText`, used by Zap), `BoCore.isSecret` (is a value a secret value). Kept small: a bug here breaks every
+  (`BoCore.countText`, used by Zap), tooltips that refill when a modifier
+  key changes (`BoCore.showTooltip`, used by Zap), `BoCore.isSecret` (is a value a secret value). Kept small: a bug here breaks every
   addon on it.
   - Changes on its own: nothing.
   - Open: Options → AddOns → Bo's stuff → All addons: larger item counts,
