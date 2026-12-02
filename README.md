@@ -114,7 +114,10 @@ Test commands run from the repo root in the dev shell (see Setup);
     mask leaves visible, so the white
     numbers stay readable) tinted shield blue, with Blizzard's tiled pattern on
     top; a plain light blue (said in chat) if the file does not load. The
-    values are secret and only handed to the bar.
+    values are secret and only handed to the bar. Blizzard's own shield on the
+    player frame (its absorb bar and the glow at the right edge) is made
+    invisible with SetAlpha(0), so the shield does not show twice; the target
+    frame is untouched.
   - Open: the small arrow left of the backpack folds the small bags away,
     kept per account; Shift-drag on the arrow moves the bar.
   - Needs: Core; for Auren, the English client (it knows spells, zones and

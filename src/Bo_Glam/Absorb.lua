@@ -61,6 +61,20 @@ local function liftNumbers(bars, bar)
     end
 end
 
+-- Blizzard draws its own player shield too (PlayerFrame.xml: HealthBar's
+-- TotalAbsorbBar, a hatched block after the end of the health fill, and its
+-- OverAbsorbGlow at the right edge): beside ours it would show twice. Both
+-- are made invisible with SetAlpha(0), which Blizzard never resets (it only
+-- calls Show, Hide and UpdateFillPosition on them); no Hide, so nothing it
+-- shows or hides changes. Heal prediction and heal absorb stay as they are.
+local BLIZZARD_SHIELD = { "TotalAbsorbBar", "OverAbsorbGlow" }
+local function hideBlizzardShield(health)
+    if not health then return end
+    for _, key in ipairs(BLIZZARD_SHIELD) do
+        if health[key] then health[key]:SetAlpha(0) end
+    end
+end
+
 local function build()
     local bars = ns.healthBars()
     if not bars then
@@ -100,6 +114,8 @@ local function build()
 
     local lifted, err = pcall(liftNumbers, bars, bar)
     if not lifted then ns.report("shield bar, lifting the health numbers", err) end
+    local hidden, hideErr = pcall(hideBlizzardShield, bars.HealthBar)
+    if not hidden then ns.report("shield bar, hiding Blizzard's shield", hideErr) end
 
     local failed = false
     local function update()

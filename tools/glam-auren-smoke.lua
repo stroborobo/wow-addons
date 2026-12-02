@@ -143,6 +143,10 @@ local function setup(opts)
     -- the health numbers: font strings of the container, anchored to it
     bars.HealthBar = new("StatusBar", "HealthBar", bars)
     bars.HealthBarMask = new("Mask", "HealthBarMask", bars)
+    -- Blizzard's own shield display and the heal prediction on the health bar
+    bars.HealthBar.TotalAbsorbBar = new("Frame", "TotalAbsorbBar", bars.HealthBar)
+    bars.HealthBar.OverAbsorbGlow = new("Texture", "OverAbsorbGlow", bars.HealthBar)
+    bars.HealthBar.MyHealPredictionBar = new("Frame", "MyHealPredictionBar", bars.HealthBar)
     for _, key in ipairs({ "TextString", "LeftText", "RightText" }) do
         local text = new("FontString", key, bars)
         text:SetPoint("CENTER", bars, "CENTER", 0, 0)
@@ -368,6 +372,9 @@ for _, key in ipairs({ "TextString", "LeftText", "RightText" }) do
     anchors[#anchors + 1] = table.concat({ p[1], p[3], p[4], p[5] }, ",")
 end
 check("shield: the numbers sit where Blizzard's XML puts them", table.concat(anchors, " "), "CENTER,CENTER,0,0 LEFT,LEFT,2,0 RIGHT,RIGHT,-2,0")
+check("Blizzard's own shield bar is invisible", _G.bars.HealthBar.TotalAbsorbBar.alpha, 0)
+check("Blizzard's over-shield glow is invisible", _G.bars.HealthBar.OverAbsorbGlow.alpha, 0)
+check("heal prediction is left alone", _G.bars.HealthBar.MyHealPredictionBar.alpha, 1)
 check("shield: nothing went to the error handler", #errors, 0)
 check("shield: range is the max health", shield.max, 1000)
 check("shield: the secret value goes to the bar as it is", shield.value, secretAbsorb)
