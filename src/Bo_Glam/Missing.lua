@@ -58,12 +58,7 @@ local function offHandWeapon()
     return loc == "INVTYPE_WEAPON" or loc == "INVTYPE_WEAPONOFFHAND"
 end
 
--- A fishing pole needs no enchant: classID 2 (weapon), subclass 20.
-local function fishingPole()
-    local id = GetInventoryItemID("player", INVSLOT_MAINHAND)
-    local class, subclass = select(6, C_Item.GetItemInfoInstant(id))
-    return class == 2 and subclass == 20
-end
+local fishingPole = ns.fishingPole -- a fishing pole needs no enchant
 
 -- A weapon without enchant (shaman imbues, rogue poisons); only with a
 -- weapon in hand, not while fishing, and the off hand only where it counts.

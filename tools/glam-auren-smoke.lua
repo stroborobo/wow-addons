@@ -136,6 +136,7 @@ local function hasId(set, id) return set and set[id] and true or false end
 -- the world around the addon, per scenario
 local function setup(opts)
     world = opts
+    world.equip = world.equip or { [16] = { 2, 7 } }
     install()
     for _, name in ipairs({ "BoAurenTracked", "BoAurenSeal", "BoAurenShards", "BoAurenCreature", "BoGlamBags", "BoGlamHealth", "BoGlamShield", "BoGlamPower" }) do
         _G[name] = nil
@@ -188,7 +189,14 @@ local function setup(opts)
     _G.CustomAuraContainerAuraProcessingPolicy = { None = 0 }
     _G.C_Texture = { GetAtlasInfo = function() return {} end }
     _G.C_Spell = { GetSpellTexture = function(id) return "tex" .. id end }
-    _G.C_Item = { GetItemIconByID = function(id) return "item" .. id end, GetItemCount = function() return 0 end }
+    -- what is equipped: world.equip[slot] = { class, subclass }, a sword in the main hand by default
+    _G.INVSLOT_MAINHAND, _G.INVSLOT_OFFHAND = 16, 17
+    _G.GetInventoryItemID = function(_, slot) return world.equip[slot] and slot end
+    _G.C_Item = { GetItemIconByID = function(id) return "item" .. id end, GetItemCount = function() return 0 end,
+        GetItemInfoInstant = function(id)
+            local item = world.equip[id]
+            return id, nil, nil, nil, nil, item[1], item[2]
+        end }
     _G.C_Timer = { After = function() end }
     _G.UnitClass = function() return world.class, world.class end
     _G.InCombatLockdown = function() return world.combat or false end
@@ -278,6 +286,21 @@ check("paladin: missing-buff cells (Righteous Fury, a blessing)", #cells, 2)
 check("paladin: cells are scaled", cells[1].scale, 0.8)
 check("paladin: cells are anchored to the health bars", point(cells[1])[2], _G.bars)
 check("paladin: cells hide when quiet", count(cells[1].children, function(c) return c.events.PLAYER_DEAD end), 1)
+-- the missing buffs stay quiet without a weapon or shield (fishing, empty hands)
+local function cellAlpha(equip)
+    world.equip = equip
+    fire("PLAYER_EQUIPMENT_CHANGED")
+    return cells[1].alpha
+end
+check("missing buffs: shown with a weapon", cellAlpha({ [16] = { 2, 7 } }), 1)
+check("missing buffs: quiet with a fishing pole", cellAlpha({ [16] = { 2, 20 } }), 0)
+check("missing buffs: quiet with empty hands", cellAlpha({}), 0)
+check("missing buffs: shown with a weapon in the off hand only", cellAlpha({ [17] = { 2, 0 } }), 1)
+check("missing buffs: shown with a shield", cellAlpha({ [17] = { 4, 6 } }), 1)
+check("missing buffs: quiet with another armor in the off hand", cellAlpha({ [17] = { 4, 0 } }), 0)
+check("missing buffs: quiet with a pole and nothing else, off hand a book", cellAlpha({ [16] = { 2, 20 }, [17] = { 4, 0 } }), 0)
+check("missing buffs: shown with a pole and a shield", cellAlpha({ [16] = { 2, 20 }, [17] = { 4, 6 } }), 1)
+cellAlpha({ [16] = { 2, 7 } })
 check("paladin: nine aura containers in all", #containers, 9)
 check("paladin: the aura glow sits at the stance bar", count(created, function(f)
     return f.parent == UIParent and point(f)[2] == StanceBar end), 1)

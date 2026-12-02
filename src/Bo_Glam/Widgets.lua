@@ -235,8 +235,8 @@ end
 -- The cell is larger than the icon, so the clip leaves room for the glow.
 -- An entry is a buff ({ ids }) or a check ({ missing, events, icon }).
 -- When reminders only nag, as the TBC WeakAuras' load conditions had it:
--- missing buffs not while dead, mounted, on a flight path or in a capital
--- city; the aura glow only not while dead. Alpha, not Hide: the cells hold
+-- missing buffs not while dead, mounted, on a flight path, in a capital
+-- city or without a weapon or shield equipped (fishing); the aura glow only not while dead. Alpha, not Hide: the cells hold
 -- Blizzard's containers.
 local CAPITALS = {
     ["Stormwind City"] = true, ["Ironforge"] = true, ["Darnassus"] = true,
@@ -244,10 +244,40 @@ local CAPITALS = {
     ["Undercity"] = true, ["Silvermoon City"] = true, ["Shattrath City"] = true,
 }
 
+-- classID and subclassID of what sits in an equipment slot.
+local function itemClass(slot)
+    local id = GetInventoryItemID("player", slot)
+    if not id then return nil end
+    local class, subclass = select(6, C_Item.GetItemInfoInstant(id))
+    return class, subclass
+end
+
+-- classID 2 is weapons, subclass 20 the fishing pole; classID 4 armor,
+-- subclass 6 shields.
+local function fishingPole()
+    local class, subclass = itemClass(INVSLOT_MAINHAND)
+    return class == 2 and subclass == 20
+end
+
+local function isWeapon(slot)
+    local class, subclass = itemClass(slot)
+    return class == 2 and type(subclass) == "number" and subclass <= 19
+end
+
+-- The TBC WeakAuras' shared load condition was "item type equipped" 1030 and
+-- 512..531 (classID * 256 + subclass): every weapon subclass but the fishing
+-- pole, or a shield. Without one of those (a pole, or empty hands) the missing
+-- buffs stayed quiet.
+local function armed()
+    if isWeapon(INVSLOT_MAINHAND) or isWeapon(INVSLOT_OFFHAND) then return true end
+    local class, subclass = itemClass(INVSLOT_OFFHAND)
+    return class == 4 and subclass == 6
+end
+
 local function quiet(deathOnly)
     if UnitIsDeadOrGhost("player") then return true end
     if deathOnly then return false end
-    return IsMounted() or UnitOnTaxi("player") or CAPITALS[GetRealZoneText()] or false
+    return IsMounted() or UnitOnTaxi("player") or CAPITALS[GetRealZoneText()] or not armed()
 end
 
 local function hideWhenQuiet(frame, deathOnly)
@@ -255,7 +285,7 @@ local function hideWhenQuiet(frame, deathOnly)
     local function update() frame:SetAlpha(quiet(deathOnly) and 0 or 1) end
     for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_DEAD", "PLAYER_ALIVE",
         "PLAYER_UNGHOST", "PLAYER_MOUNT_DISPLAY_CHANGED", "PLAYER_CONTROL_LOST",
-        "PLAYER_CONTROL_GAINED", "ZONE_CHANGED_NEW_AREA" }) do
+        "PLAYER_CONTROL_GAINED", "ZONE_CHANGED_NEW_AREA", "PLAYER_EQUIPMENT_CHANGED" }) do
         watch:RegisterEvent(event)
     end
     -- the taxi flag may follow the control event by a moment
@@ -266,4 +296,4 @@ end
 ns.BAR_W, ns.BAR_H = BAR_W, BAR_H
 ns.container, ns.slot, ns.whenMissing, ns.whenTrue = container, slot, whenMissing, whenTrue
 ns.timerBar, ns.pips, ns.border, ns.fadeIn = timerBar, pips, border, fadeIn
-ns.pulse, ns.procIcon, ns.hideWhenQuiet = pulse, procIcon, hideWhenQuiet
+ns.pulse, ns.procIcon, ns.hideWhenQuiet, ns.fishingPole = pulse, procIcon, hideWhenQuiet, fishingPole

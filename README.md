@@ -139,6 +139,9 @@ Test commands run from the repo root in the dev shell (see Setup);
   - Auren: other classes get missing-buff reminders, Warlocks soul shards
     under the portrait, every class a creature type badge on the target.
     Nothing keyed to the time left.
+    The missing-buff reminders are quiet, as in the TBC WeakAuras, while dead,
+    mounted, on a flight path, in a capital city, or without a weapon or
+    shield equipped (a fishing pole alone counts as none).
   - Test: `lua tools/glam-smoke.lua`, `lua tools/glam-bags-smoke.lua`,
     `lua tools/auren-smoke.lua`, `lua tools/glam-auren-smoke.lua`,
     `lua tools/glam-unittext-smoke.lua`, `lua tools/glam-unitbars-smoke.lua`,
