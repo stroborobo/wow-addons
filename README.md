@@ -149,7 +149,12 @@ Test commands run from the repo root in the dev shell (see Setup);
     raw and mapped gamepad state, the frames that take gamepad buttons,
     keyboard focus) runs only from "Probe: gamepad check", asks you to press
     gamepad buttons for 3 seconds and then, out of combat, sets
-    `GamePadEnable` to 0 and back to 1. Probes listed with `ns.menu` get such an entry.
+    `GamePadEnable` to 0 and back to 1.
+    `absorb` (are shields absorbs on the player, and does a hidden
+    StatusBar accept the values in combat?) logs on
+    `UNIT_ABSORB_AMOUNT_CHANGED` and on entering and leaving combat, the
+    newest 40 lines, and once from "Probe: absorb check". Probes listed
+    with `ns.menu` get such an entry.
   - Client facts: assumptions about the client, measured once in the game
     with no work for the player (`src/Bo_Probe/ClientFacts.lua`, engine
     `Facts.lua`). A fact is measured once per client build: one whose saved
@@ -166,6 +171,7 @@ Test commands run from the repo root in the dev shell (see Setup);
     were read or remembered, by hand.
   - Test: `lua tools/probe-smoke.lua`,
     `lua tools/probe-padcheck-smoke.lua`,
+    `lua tools/probe-absorb-smoke.lua`,
     `lua tools/facts-smoke.lua`, `lua tools/test-client-facts.lua`
 - **Quartermaster**: class spell macros and consumable macros, kept current;
   home of the Bo's stuff minimap button (click: options, right click:

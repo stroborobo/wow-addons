@@ -813,3 +813,83 @@ ns.add("padcheck", function(log, run)
     log("started", "devices", check.before.activeDevice, check.before.combinedDevice)
 end)
 ns.menu("padcheck", "gamepad check", "Interface\\Icons\\INV_Misc_Gear_01")
+
+-- Absorb check: does Forever report shields as absorbs on the player, and can
+-- a StatusBar show them in combat? Logs, newest ABSORB_KEEP lines in
+-- BoProbeDB.results.absorb.recent, on UNIT_ABSORB_AMOUNT_CHANGED (player) and
+-- on entering and leaving combat, and once from "Probe: absorb check". The
+-- calls are the ones Blizzard's UnitFrame.lua (UnitFrameHealPredictionBars_Update)
+-- makes. A value is never compared or computed with, because a secret value
+-- errors on that; only type, issecretvalue and the bar's pcall results are read.
+local ABSORB_KEEP = 40
+
+local function secretFlag(value)
+    if type(issecretvalue) ~= "function" then return "no issecretvalue" end
+    local ok, secret = pcall(issecretvalue, value)
+    return ok and (secret and "secret" or "plain") or "ERROR " .. tostring(secret)
+end
+
+-- Text of a value that may be secret: tostring of a secret can raise.
+local function shown(value)
+    local ok, text = pcall(tostring, value)
+    return ok and text or "<unprintable>"
+end
+
+local absorbBar
+local function absorbBarTest(label, getMax, getValue)
+    if type(CreateFrame) ~= "function" then return label .. " bar: no CreateFrame" end
+    if not absorbBar then
+        local ok, bar = pcall(CreateFrame, "StatusBar")
+        if not ok then return label .. " bar: ERROR " .. tostring(bar) end
+        pcall(bar.Hide, bar)
+        absorbBar = bar
+    end
+    local okRange, errRange = pcall(absorbBar.SetMinMaxValues, absorbBar, 0, getMax)
+    local okValue, errValue = pcall(absorbBar.SetValue, absorbBar, getValue)
+    return string.format("%s bar: SetMinMaxValues %s, SetValue %s", label,
+        okRange and "ok" or "ERR " .. shown(errRange), okValue and "ok" or "ERR " .. shown(errValue))
+end
+
+local function absorbSnapshot(what)
+    local store = ns.store("absorb")
+    local function out(...) ns.remember(store, ABSORB_KEEP, ...) end
+    local combat = InCombatLockdown and InCombatLockdown() and "combat" or "no combat"
+    local fns = { absorb = UnitGetTotalAbsorbs, healAbsorb = UnitGetTotalHealAbsorbs,
+        health = UnitHealth, max = UnitHealthMax }
+    local values, parts = {}, {}
+    for _, key in ipairs({ "absorb", "healAbsorb", "health", "max" }) do
+        local fn = fns[key]
+        if type(fn) ~= "function" then
+            parts[#parts + 1] = key .. "=no such function"
+        else
+            local ok, value = pcall(fn, "player")
+            values[key] = ok and value or nil
+            parts[#parts + 1] = ok and string.format("%s=%s (%s, %s)", key, shown(value), type(value), secretFlag(value))
+                or key .. "=ERROR " .. shown(value)
+        end
+    end
+    out(what, combat, table.concat(parts, "; "))
+    out(what, combat, absorbBarTest("absorb", values.max, values.absorb))
+    out(what, combat, absorbBarTest("health", values.max, values.health))
+end
+
+local absorbWatching = false
+ns.add("absorb", function(log, run)
+    if not absorbWatching then
+        absorbWatching = true
+        local store = ns.store("absorb")
+        local frame = CreateFrame("Frame")
+        for _, event in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
+            if not pcall(frame.RegisterEvent, frame, event) then ns.remember(store, ABSORB_KEEP, "no such event", event) end
+        end
+        if not pcall(frame.RegisterUnitEvent, frame, "UNIT_ABSORB_AMOUNT_CHANGED", "player") then
+            ns.remember(store, ABSORB_KEEP, "no such event", "UNIT_ABSORB_AMOUNT_CHANGED")
+        end
+        frame:SetScript("OnEvent", function(_, event) absorbSnapshot(event) end)
+    end
+    if run.trigger == "absorb" then
+        absorbSnapshot("menu")
+        print("|cff88ccffProbe|r: absorb check logged; Reload to save")
+    end
+end)
+ns.menu("absorb", "absorb check", "Interface\\Icons\\Spell_Holy_PowerWordShield")
