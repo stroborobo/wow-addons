@@ -44,18 +44,37 @@ function ns.baseSize(text, fallback, objectFirst)
     return first() or second() or fallback
 end
 
--- Our font, outline and shadow on a font string, at this size. With
--- { shadow = false } the shadow is cleared explicitly, so the one of
--- Blizzard's font object doesn't stay.
+-- Our font, outline and shadow on a font string, at this size. Options:
+-- { shadow = false } clears the shadow explicitly, so the one of Blizzard's
+-- font object doesn't stay; { outline = "OUTLINE" } instead of the thick one.
 function ns.styleFont(text, size, options)
-    text:SetFont(ns.FONT, size, ns.OUTLINE)
-    if options and options.shadow == false then
+    options = options or {}
+    text:SetFont(ns.FONT, size, options.outline or ns.OUTLINE)
+    if options.shadow == false then
         text:SetShadowColor(0, 0, 0, 0)
         text:SetShadowOffset(0, 0)
     else
         text:SetShadowColor(0, 0, 0, 1)
         text:SetShadowOffset(1, -1)
     end
+end
+
+-- The status bars of the player and target frames, found without writing
+-- into Blizzard's tables: a list of { unit, kind = "health" | "mana", bar }.
+function ns.unitBars()
+    local list = {}
+    local function add(unit, kind, bar)
+        if bar then list[#list + 1] = { unit = unit, kind = kind, bar = bar } end
+    end
+    local content = PlayerFrame and PlayerFrame.PlayerFrameContent
+    local main = content and content.PlayerFrameContentMain
+    add("player", "health", main and main.HealthBarsContainer and main.HealthBarsContainer.HealthBar)
+    add("player", "mana", main and main.ManaBarArea and main.ManaBarArea.ManaBar)
+    local targetContent = TargetFrame and TargetFrame.TargetFrameContent
+    local targetMain = targetContent and targetContent.TargetFrameContentMain
+    add("target", "health", targetMain and targetMain.HealthBarsContainer and targetMain.HealthBarsContainer.HealthBar)
+    add("target", "mana", targetMain and targetMain.ManaBar)
+    return list
 end
 
 function ns.healthBars()

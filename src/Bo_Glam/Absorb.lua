@@ -68,23 +68,31 @@ local function build()
         return
     end
     local bar = CreateFrame("StatusBar", "BoGlamAbsorb", PlayerFrame)
-    bar:SetAllPoints(bars)
+    bar:SetAllPoints(bars.HealthBar or bars)
     bar:SetFrameLevel(bars:GetFrameLevel() + 3)
     bar:EnableMouse(false)
     bar:SetReverseFill(true)
     bar:SetAlpha(ALPHA)
+    -- The health bar sticks out of its container and is cut to shape by the
+    -- container's mask; the shield gets the same mask, so the corners match.
+    local mask = bars.HealthBarMask
+    local function masked(texture)
+        if mask then texture:AddMaskTexture(mask) end
+    end
     if hasFile(FILL) then
         bar:SetStatusBarTexture(FILL)
         if hasFile(OVERLAY) then
             local overlay = bar:CreateTexture(nil, "ARTWORK", nil, 1)
             overlay:SetAllPoints(bar:GetStatusBarTexture())
             overlay:SetTexture(OVERLAY, true, true) -- tiled both ways, as Blizzard's
+            masked(overlay)
         end
     else
         print(PREFIX .. "shield bar: this client lacks " .. FILL .. ", plain fill instead")
         bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
         bar:GetStatusBarTexture():SetVertexColor(unpack(FALLBACK))
     end
+    masked(bar:GetStatusBarTexture())
 
     local lifted, err = pcall(liftNumbers, bars, bar)
     if not lifted then ns.report("shield bar, lifting the health numbers", err) end

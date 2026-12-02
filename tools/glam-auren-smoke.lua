@@ -71,6 +71,7 @@ local function new(kind, name, parent, template)
         return t
     end
     function f:CreateMaskTexture() return new("Mask", nil, self) end
+    function f:AddMaskTexture(m) self.masks = self.masks or {}; self.masks[#self.masks + 1] = m end
     function f:CreateFontString() return new("FontString", nil, self) end
     function f:GetChildren() return unpack(self.children) end
     if kind == "FontString" then
@@ -133,7 +134,8 @@ local function setup(opts)
     _G.BoGlamDB = nil
     local bars = new("Frame", "HealthBarsContainer")
     -- the health numbers: font strings of the container, anchored to it
-    bars.HealthBar = {}
+    bars.HealthBar = new("StatusBar", "HealthBar", bars)
+    bars.HealthBarMask = new("Mask", "HealthBarMask", bars)
     for _, key in ipairs({ "TextString", "LeftText", "RightText" }) do
         local text = new("FontString", key, bars)
         text:SetPoint("CENTER", bars, "CENTER", 0, 0)
@@ -152,6 +154,8 @@ local function setup(opts)
     _G.GameTooltip = new("Frame", "GameTooltip")
     _G.C_AddOns = { IsAddOnLoaded = function() return false end }
     _G.hooksecurefunc = function() end
+    _G.C_Texture = { GetAtlasInfo = function() return {} end }
+    _G.UnitPowerType = function() return 0, "MANA" end
     _G.STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
     _G.CreateColor = function() return {} end
     _G.tContains = function(list, v)
@@ -336,7 +340,9 @@ loadAddon()
 login()
 local shield = named("BoGlamAbsorb")
 check("shield: bar exists on the PlayerFrame", shield and shield.parent, PlayerFrame)
-check("shield: covers the health bars", shield.allPoints, _G.bars)
+check("shield: covers the health bar itself, not the container", shield.allPoints, _G.bars.HealthBar)
+check("shield: fill cut by the health bar's mask", shield.fill.masks and shield.fill.masks[1], _G.bars.HealthBarMask)
+check("shield: pattern cut by it too", shield.textures[1].masks and shield.textures[1].masks[1], _G.bars.HealthBarMask)
 check("shield: fills from the right", shield.reverse, true)
 check("shield: Blizzard's shield texture", shield.statusTexture, "Interface\\RaidFrame\\Shield-Fill")
 check("shield: tiled pattern on top of the fill", shield.textures and shield.textures[1].texture, "Interface\\RaidFrame\\Shield-Overlay")

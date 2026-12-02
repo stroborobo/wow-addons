@@ -25,4 +25,5 @@ Rogue.lua
 CreatureBadge.lua
 Auren.lua
 Absorb.lua
+UnitBars.lua
 UnitText.lua

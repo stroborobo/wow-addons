@@ -54,17 +54,17 @@ end
 fire("PLAYER_LOGIN")
 
 local function font(t) return table.concat(t.font, ",") end
-check("player health text", font(playerHealth.TextString), "Fonts\\FRIZQT__.TTF,12,THICKOUTLINE")
+check("player health text", font(playerHealth.TextString), "Fonts\\FRIZQT__.TTF,12,OUTLINE")
 check("player health left text", playerHealth.LeftText.font[2], 12)
 check("player health right text", playerHealth.RightText.font[2], 12)
-check("player mana text", font(playerMana.TextString), "Fonts\\FRIZQT__.TTF,12,THICKOUTLINE")
+check("player mana text", font(playerMana.TextString), "Fonts\\FRIZQT__.TTF,12,OUTLINE")
 check("target health text", targetHealth.TextString.font[2], 12)
 check("target mana right text", targetMana.RightText.font[2], 12)
 check("no shadow: it would cover the shield", table.concat(playerMana.TextString.shadow, ","), "0,0,0,0")
 check("no shadow offset", table.concat(playerMana.TextString.offset, ","), "0,0")
 
 playerHealth.TextString:SetFontObject()
-check("Blizzard sets a font object: styled again", font(playerHealth.TextString), "Fonts\\FRIZQT__.TTF,12,THICKOUTLINE")
+check("Blizzard sets a font object: styled again", font(playerHealth.TextString), "Fonts\\FRIZQT__.TTF,12,OUTLINE")
 local sets = playerHealth.TextString.sets
 playerHealth.TextString:SetFontObject()
 check("and every time", playerHealth.TextString.sets, sets + 1)
@@ -81,7 +81,7 @@ for _, file in ipairs({ "Glam.lua", "UnitText.lua" }) do
     assert(loadfile("src/Bo_Glam/" .. file))("Bo_Glam", ns3)
 end
 fire("PLAYER_LOGIN")
-check("secret GetFont: size from the font object", font(secretBar.TextString), "Fonts\\FRIZQT__.TTF,12,THICKOUTLINE")
+check("secret GetFont: size from the font object", font(secretBar.TextString), "Fonts\\FRIZQT__.TTF,12,OUTLINE")
 secretBar.TextString:SetFontObject()
 check("secret GetFont: styled again after Blizzard sets a font object", secretBar.TextString.font[2], 12)
 object.GetFont = function() return secret, secret, secret end
