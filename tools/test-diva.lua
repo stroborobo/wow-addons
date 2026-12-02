@@ -27,6 +27,24 @@ check("lone keyword", parsed("Party"), "nil|nil")
 check("keyword mid text", parsed("Hello party people"), "nil|nil")
 
 check("shout", parsed("Shout, over here"), "YELL|over here")
+-- emote: a known word is the real emote, anything else a free emote
+local words = { wave = "wave", dance = "dance", cheer = "cheer" }
+local function emoted(text)
+    local e = ns.parseEmote(text, words)
+    if not e then return "nil" end
+    return e.kind .. "|" .. tostring(e.token) .. "|" .. tostring(e.text) .. "|" .. tostring(e.empty)
+end
+check("emote known word", emoted("Emote wave"), "emote|wave|nil|nil")
+check("emote known word, dictation period", emoted("Emote wave."), "emote|wave|nil|nil")
+check("emote mixed case", emoted("EMOTE Dance"), "emote|dance|nil|nil")
+check("emote with colon", emoted("emote: cheer"), "emote|cheer|nil|nil")
+check("emote free text", emoted("Emote bows deeply."), "emote|nil|bows deeply.|nil")
+check("emote known word inside text is free", emoted("emote wave hello"), "emote|nil|wave hello|nil")
+check("emote unknown single word is free", emoted("emote shivers"), "emote|nil|shivers|nil")
+check("emote alone", emoted("Emote"), "emote|nil|nil|true")
+check("emote alone with period", emoted("Emote."), "emote|nil|nil|true")
+check("emote mid text is no keyword", emoted("I emote wave"), "nil")
+check("emote wave cancel is cancelled", tostring(ns.cancelled("emote wave cancel")), "true")
 check("cancel", tostring(ns.cancelled("Party, Zelle hello cancel.")), "true")
 check("abbrechen", tostring(ns.cancelled("bla bla Abbrechen")), "true")
 check("cancel mid text", tostring(ns.cancelled("cancel the pull now")), "false")

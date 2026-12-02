@@ -60,6 +60,23 @@ function ns.parse(text)
     return kind, rest
 end
 
+-- "Emote wave" -> { kind = "emote", token = "wave" }: the text is exactly one
+-- known emote word, so the real emote with its animation. "Emote dances
+-- wildly" -> { kind = "emote", text = "dances wildly" }: a free emote. A lone
+-- "Emote" -> { kind = "emote", empty = true }. Nil when the first word isn't
+-- "emote". tokens: lower-case word the client knows -> what to send after the
+-- slash (the game passes its own emote list in, a test its own).
+function ns.parseEmote(text, tokens)
+    local word, rest = text:match("^%s*(%S+)%s*(.-)%s*$")
+    if not word or bare(word) ~= "emote" then return nil end
+    rest = rest:gsub("^[%p%s]+", "")
+    if rest == "" then return { kind = "emote", empty = true } end
+    local single = rest:match("^(%S+)$")
+    local token = single and tokens[bare(single)]
+    if token then return { kind = "emote", token = token } end
+    return { kind = "emote", text = rest }
+end
+
 -- "… cancel" / "… abbrechen" as the last word: send nothing. The only way
 -- to drop a botched dictation from the controller without another button.
 ns.CANCEL_WORDS = { cancel = true, abbrechen = true }

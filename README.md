@@ -71,6 +71,11 @@ Test commands run from the repo root in the dev shell (see Setup);
   chat box; Diva picks the channel from a keyword at the start when the
   message is sent. Keywords and "cancel" apply only to a box opened with
   Diva's key binding; a message typed by hand goes where the box points.
+  The keyword `emote` (English only): `emote wave` performs the real emote
+  with its animation when the text is exactly one emote word the client
+  knows (the ones `/wave`, `/dance` take), aimed at your target as the slash
+  command is; any other text (`emote bows deeply`) goes out as a free emote,
+  like `/e`; a lone `emote` sends nothing and says so.
   - Changes on its own: the chat box's channel, which follows your group and
     comes back after login and `/reload`; it logs your last 500 sent
     messages, whispers included, in its SavedVariables (`BoDivaDB.log`).

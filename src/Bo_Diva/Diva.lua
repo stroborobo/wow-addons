@@ -224,6 +224,20 @@ local function generalChannel()
     end
 end
 
+-- The emote words the client itself knows (the ones /wave, /dance ... take):
+-- hash_EmoteTokenList is its table of slash command word -> emote token, filled
+-- when the chat frame is set up. Lower case; read once it has entries.
+local emoteWords
+local function emoteTokens()
+    if not emoteWords then
+        local words = {}
+        for command in pairs(hash_EmoteTokenList or {}) do words[command:lower()] = command:lower() end
+        if next(words) then emoteWords = words end
+        return words
+    end
+    return emoteWords
+end
+
 -- Right before WoW sends: rewrite text and channel. Emptying the text makes
 -- WoW send nothing, which is how a message Diva can't place stays unsent;
 -- it is printed so nothing dictated is lost.
@@ -255,6 +269,8 @@ local function beforeSend(_, box)
     local dictated = entry.opened ~= nil
     local kind, rest
     if dictated then kind, rest = ns.parse(text) end
+    local emote = dictated and ns.parseEmote(text, emoteTokens())
+    if emote and emote.text then kind, rest = "EMOTE", emote.text end
     local function correct(message)
         return ns.correctNames(ns.correctTerms(message, terms), worldNames())
     end
@@ -268,6 +284,15 @@ local function beforeSend(_, box)
         say("Cancelled. Not sent: " .. original)
         box:SetText("")
         entry.refused = "cancelled"
+        return
+    end
+    if emote and emote.empty then return refuse("Emote what?") end
+    if emote and emote.token then
+        -- the chat box runs its own slash command: the real emote, aimed at
+        -- the target as /wave is, by the client's untainted code
+        entry.keyword = "EMOTE"
+        box:SetText("/" .. emote.token)
+        entry.sent, entry.channel = box:GetText(), box:GetChatType()
         return
     end
     if not kind then
