@@ -11,6 +11,7 @@ local stubs = dofile("tools/stubs.lua")
 local check, finish = stubs.checker()
 
 local created, containers
+local world -- the scenario: what the fake client has and lacks
 local errors -- what reached the error handler
 
 -- A fake region: records what the addon sets and ignores the rest. A method
@@ -49,6 +50,7 @@ local function new(kind, name, parent, template)
     function f:SetUnit(u) self.unit = u end
     function f:SetAtlas(a) self.atlas = a end
     function f:SetTexture(t) self.texture = t end
+    function f:GetTexture() return self.texture end
     function f:SetText(t) self.text = t end
     function f:SetIcon(i) self.icon = i end
     function f:SetScript(n, fn) self.scripts[n] = fn end
@@ -58,7 +60,13 @@ local function new(kind, name, parent, template)
     function f:UnregisterAllEvents() self.events = {} end
     function f:UnregisterEvent(e) self.events[e] = nil end
     function f:GetStatusBarTexture() self.fill = self.fill or new("Texture"); return self.fill end
-    function f:SetStatusBarTexture(t) self.statusTexture = t; self.fill = self.fill or new("Texture") end
+    function f:SetStatusBarTexture(t)
+        self.statusTexture = t
+        self.fill = self.fill or new("Texture")
+        -- a file the fake client doesn't have loads as nothing
+        if world and world.missing and world.missing[t] then self.fill.texture = nil else self.fill.texture = t end
+    end
+    function f:SetStatusBarColor(...) self.color = { ... } end
     function f:SetReverseFill(r) self.reverse = r end
     function f:SetMinMaxValues(a, b) self.min, self.max = a, b end
     function f:SetValue(v) self.value = v end
@@ -124,7 +132,6 @@ end
 local function hasId(set, id) return set and set[id] and true or false end
 
 -- the world around the addon, per scenario
-local world
 local function setup(opts)
     world = opts
     install()
@@ -344,9 +351,10 @@ check("shield: covers the health bar itself, not the container", shield.allPoint
 check("shield: fill cut by the health bar's mask", shield.fill.masks and shield.fill.masks[1], _G.bars.HealthBarMask)
 check("shield: pattern cut by it too", shield.textures[1].masks and shield.textures[1].masks[1], _G.bars.HealthBarMask)
 check("shield: fills from the right", shield.reverse, true)
-check("shield: Blizzard's shield texture", shield.statusTexture, "Interface\\RaidFrame\\Shield-Fill")
+check("shield: our own fill", shield.statusTexture, "Interface\\AddOns\\Bo_Glam\\media\\Shield.tga")
+check("shield: tinted shield blue", table.concat(shield.color, ","), "0.59,0.67,0.9")
 check("shield: tiled pattern on top of the fill", shield.textures and shield.textures[1].texture, "Interface\\RaidFrame\\Shield-Overlay")
-check("shield: a little transparent", shield.alpha, 0.8)
+check("shield: the texture carries the alpha, the bar is opaque", shield.alpha, 1)
 local numbers = named("BoGlamAbsorbText")
 check("shield: the numbers have a frame of their own", numbers and numbers.parent, _G.bars)
 check("shield: that frame is above the shield", numbers.level > shield.level, true)
@@ -371,12 +379,11 @@ _G.UnitHealthMax = function() return 1200 end
 fire("UNIT_MAXHEALTH", "player")
 check("shield: a new max reaches the bar", shield.max, 1200)
 
-setup({ class = "WARRIOR", book = spells() })
-_G.GetFileIDFromPath = function() return nil end
+setup({ class = "WARRIOR", book = spells(), missing = { ["Interface\\AddOns\\Bo_Glam\\media\\Shield.tga"] = true } })
 loadAddon()
 login()
 shield = named("BoGlamAbsorb")
-check("shield: without Blizzard's texture a plain fill", shield.statusTexture, "Interface\\Buttons\\WHITE8X8")
+check("shield: if our file does not load, a plain fill", shield.statusTexture, "Interface\\Buttons\\WHITE8X8")
 
 setup({ class = "WARRIOR", book = spells() })
 _G.UnitGetTotalAbsorbs = nil

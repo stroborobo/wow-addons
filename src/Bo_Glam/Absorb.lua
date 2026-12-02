@@ -14,12 +14,15 @@
 local _, ns = ...
 
 local PREFIX = "|cff88ccffGlam:|r "
--- Blizzard's own shield look (CompactUnitFrame, nameplates): the fill with
--- a tiled pattern on top
-local FILL = "Interface\\RaidFrame\\Shield-Fill"
+-- Our own fill (media/Shield.tga, drawn by tools/make-bar-texture.py: white,
+-- see-through in the middle and nearly opaque at the top and bottom edge, so
+-- the white numbers stay readable on it), tinted shield blue, with Blizzard's
+-- tiled pattern (CompactUnitFrame, nameplates) on top.
+local FILL = "Interface\\AddOns\\Bo_Glam\\media\\Shield.tga"
+local TINT = { 0.59, 0.67, 0.9 }
 local OVERLAY = "Interface\\RaidFrame\\Shield-Overlay"
-local FALLBACK = { 0.55, 0.8, 1, 0.9 } -- plain light blue if the client lacks the fill
-local ALPHA = 0.8 -- the health under the shield stays visible
+local PLAIN = "Interface\\Buttons\\WHITE8X8"
+local FALLBACK = { 0.55, 0.8, 1, 0.9 } -- plain light blue if our file doesn't load
 
 -- Does the client know this file? A client without the lookup can't tell;
 -- then Blizzard's own files are trusted.
@@ -72,25 +75,25 @@ local function build()
     bar:SetFrameLevel(bars:GetFrameLevel() + 3)
     bar:EnableMouse(false)
     bar:SetReverseFill(true)
-    bar:SetAlpha(ALPHA)
     -- The health bar sticks out of its container and is cut to shape by the
     -- container's mask; the shield gets the same mask, so the corners match.
     local mask = bars.HealthBarMask
     local function masked(texture)
         if mask then texture:AddMaskTexture(mask) end
     end
-    if hasFile(FILL) then
-        bar:SetStatusBarTexture(FILL)
-        if hasFile(OVERLAY) then
-            local overlay = bar:CreateTexture(nil, "ARTWORK", nil, 1)
-            overlay:SetAllPoints(bar:GetStatusBarTexture())
-            overlay:SetTexture(OVERLAY, true, true) -- tiled both ways, as Blizzard's
-            masked(overlay)
-        end
-    else
-        print(PREFIX .. "shield bar: this client lacks " .. FILL .. ", plain fill instead")
-        bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+    bar:SetStatusBarTexture(FILL)
+    bar:SetStatusBarColor(unpack(TINT))
+    local loaded = bar:GetStatusBarTexture():GetTexture()
+    if loaded == nil or loaded == "" then
+        print(PREFIX .. "shield bar: " .. FILL .. " did not load, plain fill instead")
+        bar:SetStatusBarTexture(PLAIN)
         bar:GetStatusBarTexture():SetVertexColor(unpack(FALLBACK))
+    end
+    if hasFile(OVERLAY) then
+        local overlay = bar:CreateTexture(nil, "ARTWORK", nil, 1)
+        overlay:SetAllPoints(bar:GetStatusBarTexture())
+        overlay:SetTexture(OVERLAY, true, true) -- tiled both ways, as Blizzard's
+        masked(overlay)
     end
     masked(bar:GetStatusBarTexture())
 

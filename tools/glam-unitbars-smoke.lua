@@ -148,4 +148,25 @@ local function pow2(n) local p = 1 while p < n do p = p * 2 end return p == n en
 check("Bar.tga: power-of-two size", pow2(w) and pow2(h), true)
 check("Bar.tga: grayscale", pixels:byte(1) == pixels:byte(2) and pixels:byte(2) == pixels:byte(3), true)
 
+-- the shield's fill: white, alpha high at the top and bottom row and low in
+-- the middle, the same along the bar (TGA rows run bottom to top, which the
+-- profile doesn't care about)
+do
+    local sf = assert(io.open("src/Bo_Glam/media/Shield.tga", "rb"))
+    local shead, sdata = sf:read(18), sf:read("*a")
+    sf:close()
+    local sw, sh = shead:byte(13) + shead:byte(14) * 256, shead:byte(15) + shead:byte(16) * 256
+    check("Shield.tga: uncompressed 32 bit true colour", shead:byte(3) * 100 + shead:byte(17), 232)
+    check("Shield.tga: power-of-two size", pow2(sw) and pow2(sh), true)
+    local function pixel(column, row) local i = (row * sw + column) * 4 return sdata:byte(i + 1, i + 4) end
+    local b1, g1, r1, alphaEdge = pixel(3, 0)
+    local _, _, _, alphaMiddle = pixel(3, math.floor(sh / 2))
+    local _, _, _, alphaOtherEdge = pixel(3, sh - 1)
+    check("Shield.tga: white", b1 + g1 + r1, 765)
+    check("Shield.tga: nearly opaque at the edges", alphaEdge >= 0.85 * 255 and alphaOtherEdge >= 0.85 * 255, true)
+    check("Shield.tga: see-through in the middle", alphaMiddle <= 0.25 * 255, true)
+    local _, _, _, farAlpha = pixel(sw - 1, 0)
+    check("Shield.tga: the same along the bar", farAlpha, alphaEdge)
+end
+
 finish()

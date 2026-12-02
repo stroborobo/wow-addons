@@ -108,9 +108,12 @@ Test commands run from the repo root in the dev shell (see Setup);
     changes the bar's alpha. Shows at login (no setting).
     A shield bar (`Absorb.lua`) lies over the player frame's health bar and
     fills from its right end leftwards, so the size of a shield shows while
-    health is full, cut by the health bar's own mask; Blizzard's shield texture, a plain light blue (said in
-    chat) if the client lacks it. The values are secret and only handed to
-    the bar.
+    health is full, cut by the health bar's own mask. The fill is our own
+    texture (`media/Shield.tga`, drawn by `tools/make-bar-texture.py`: see-through
+    in the middle, nearly opaque at the top and bottom edge, so the white
+    numbers stay readable) tinted shield blue, with Blizzard's tiled pattern on
+    top; a plain light blue (said in chat) if the file does not load. The
+    values are secret and only handed to the bar.
   - Open: the small arrow left of the backpack folds the small bags away,
     kept per account; Shift-drag on the arrow moves the bar.
   - Needs: Core; for Auren, the English client (it knows spells, zones and
