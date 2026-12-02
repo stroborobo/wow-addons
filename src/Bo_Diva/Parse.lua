@@ -60,12 +60,20 @@ function ns.parse(text)
     return kind, rest
 end
 
--- "Emote wave" -> { kind = "emote", token = "wave" }: the text is exactly one
+-- The client's emote table (hash_EmoteTokenList: "/WAVE" -> "WAVE", the key
+-- is the upper-cased slash command with its slash, the value the emote
+-- token) as lower-case word without the slash -> token.
+function ns.emoteWords(hash)
+    local words = {}
+    for command, token in pairs(hash) do words[command:gsub("^/", ""):lower()] = token end
+    return words
+end
+
+-- "Emote wave" -> { kind = "emote", token = "WAVE" }: the text is exactly one
 -- known emote word, so the real emote with its animation. "Emote dances
 -- wildly" -> { kind = "emote", text = "dances wildly" }: a free emote. A lone
 -- "Emote" -> { kind = "emote", empty = true }. Nil when the first word isn't
--- "emote". tokens: lower-case word the client knows -> what to send after the
--- slash (the game passes its own emote list in, a test its own).
+-- "emote". tokens: ns.emoteWords of the client's table (a test passes its own).
 function ns.parseEmote(text, tokens)
     local word, rest = text:match("^%s*(%S+)%s*(.-)%s*$")
     if not word or bare(word) ~= "emote" then return nil end

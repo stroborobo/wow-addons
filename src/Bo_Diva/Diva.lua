@@ -225,13 +225,12 @@ local function generalChannel()
 end
 
 -- The emote words the client itself knows (the ones /wave, /dance ... take):
--- hash_EmoteTokenList is its table of slash command word -> emote token, filled
--- when the chat frame is set up. Lower case; read once it has entries.
+-- hash_EmoteTokenList, filled when the chat frame is set up. Read once it
+-- has entries.
 local emoteWords
 local function emoteTokens()
     if not emoteWords then
-        local words = {}
-        for command in pairs(hash_EmoteTokenList or {}) do words[command:lower()] = command:lower() end
+        local words = ns.emoteWords(hash_EmoteTokenList or {})
         if next(words) then emoteWords = words end
         return words
     end
@@ -288,11 +287,16 @@ local function beforeSend(_, box)
     end
     if emote and emote.empty then return refuse("Emote what?") end
     if emote and emote.token then
-        -- the chat box runs its own slash command: the real emote, aimed at
-        -- the target as /wave is, by the client's untainted code
+        -- As the chat box does for /wave (ChatFrameEditBox.lua): the real
+        -- emote at the target. The box parsed its text before this hook, so
+        -- a "/wave" set here would go out as plain text; the box is emptied
+        -- so nothing is sent. Its return value is "restricted".
         entry.keyword = "EMOTE"
-        box:SetText("/" .. emote.token)
-        entry.sent, entry.channel = box:GetText(), box:GetChatType()
+        entry.sent, entry.channel = "/" .. emote.token:lower(), box:GetChatType()
+        local perform = C_ChatInfo and C_ChatInfo.PerformEmote or DoEmote
+        box:SetText("")
+        if not perform then return refuse("This client has no emote function.") end
+        if perform(emote.token, "") then return refuse("The emote is restricted now.") end
         return
     end
     if not kind then

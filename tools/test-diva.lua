@@ -28,16 +28,18 @@ check("keyword mid text", parsed("Hello party people"), "nil|nil")
 
 check("shout", parsed("Shout, over here"), "YELL|over here")
 -- emote: a known word is the real emote, anything else a free emote
-local words = { wave = "wave", dance = "dance", cheer = "cheer" }
+-- the keys have the shape of the client's table: upper case, with the slash
+local words = ns.emoteWords({ ["/WAVE"] = "WAVE", ["/DANCE"] = "DANCE", ["/CHEER"] = "CHEER" })
+check("emote words: slash and case dropped, client token kept", words.wave, "WAVE")
 local function emoted(text)
     local e = ns.parseEmote(text, words)
     if not e then return "nil" end
     return e.kind .. "|" .. tostring(e.token) .. "|" .. tostring(e.text) .. "|" .. tostring(e.empty)
 end
-check("emote known word", emoted("Emote wave"), "emote|wave|nil|nil")
-check("emote known word, dictation period", emoted("Emote wave."), "emote|wave|nil|nil")
-check("emote mixed case", emoted("EMOTE Dance"), "emote|dance|nil|nil")
-check("emote with colon", emoted("emote: cheer"), "emote|cheer|nil|nil")
+check("emote known word", emoted("Emote wave"), "emote|WAVE|nil|nil")
+check("emote known word, dictation period", emoted("Emote wave."), "emote|WAVE|nil|nil")
+check("emote mixed case", emoted("EMOTE Dance"), "emote|DANCE|nil|nil")
+check("emote with colon", emoted("emote: cheer"), "emote|CHEER|nil|nil")
 check("emote free text", emoted("Emote bows deeply."), "emote|nil|bows deeply.|nil")
 check("emote known word inside text is free", emoted("emote wave hello"), "emote|nil|wave hello|nil")
 check("emote unknown single word is free", emoted("emote shivers"), "emote|nil|shivers|nil")
