@@ -65,28 +65,28 @@ load()
 
 local function color(b) return table.concat({ b.r, b.g, b.b }, ",") end
 check("player health: our texture", playerHealth.texture, PATH)
-check("player health: green", color(playerHealth), "0,0.8,0")
+check("player health: green", color(playerHealth), "0,1,0")
 check("target health: our texture", targetHealth.texture, PATH)
-check("target health: green", color(targetHealth), "0,0.8,0")
+check("target health: green", color(targetHealth), "0,1,0")
 check("player mana: our texture", playerMana.texture, PATH)
 check("player mana: Blizzard's mana colour", color(playerMana), "0,0,1")
 check("target mana: Blizzard's mana colour", color(targetMana), "0,0,1")
 check("nothing reported", #handled + #printed, 0)
 
 -- Blizzard sets texture or colour again: ours comes back
-playerHealth:SetStatusBarColor(0, 1, 0)
-check("health colour reset: ours stays", color(playerHealth), "0,0.8,0")
+playerHealth:SetStatusBarColor(1, 1, 1)
+check("health colour reset: ours stays", color(playerHealth), "0,1,0")
 playerHealth:SetStatusBarTexture("UI-HUD-UnitFrame-Player-PortraitOn-Bar-Health")
 check("health texture reset: ours stays", playerHealth.texture, PATH)
 
 -- only when it differs
 local textureCalls, colorCalls = playerHealth.textureCalls, playerHealth.colorCalls
-playerHealth:SetStatusBarColor(0, 0.8, 0) -- Blizzard sets what we already have
+playerHealth:SetStatusBarColor(0, 1, 0) -- Blizzard sets what we already have
 check("same colour: no texture call from us", playerHealth.textureCalls, textureCalls)
 check("same colour: only Blizzard's own colour call", playerHealth.colorCalls, colorCalls + 1)
 playerHealth:SetStatusBarTexture(PATH)
 check("same texture: no colour call from us", playerHealth.colorCalls, colorCalls + 1)
-playerHealth:SetStatusBarColor(0, 1, 0)
+playerHealth:SetStatusBarColor(1, 1, 1)
 check("a different colour is put back (one pass, no loop)", playerHealth.colorCalls - colorCalls, 3)
 
 -- the power type changes

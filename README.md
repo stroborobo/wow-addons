@@ -120,7 +120,9 @@ Test commands run from the repo root in the dev shell (see Setup);
     Nothing keyed to the time left.
   - Test: `lua tools/glam-smoke.lua`, `lua tools/glam-bags-smoke.lua`,
     `lua tools/auren-smoke.lua`, `lua tools/glam-auren-smoke.lua`,
-    `lua tools/glam-unittext-smoke.lua`, `lua tools/glam-unitbars-smoke.lua`
+    `lua tools/glam-unittext-smoke.lua`, `lua tools/glam-unitbars-smoke.lua`,
+    `lua tools/test-bar-contrast.lua` (white numbers on the tinted bar texture
+    reach the WCAG contrast the right-hand number needs)
   - Files (`src/Bo_Glam`): `Glam.lua` is the base (font, portrait mask,
     saved variables), `Professions.lua` and `Bags.lua` the readable bars,
     `Widgets.lua` the building blocks of the combat displays, `Absorb.lua`, `UnitBars.lua` (bar texture and tint), `UnitText.lua` (the unit frame

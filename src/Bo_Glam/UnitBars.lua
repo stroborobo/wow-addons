@@ -1,6 +1,6 @@
 -- The fill of the player and target health and mana bars: our own texture
--- (media/Bar.tga, drawn by tools/make-bar-texture.py: grayscale with soft
--- vertical shading) tinted with a saturated colour, in the spirit of the TBC
+-- (media/Bar.tga, drawn by tools/make-bar-texture.py: grayscale, light on the
+-- left and dark on the right) tinted with a saturated colour, in the spirit of the TBC
 -- bars. Health is green; power bars take Blizzard's colour for their type.
 -- Blizzard sets texture and colour again whenever health, power type or
 -- frame change, so both are put back right after each of those calls (hooks,
@@ -9,7 +9,7 @@
 local _, ns = ...
 
 local TEXTURE = "Interface\\AddOns\\Bo_Glam\\media\\Bar.tga"
-local HEALTH = { 0, 0.8, 0 } -- pure green is too bright for white numbers
+local HEALTH = { 0, 1, 0 } -- TBC green; the texture is dark enough for white numbers
 local FALLBACK_POWER = { 0, 0, 1 }
 local EPSILON = 0.001
 
