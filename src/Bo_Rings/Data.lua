@@ -111,11 +111,11 @@ ns.data = {
             { id = 11420 },   -- Portal: Thunder Bluff
         },
         { key = "ClassShaman", name = "Rings: Class: Shaman", limit = "SHAMAN",
+            { "ring", "ClassShamanImbues", embed = false },
             { "ring", "ClassShamanEarth", embed = false },
             { "ring", "ClassShamanFire", embed = false },
             { "ring", "ClassShamanWater", embed = false },
             { "ring", "ClassShamanAir", embed = false },
-            { "ring", "ClassShamanImbues", embed = false },
             { id = 546 },   -- Water Walking
         },
         -- Totems and imbues are rank-1 IDs: OPie hides unknown spells and

@@ -164,14 +164,14 @@ for i, want in ipairs({ { "Warlock", "WARLOCK", 6 }, { "Paladin", "PALADIN", 6 }
 end
 check("Warlock demons open as a sub-ring", byName.BoRingsClassWarlock[1].embed, false)
 check("a plain spell entry for the Mage", byName.BoRingsClassMage[1].id, 5504)
-check("Shaman: four element sub-rings, then imbues, open as sub-rings", (function()
+check("Shaman: imbues first, then four element sub-rings, open as sub-rings", (function()
     local keys = {}
     for i = 1, 5 do
         local e = byName.BoRingsClassShaman[i]
         keys[i] = e[2] .. tostring(e.embed)
     end
     return table.concat(keys, " ")
-end)(), "BoRingsClassShamanEarthfalse BoRingsClassShamanFirefalse BoRingsClassShamanWaterfalse BoRingsClassShamanAirfalse BoRingsClassShamanImbuesfalse")
+end)(), "BoRingsClassShamanImbuesfalse BoRingsClassShamanEarthfalse BoRingsClassShamanFirefalse BoRingsClassShamanWaterfalse BoRingsClassShamanAirfalse")
 check("Shaman: Water Walking last", byName.BoRingsClassShaman[6].id, 546)
 for _, want in ipairs({ { "Earth", 5, 8071 }, { "Fire", 4, 3599 }, { "Water", 6, 5394 }, { "Air", 6, 8177 }, { "Imbues", 4, 8017 } }) do
     local ring = byName["BoRingsClassShaman" .. want[1]]
