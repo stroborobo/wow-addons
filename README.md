@@ -212,7 +212,15 @@ Test commands run from the repo root in the dev shell (see Setup);
     raw and mapped gamepad state, the frames that take gamepad buttons,
     keyboard focus) runs only from "Probe: gamepad check", asks you to press
     gamepad buttons for 3 seconds and then, out of combat, sets
-    `GamePadEnable` to 0 and back to 1. Probes listed with `ns.menu` get such an entry.
+    `GamePadEnable` to 0 and back to 1. `gamepads` (can the client keep a
+    layout per controller?) runs only from "Probe: gamepads": a window
+    (closes on Escape) with a snapshot of devices, raw and mapped state,
+    `C_GamePad` configs and the gamepad CVars, a live view of the buttons
+    down (raw index and mapped binding, each new press logged as
+    `device: raw N -> BINDING`), and two buttons, out of combat only: "Test
+    remap (active device)" sets a config swapping two raw buttons (an
+    existing config is kept untouched), "Undo remap" deletes the probe's
+    own. It writes no binding and no CVar. Probes listed with `ns.menu` get such an entry.
   - Client facts: assumptions about the client, measured once in the game
     with no work for the player (`src/Bo_Probe/ClientFacts.lua`, engine
     `Facts.lua`). A fact is measured once per client build: one whose saved
@@ -228,7 +236,7 @@ Test commands run from the repo root in the dev shell (see Setup);
     and prints what changed; `data/client-facts-read.md` holds facts that
     were read or remembered, by hand.
   - Test: `lua tools/probe-smoke.lua`,
-    `lua tools/probe-padcheck-smoke.lua`,
+    `lua tools/probe-padcheck-smoke.lua`, `lua tools/probe-gamepads-smoke.lua`,
     `lua tools/facts-smoke.lua`, `lua tools/test-client-facts.lua`
 - **Quartermaster**: class spell macros and consumable macros, kept current;
   home of the Bo's stuff minimap button (click: options, right click:

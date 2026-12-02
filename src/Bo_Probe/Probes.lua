@@ -813,3 +813,314 @@ ns.add("padcheck", function(log, run)
     log("started", "devices", check.before.activeDevice, check.before.combinedDevice)
 end)
 ns.menu("padcheck", "gamepad check", "Interface\\Icons\\INV_Misc_Gear_01")
+
+-- Gamepads: can the client keep a layout per controller? WoW stores bindings
+-- as abstract buttons (PAD1, ...); C_GamePad configs (vendorID/productID ->
+-- rawButtonMappings) may remap one device's raw buttons onto them. The window
+-- shows the snapshot (devices, raw and mapped state, configs, CVars), the
+-- buttons that are down right now (raw index and mapped binding), and two
+-- buttons: "Test remap (active device)" sets a config that swaps two raw
+-- buttons, "Undo remap" deletes it again. Only out of combat. Only reads and
+-- the config calls; no binding and no CVar is written.
+-- That a mapped state's buttons are keyed by the same index
+-- ButtonIndexToBinding takes (0-based, like the raw buttons) is unverified:
+-- the live view logs both numbers so the first run shows it.
+local PAD_POLL = 0.05
+local PAD_PRESS_KEEP = 300
+local PAD_CVAR_NAMES = { "GamePadEnable", "GamePadSingleActiveID", "GamePadBackend" }
+local PAD_PREFIX = "|cff88ccffProbe|r: gamepads: "
+
+local function padLine(...)
+    local parts = {}
+    for i = 1, select("#", ...) do parts[i] = tostring((select(i, ...))) end
+    return table.concat(parts, " ")
+end
+
+local function padCall(log, label, fn, ...)
+    if type(fn) ~= "function" then log(label, "missing"); return false end
+    local results = pack(pcall(fn, ...))
+    if not results[1] then log(label, "ERROR", results[2]); return false, results[2] end
+    return true, unpack(results, 2, results.n)
+end
+
+-- A copy that can be stored: plain values only, depth-limited.
+local function plainCopy(value, depth)
+    if type(value) ~= "table" then
+        if type(value) == "number" or type(value) == "string" or type(value) == "boolean" then return value end
+        return value ~= nil and tostring(value) or nil
+    end
+    if (depth or 0) >= DUMP_DEPTH then return "{...}" end
+    local copy = {}
+    for k, v in pairs(value) do copy[k] = plainCopy(v, (depth or 0) + 1) end
+    return copy
+end
+
+local function sortedDown(buttons)
+    local down = {}
+    for k, v in pairs(type(buttons) == "table" and buttons or {}) do
+        if v == true then down[#down + 1] = k end
+    end
+    table.sort(down, function(a, b) return tostring(a) < tostring(b) end)
+    return down
+end
+
+local function bindingOf(key)
+    if type(key) ~= "number" then return tostring(key) end
+    local ok, binding = pcall(C_GamePad.ButtonIndexToBinding, key)
+    return ok and binding or "?"
+end
+
+local function deviceIDs()
+    local gp = C_GamePad
+    local ids, seen = {}, {}
+    local function add(id) if type(id) == "number" and not seen[id] then seen[id] = true; ids[#ids + 1] = id end end
+    local ok, all = pcall(gp.GetAllDeviceIDs)
+    for _, id in ipairs(ok and type(all) == "table" and all or {}) do add(id) end
+    local okCombined, combined = pcall(gp.GetCombinedDeviceID)
+    if okCombined then add(combined) end
+    return ids
+end
+
+local function padSnapshot(log, store)
+    local gp = C_GamePad
+    local snap = { time = date("%Y-%m-%d %H:%M:%S"), build = ns.buildString(), devices = {}, configs = {}, cvars = {}, summary = {} }
+    local function say(...) snap.summary[#snap.summary + 1] = padLine(...) end
+    local _, enabled = padCall(log, "IsEnabled", gp.IsEnabled)
+    local _, active = padCall(log, "GetActiveDeviceID", gp.GetActiveDeviceID)
+    local _, combined = padCall(log, "GetCombinedDeviceID", gp.GetCombinedDeviceID)
+    local _, all = padCall(log, "GetAllDeviceIDs", gp.GetAllDeviceIDs)
+    snap.enabled, snap.active, snap.combined, snap.all = enabled, active, combined, plainCopy(all)
+    say("enabled", enabled, "active", active, "combined", combined, "devices", dump(all))
+    for _, id in ipairs(deviceIDs()) do
+        local _, raw = padCall(log, "GetDeviceRawState " .. id, gp.GetDeviceRawState, id)
+        local _, mapped = padCall(log, "GetDeviceMappedState " .. id, gp.GetDeviceMappedState, id)
+        local d = { id = id }
+        if type(raw) == "table" then
+            d.raw = { name = raw.name, vendorID = raw.vendorID, productID = raw.productID,
+                rawButtonCount = raw.rawButtonCount, rawAxisCount = raw.rawAxisCount }
+        end
+        if type(mapped) == "table" then
+            d.mapped = { name = mapped.name, labelStyle = mapped.labelStyle, buttonCount = mapped.buttonCount,
+                axisCount = mapped.axisCount, stickCount = mapped.stickCount }
+        end
+        snap.devices[#snap.devices + 1] = d
+        log("device " .. id, dump(d))
+        say("device", id, d.raw and d.raw.name, d.raw and ("vendor " .. tostring(d.raw.vendorID) .. " product " .. tostring(d.raw.productID)),
+            d.raw and ("raw " .. tostring(d.raw.rawButtonCount) .. " buttons " .. tostring(d.raw.rawAxisCount) .. " axes"),
+            d.mapped and ("mapped " .. tostring(d.mapped.buttonCount) .. " buttons, labels " .. tostring(d.mapped.labelStyle)))
+    end
+    local _, ids = padCall(log, "GetAllConfigIDs", gp.GetAllConfigIDs)
+    for i, id in ipairs(type(ids) == "table" and ids or {}) do
+        local ok, config = padCall(log, "GetConfig " .. i, gp.GetConfig, id)
+        if ok then
+            snap.configs[#snap.configs + 1] = plainCopy(config)
+            log("config " .. i, dump(config))
+            say("config", dump(id), config and ("name " .. tostring(config.name) .. ", " .. #(config.rawButtonMappings or {}) .. " raw button mappings") or "nil")
+        end
+    end
+    if not (type(ids) == "table" and #ids > 0) then say("no configs") end
+    for _, name in ipairs(PAD_CVAR_NAMES) do
+        local ok, value = pcall(GetCVar, name)
+        snap.cvars[name] = ok and value or ("ERROR " .. tostring(value))
+        log("CVar " .. name, snap.cvars[name])
+    end
+    say("CVars", dump(snap.cvars))
+    store.snapshot = snap
+    return snap
+end
+
+-- The config swapping two raw buttons of the active device, or nil and why.
+-- Axes and sticks stay empty: if the device loses its sticks while this is
+-- set, that is a finding too, and "Undo remap" brings them back.
+local function remapConfig(configID, store, id)
+    local a, b
+    local seen = type(store.seen) == "table" and type(store.seen[id]) == "table" and store.seen[id] or {}
+    local indices = {}
+    for raw in pairs(seen) do indices[#indices + 1] = tonumber(raw) end
+    table.sort(indices)
+    if #indices >= 2 then
+        a, b = indices[1], indices[2]
+    else
+        local _, state = pcall(C_GamePad.GetDeviceRawState, id)
+        local keys = {}
+        for k in pairs(type(state) == "table" and state.rawButtons or {}) do keys[#keys + 1] = tonumber(k) end
+        table.sort(keys)
+        if #keys < 2 then return nil, "fewer than two raw buttons known" end
+        a, b = keys[1], keys[2]
+    end
+    local bindA, bindB = seen[a] or "PAD1", seen[b] or "PAD2"
+    return {
+        name = "Bo_Probe remap test",
+        comment = "swaps raw " .. a .. " and " .. b .. "; delete with Probe: gamepads / Undo remap",
+        configID = configID,
+        rawButtonMappings = { { rawIndex = a, button = bindB }, { rawIndex = b, button = bindA } },
+        rawAxisMappings = {}, axisConfigs = {}, stickConfigs = {},
+    }, string.format("raw %d %s -> %s, raw %d %s -> %s", a, bindA, bindB, b, bindB, bindA)
+end
+
+ns.add("gamepads", function(log, run)
+    if run.trigger ~= "gamepads" then return end
+    local gp = C_GamePad
+    local store = ns.store("gamepads")
+    store.seen = type(store.seen) == "table" and store.seen or {}
+    local function say(text) print(PAD_PREFIX .. text) end
+    if type(gp) ~= "table" then log("C_GamePad", "missing"); say("this client has no C_GamePad"); return end
+
+    local snap = padSnapshot(log, store)
+    local frame = _G.BoProbeGamepadsFrame
+    local created = frame == nil
+    if created then
+        frame = CreateFrame("Frame", "BoProbeGamepadsFrame", UIParent, "BasicFrameTemplateWithInset")
+        frame:SetSize(620, 560)
+        frame:SetPoint("CENTER")
+        frame:SetFrameStrata("DIALOG")
+        frame:EnableMouse(true)
+        frame:SetMovable(true)
+        frame:RegisterForDrag("LeftButton")
+        frame:SetScript("OnDragStart", frame.StartMoving)
+        frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+        if frame.TitleText then frame.TitleText:SetText("Probe: gamepads") end
+        tinsert(UISpecialFrames, "BoProbeGamepadsFrame")
+        frame.text = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        frame.text:SetPoint("TOPLEFT", 14, -34)
+        frame.text:SetPoint("BOTTOMRIGHT", -14, 44)
+        frame.text:SetJustifyH("LEFT")
+        frame.text:SetJustifyV("TOP")
+        frame.test = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+        frame.test:SetSize(210, 24)
+        frame.test:SetPoint("BOTTOMLEFT", 14, 12)
+        frame.test:SetText("Test remap (active device)")
+        frame.undo = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+        frame.undo:SetSize(120, 24)
+        frame.undo:SetPoint("LEFT", frame.test, "RIGHT", 8, 0)
+        frame.undo:SetText("Undo remap")
+    end
+    frame.snap, frame.log, frame.store = snap, log, store
+
+    local presses = 0
+    local previous = {} -- "id:raw:N" / "id:mapped:K" -> true while down
+    local lastShown
+    local function rebuild(downLines)
+        local lines = { "Snapshot " .. snap.time }
+        for _, l in ipairs(snap.summary) do lines[#lines + 1] = l end
+        lines[#lines + 1] = ""
+        lines[#lines + 1] = "Down now (raw index; mapped index = binding):"
+        for _, l in ipairs(downLines) do lines[#lines + 1] = l end
+        lines[#lines + 1] = ""
+        lines[#lines + 1] = "Recent presses:"
+        local recent = store.recent or {}
+        for i = math.max(1, #recent - 14), #recent do lines[#lines + 1] = recent[i] end
+        local text = table.concat(lines, "\n")
+        if text ~= lastShown then lastShown = text; frame.text:SetText(text) end
+    end
+
+    local function poll()
+        local downLines = {}
+        for _, id in ipairs(deviceIDs()) do
+            local okRaw, raw = pcall(gp.GetDeviceRawState, id)
+            local okMapped, mapped = pcall(gp.GetDeviceMappedState, id)
+            raw, mapped = okRaw and raw or nil, okMapped and mapped or nil
+            local name = (raw and raw.name) or (mapped and mapped.name) or ("device " .. id)
+            local rawDown, mappedDown = sortedDown(raw and raw.rawButtons), sortedDown(mapped and mapped.buttons)
+            local mappedNew = {}
+            for _, k in ipairs(mappedDown) do
+                local key = id .. ":mapped:" .. tostring(k)
+                if not previous[key] then mappedNew[#mappedNew + 1] = tostring(k) .. "=" .. bindingOf(k) end
+            end
+            for _, n in ipairs(rawDown) do
+                local key = id .. ":raw:" .. tostring(n)
+                if not previous[key] and presses < PAD_PRESS_KEEP then
+                    presses = presses + 1
+                    local text = string.format("%s: raw %s -> %s", name, tostring(n),
+                        #mappedNew > 0 and table.concat(mappedNew, "+") or "(no mapped button went down)")
+                    log("press", text)
+                    ns.remember(store, PAD_PRESS_KEEP, text)
+                    if tonumber(n) and #mappedNew == 1 then
+                        store.seen[id] = type(store.seen[id]) == "table" and store.seen[id] or {}
+                        store.seen[id][tonumber(n)] = mappedNew[1]:match("=(.+)$")
+                    end
+                end
+            end
+            -- only the buttons still down stay in `previous`
+            for key in pairs(previous) do if key:find("^" .. id .. ":") then previous[key] = nil end end
+            for _, n in ipairs(rawDown) do previous[id .. ":raw:" .. tostring(n)] = true end
+            for _, k in ipairs(mappedDown) do previous[id .. ":mapped:" .. tostring(k)] = true end
+            local parts = {}
+            for _, n in ipairs(rawDown) do parts[#parts + 1] = "raw " .. tostring(n) end
+            for _, k in ipairs(mappedDown) do parts[#parts + 1] = tostring(k) .. "=" .. bindingOf(k) end
+            downLines[#downLines + 1] = name .. " (" .. id .. "): " .. (#parts > 0 and table.concat(parts, ", ") or "-")
+        end
+        rebuild(downLines)
+    end
+
+    local function afterChange(label)
+        local id = snap.active
+        local _, mapped = pcall(gp.GetDeviceMappedState, id)
+        log(label .. " mapped state", dump(mapped))
+        local fresh = padSnapshot(log, store)
+        snap = fresh
+        frame.snap = fresh
+    end
+
+    frame.test:SetScript("OnClick", function()
+        if InCombatLockdown() then say("in combat, nothing done"); return end
+        local okActive, id = pcall(gp.GetActiveDeviceID)
+        local okRaw, raw = pcall(gp.GetDeviceRawState, okActive and id or nil)
+        if not (okActive and okRaw and type(raw) == "table" and raw.vendorID) then
+            log("remap", "no active device with a vendorID", okActive and id, okRaw and raw); say("no active device"); return
+        end
+        local configID = { vendorID = raw.vendorID, productID = raw.productID }
+        local okGet, existing = padCall(log, "GetConfig " .. raw.vendorID .. "/" .. raw.productID, gp.GetConfig, configID)
+        if okGet and type(existing) == "table" then
+            store.keptConfig = store.keptConfig or {}
+            store.keptConfig[raw.vendorID .. "/" .. raw.productID] = plainCopy(existing)
+            log("remap", "config exists, kept, nothing changed", dump(existing))
+            say("this device already has a config: kept in BoProbeDB, nothing changed")
+            return
+        end
+        local config, what = remapConfig(configID, store, id)
+        if not config then log("remap", "not set:", what); say("not set: " .. tostring(what)); return end
+        local okSet, errSet = padCall(log, "SetConfig", gp.SetConfig, config)
+        local okApply, errApply = padCall(log, "ApplyConfigs", gp.ApplyConfigs)
+        say(string.format("remap: SetConfig %s, ApplyConfigs %s (%s)", okSet and "ok" or ("failed: " .. tostring(errSet)),
+            okApply and "ok" or ("failed: " .. tostring(errApply)), what))
+        log("remap", what, "set", okSet, "applied", okApply)
+        store.remap = { vendorID = raw.vendorID, productID = raw.productID, what = what, set = okSet, applied = okApply,
+            time = date("%Y-%m-%d %H:%M:%S") }
+        afterChange("after remap")
+    end)
+    frame.undo:SetScript("OnClick", function()
+        if InCombatLockdown() then say("in combat, nothing done"); return end
+        local okActive, id = pcall(gp.GetActiveDeviceID)
+        local okRaw, raw = pcall(gp.GetDeviceRawState, okActive and id or nil)
+        if not (okActive and okRaw and type(raw) == "table" and raw.vendorID) then
+            log("undo", "no active device with a vendorID"); say("no active device"); return
+        end
+        if not (type(store.remap) == "table" and store.remap.vendorID == raw.vendorID and store.remap.productID == raw.productID) then
+            log("undo", "no remap of this probe for this device, nothing deleted")
+            say("no remap set by this probe for this device: nothing deleted")
+            return
+        end
+        local okDel, errDel = padCall(log, "DeleteConfig", gp.DeleteConfig, { vendorID = raw.vendorID, productID = raw.productID })
+        local okApply, errApply = padCall(log, "ApplyConfigs", gp.ApplyConfigs)
+        say(string.format("undo: DeleteConfig %s, ApplyConfigs %s", okDel and "ok" or ("failed: " .. tostring(errDel)),
+            okApply and "ok" or ("failed: " .. tostring(errApply))))
+        store.remap = nil
+        afterChange("after undo")
+    end)
+
+    if frame.ticker then frame.ticker:Cancel() end
+    frame:SetScript("OnHide", function(self) if self.ticker then self.ticker:Cancel(); self.ticker = nil end end)
+    frame:Show()
+    frame.ticker = C_Timer.NewTicker(PAD_POLL, function()
+        local ok, err = pcall(poll)
+        if not ok then
+            frame.ticker:Cancel(); frame.ticker = nil
+            log("poll ERROR", err)
+            say("live view stopped: " .. tostring(err))
+        end
+    end)
+    poll()
+    say("window open: press every button of the controller once")
+end)
+ns.menu("gamepads", "gamepads", "Interface\\Icons\\INV_Misc_Gear_01")
