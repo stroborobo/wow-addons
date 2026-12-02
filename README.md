@@ -43,22 +43,6 @@ TOC.
 Test commands run from the repo root in the dev shell (see Setup);
 `tools/test.sh` runs them all.
 
-- **Auren**: buff displays that work in combat (prototype): my TBC WeakAuras
-  for the Paladin, rebuilt for Forever, and missing-buff reminders for the
-  other classes. In combat Forever hides aura data from addons, so Auren
-  hands its widgets to Blizzard's aura containers, which fill them.
-  - Changes on its own: adds its own displays: on the player frame, a glow
-    at the stance bar and a creature type badge on the target frame. The
-    Paladin's stance bar (his auras) shows only while no aura is on, also
-    in combat; it only changes the bar's alpha.
-  - Needs: the English client (it knows spells, zones and creature types by
-    name). A spell learned later gets its display after `/reload`; new
-    ranks of known spells count at once.
-  - Test: `lua tools/auren-smoke.lua`
-  - Open: shows at login.
-  - Other classes get missing-buff reminders, Warlocks soul shards under the
-    portrait, every class a creature type badge on the target. Nothing keyed
-    to the time left.
 - **Core**: shared code for the other addons: windows as UI panels
   (`BoCore.panel`), scroll lists for the controller (`BoCore.scrollList`),
   the Bo's stuff options page, item counts that stay readable on any icon
@@ -101,15 +85,30 @@ Test commands run from the repo root in the dev shell (see Setup);
   font, two points bigger, thick outline and shadow) and a readable bag bar:
   a round backpack button with the free slot count in a large font, the
   other bags as small buttons next to it.
+  Also home of Auren: buff displays that work in combat (prototype), my TBC
+  WeakAuras for the Paladin rebuilt for Forever, and missing-buff reminders
+  for the other classes. In combat Forever hides aura data from addons, so
+  Auren hands its widgets to Blizzard's aura containers, which fill them.
   - Changes on its own: restyles that text in Blizzard's window and in Zap's;
     text only, no taint. Replaces Blizzard's bag bar: its buttons move into
     Glam's bar and Blizzard's bar goes invisible, so dragging a bag on a
     button, tooltips and clicks work as before, also in combat. The count
     adds up the normal bags; quivers, ammo pouches and profession bags and
     the key ring are not in it (the key ring has no button).
+    Auren adds its own displays: on the player frame, a glow at the stance
+    bar and a creature type badge on the target frame. The Paladin's stance
+    bar (his auras) shows only while no aura is on, also in combat; it only
+    changes the bar's alpha. Shows at login (no setting).
   - Open: the small arrow left of the backpack folds the small bags away,
     kept per account; Shift-drag on the arrow moves the bar.
-  - Test: `lua tools/glam-smoke.lua`, `lua tools/glam-bags-smoke.lua`
+  - Needs: for Auren, the English client (it knows spells, zones and
+    creature types by name). A spell learned later gets its display after
+    `/reload`; new ranks of known spells count at once.
+  - Auren: other classes get missing-buff reminders, Warlocks soul shards
+    under the portrait, every class a creature type badge on the target.
+    Nothing keyed to the time left.
+  - Test: `lua tools/glam-smoke.lua`, `lua tools/glam-bags-smoke.lua`,
+    `lua tools/auren-smoke.lua`
 - **Hush**: mutes the target change and target loss sounds.
   - Changes on its own: mutes those sound files, client-wide until logout,
     again on every target change, since other addons may unmute them.

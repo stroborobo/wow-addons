@@ -41,7 +41,7 @@ local function knows(...)
 end
 
 local ns = {}
-assert(loadfile("src/Bo_Auren/Auren.lua"))("Bo_Auren", ns)
+assert(loadfile("src/Bo_Glam/Auren.lua"))("Bo_Glam", ns)
 local test = ns.test
 
 local function has(ids, id)
