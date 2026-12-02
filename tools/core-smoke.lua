@@ -218,32 +218,20 @@ do
     check("someone else's line", BoCore.ownLoot("Mate receives loot: |Hitem:10978::|h[Shard]|h|r."), nil)
 end
 
--- showTooltip: refilled on a modifier change while GameTooltip is still the
--- owner's, left alone once it isn't.
+-- showTooltip: the game's own tooltip update calls the owner's UpdateTooltip,
+-- which refills the tooltip.
 do
-    local owner, shown, fills = nil, false, 0
+    local owner, fills = nil, 0
     _G.GameTooltip = {
         SetOwner = function(_, o) owner = o end,
-        GetOwner = function() return owner end,
-        IsShown = function() return shown end,
-        Show = function() shown = true end,
+        Show = function() end,
     }
-    local a, b = {}, {}
+    local a = {}
     BoCore.showTooltip(a, function() fills = fills + 1 end)
     check("filled once on show", fills, 1)
-    fire("MODIFIER_STATE_CHANGED", "LCTRL", 1)
-    check("refilled when a modifier changes", fills, 2)
-    check("the owner stays", owner, a)
-    owner = b -- another frame took the tooltip
-    fire("MODIFIER_STATE_CHANGED", "LCTRL", 0)
-    check("not refilled for someone else's tooltip", fills, 2)
-    owner = a
-    fire("MODIFIER_STATE_CHANGED", "LCTRL", 1)
-    check("stopped for good once the owner was lost", fills, 2)
-    BoCore.showTooltip(a, function() fills = fills + 1 end)
-    shown = false -- hidden: the mouse left
-    fire("MODIFIER_STATE_CHANGED", "LCTRL", 0)
-    check("not refilled once hidden", fills, 3)
+    check("owned by the button", owner, a)
+    a:UpdateTooltip() -- what GameTooltip_OnUpdate does while Ctrl is held
+    check("refilled by the game's update", fills, 2)
 end
 
 finish()
