@@ -7,8 +7,8 @@
 -- Usage: direnv exec . lua tools/test-bar-contrast.lua   (exit 0 ok, 1 failed)
 
 -- The tints are UnitBars.lua's HEALTH and MANA; the other power types use
--- Blizzard's colours, which are brighter than mana blue.
-local TINTS = { health = { 0, 1, 0 }, mana = { 0.1, 0.8, 1 } }
+-- Blizzard's colours, which are brighter than these.
+local TINTS = { health = { 0, 156 / 255, 0 }, mana = { 0.06, 0.47, 1 } }
 local NEEDED, WANTED = 4.5, 3
 
 local f = assert(io.open("src/Bo_Glam/media/Bar.tga", "rb"))

@@ -12,10 +12,11 @@
 local _, ns = ...
 
 local TEXTURE = "Interface\\AddOns\\Bo_Glam\\media\\Bar.tga"
-local HEALTH = { 0, 1, 0 } -- TBC green; the texture is dark enough for white numbers
--- Blizzard's mana blue (0, 0, 1) is too dark on our ramp; the TBC bars were
--- this lighter blue (the ramp tops out at gray 156, so blue reaches 156).
-local MANA = { 0.1, 0.8, 1 }
+-- The texture is as bright as it gets (gray 255 at the left) and a tint only
+-- darkens it, so each tint is the brightness wanted at the left end.
+local HEALTH = { 0, 156 / 255, 0 } -- TBC green
+-- Light blue like the TBC mana bars; Blizzard's mana blue (0, 0, 1) is too dark.
+local MANA = { 0.06, 0.47, 1 }
 local FALLBACK_POWER = { 0, 0, 1 }
 local EPSILON = 0.001
 

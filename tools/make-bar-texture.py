@@ -15,8 +15,10 @@ from pathlib import Path
 from PIL import Image
 
 WIDTH, HEIGHT = 256, 32  # powers of two: the game needs that for a plain file
-LEFT, RIGHT = 156, 69    # gray at the left and at the right end, linear in between
-EDGE = 159               # gray of the top and bottom pixel row
+# Gray at the left and the right end, linear in between. The bright end is
+# 255: a tint can only darken, so UnitBars.lua scales each bar down from here.
+LEFT, RIGHT = 255, 113
+EDGE = 255               # gray of the top and bottom pixel row (a 1 px line, lighter than the ramp beside it)
 OUT = Path(__file__).resolve().parent.parent / "src" / "Bo_Glam" / "media" / "Bar.tga"
 
 

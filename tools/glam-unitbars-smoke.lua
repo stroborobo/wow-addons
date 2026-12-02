@@ -70,25 +70,27 @@ local function load()
 end
 load()
 
+local HEALTH = table.concat({ 0, 156 / 255, 0 }, ",")
+local MANA = table.concat({ 0.06, 0.47, 1 }, ",")
 local function color(b) return table.concat({ b.fill.r, b.fill.g, b.fill.b }, ",") end
 check("player health: our texture", playerHealth.fill.texture, PATH)
-check("player health: green", color(playerHealth), "0,1,0")
+check("player health: green", color(playerHealth), HEALTH)
 check("target health: our texture", targetHealth.fill.texture, PATH)
-check("target health: green", color(targetHealth), "0,1,0")
+check("target health: green", color(targetHealth), HEALTH)
 check("player mana: our texture", playerMana.fill.texture, PATH)
-check("player mana: light blue", color(playerMana), "0.1,0.8,1")
-check("target mana: light blue", color(targetMana), "0.1,0.8,1")
+check("player mana: light blue", color(playerMana), MANA)
+check("target mana: light blue", color(targetMana), MANA)
 check("nothing reported", #handled + #printed, 0)
 
 -- Blizzard sets texture or colour again: ours comes back
 playerHealth:SetStatusBarColor(1, 1, 1)
-check("health colour reset: ours stays", color(playerHealth), "0,1,0")
+check("health colour reset: ours stays", color(playerHealth), HEALTH)
 playerHealth:SetStatusBarTexture("UI-HUD-UnitFrame-Player-PortraitOn-Bar-Health")
 check("health texture reset: ours stays", playerHealth.fill.texture, PATH)
 
 -- only when it differs
 local textureCalls, colorCalls = playerHealth.fill.textureCalls, playerHealth.colorCalls
-playerHealth:SetStatusBarColor(0, 1, 0) -- Blizzard sets what we already have
+playerHealth:SetStatusBarColor(0, 156 / 255, 0) -- Blizzard sets what we already have
 check("same colour: no texture call from us", playerHealth.fill.textureCalls, textureCalls)
 check("same colour: only Blizzard's own colour call", playerHealth.colorCalls, colorCalls + 1)
 playerHealth:SetStatusBarTexture(PATH)
@@ -103,9 +105,9 @@ check("an atlas set on the texture: the atlas is gone", playerHealth.fill.atlas,
 playerMana.fill:SetDesaturated(true)
 check("desaturated by Blizzard: colour again", playerMana.fill.desaturated, false)
 playerHealth.fill:SetVertexColor(0.6, 0.9, 0.3)
-check("a vertex colour set on the texture: ours again", color(playerHealth), "0,1,0")
+check("a vertex colour set on the texture: ours again", color(playerHealth), HEALTH)
 local calls = playerHealth.textureCalls
-playerHealth.fill:SetVertexColor(0, 1, 0)
+playerHealth.fill:SetVertexColor(0, 156 / 255, 0)
 check("nothing to do when it is ours already", playerHealth.textureCalls, calls)
 
 -- the power type changes
@@ -116,7 +118,7 @@ check("mana bar on rage: red", color(playerMana), "1,0,0")
 check("mana bar on rage: still our texture", playerMana.fill.texture, PATH)
 token = secret
 playerMana:SetStatusBarColor(1, 1, 1)
-check("a secret power token: mana colour, nothing compared", color(playerMana), "0.1,0.8,1")
+check("a secret power token: mana colour, nothing compared", color(playerMana), MANA)
 token = "NO_SUCH_POWER"
 playerMana:SetStatusBarColor(1, 1, 1)
 check("an unknown power type: Blizzard has no colour for it, blue", color(playerMana), "0,0,1")
