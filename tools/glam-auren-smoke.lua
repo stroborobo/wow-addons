@@ -352,7 +352,7 @@ check("shield: fill cut by the health bar's mask", shield.fill.masks and shield.
 check("shield: pattern cut by it too", shield.textures[1].masks and shield.textures[1].masks[1], _G.bars.HealthBarMask)
 check("shield: fills from the right", shield.reverse, true)
 check("shield: our own fill", shield.statusTexture, "Interface\\AddOns\\Bo_Glam\\media\\Shield.tga")
-check("shield: tinted shield blue", table.concat(shield.color, ","), "0.59,0.67,0.9")
+check("shield: tinted shield blue", table.concat(shield.color, ","), "0.7,0.85,1")
 check("shield: tiled pattern on top of the fill", shield.textures and shield.textures[1].texture, "Interface\\RaidFrame\\Shield-Overlay")
 check("shield: the texture carries the alpha, the bar is opaque", shield.alpha, 1)
 local numbers = named("BoGlamAbsorbText")

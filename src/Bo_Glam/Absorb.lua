@@ -15,11 +15,12 @@ local _, ns = ...
 
 local PREFIX = "|cff88ccffGlam:|r "
 -- Our own fill (media/Shield.tga, drawn by tools/make-bar-texture.py: white,
--- see-through in the middle and nearly opaque at the top and bottom edge, so
--- the white numbers stay readable on it), tinted shield blue, with Blizzard's
+-- see-through in the middle and nearly opaque at the top and bottom edge of
+-- the part of the bar the mask leaves visible, so the white numbers stay
+-- readable on it), tinted shield blue, with Blizzard's
 -- tiled pattern (CompactUnitFrame, nameplates) on top.
 local FILL = "Interface\\AddOns\\Bo_Glam\\media\\Shield.tga"
-local TINT = { 0.59, 0.67, 0.9 }
+local TINT = { 0.7, 0.85, 1 }
 local OVERLAY = "Interface\\RaidFrame\\Shield-Overlay"
 local PLAIN = "Interface\\Buttons\\WHITE8X8"
 local FALLBACK = { 0.55, 0.8, 1, 0.9 } -- plain light blue if our file doesn't load

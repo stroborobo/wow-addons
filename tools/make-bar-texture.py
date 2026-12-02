@@ -26,9 +26,16 @@ OUT = MEDIA / "Bar.tga"
 # Shield.tga: white (tinted in the game), the same along the bar, with an
 # alpha that is low in the vertical middle and high at the top and bottom
 # edge, so white numbers stay readable on it: alpha(t) = MID + (EDGE - MID) * t^2,
-# t = 0 in the middle, 1 at the top and bottom row.
+# t = 0 in the middle, 1 at the edge of the part of the bar you can see.
+# The shield bar is as tall as the health bar (20 px), but the health bar
+# container's mask (PlayerFrame.xml, HealthBarMask) cuts its outer rows: the
+# container is 15 px tall, which would make 0.75, and in the game the visible
+# band measured about 0.67 of the height, centred. The mask's pixels are not
+# in the source (only the atlas size), so 0.67 is the measured value. Rows
+# outside the band are hidden anyway and get the edge alpha.
 SHIELD_SIZE = (64, 32)
 SHIELD_MID, SHIELD_EDGE = 0.2, 0.9
+SHIELD_VISIBLE = 0.67  # measured from a screenshot
 SHIELD_OUT = MEDIA / "Shield.tga"
 
 
@@ -40,7 +47,7 @@ def gray(row: int, column: int) -> int:
 
 def shield_alpha(row: int, height: int) -> int:
     middle = (height - 1) / 2
-    t = abs(row - middle) / middle
+    t = min(1.0, abs(row - middle) / (middle * SHIELD_VISIBLE))
     return round(255 * (SHIELD_MID + (SHIELD_EDGE - SHIELD_MID) * t * t))
 
 

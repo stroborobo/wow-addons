@@ -110,7 +110,8 @@ Test commands run from the repo root in the dev shell (see Setup);
     fills from its right end leftwards, so the size of a shield shows while
     health is full, cut by the health bar's own mask. The fill is our own
     texture (`media/Shield.tga`, drawn by `tools/make-bar-texture.py`: see-through
-    in the middle, nearly opaque at the top and bottom edge, so the white
+    in the middle, nearly opaque at the top and bottom edge of the part the
+    mask leaves visible, so the white
     numbers stay readable) tinted shield blue, with Blizzard's tiled pattern on
     top; a plain light blue (said in chat) if the file does not load. The
     values are secret and only handed to the bar.

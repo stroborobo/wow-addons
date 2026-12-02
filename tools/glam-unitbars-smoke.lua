@@ -165,6 +165,10 @@ do
     check("Shield.tga: white", b1 + g1 + r1, 765)
     check("Shield.tga: nearly opaque at the edges", alphaEdge >= 0.85 * 255 and alphaOtherEdge >= 0.85 * 255, true)
     check("Shield.tga: see-through in the middle", alphaMiddle <= 0.25 * 255, true)
+    -- the visible band: the middle 0.67 of the height (SHIELD_VISIBLE in the generator)
+    local half = (sh - 1) / 2
+    local _, _, _, alphaVisibleEdge = pixel(3, math.floor(half - 0.67 * half + 0.5))
+    check("Shield.tga: opaque at the edge of the visible band", alphaVisibleEdge >= 0.85 * 255, true)
     local _, _, _, farAlpha = pixel(sw - 1, 0)
     check("Shield.tga: the same along the bar", farAlpha, alphaEdge)
 end
