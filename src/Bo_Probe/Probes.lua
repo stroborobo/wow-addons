@@ -819,58 +819,84 @@ ns.menu("padcheck", "gamepad check", "Interface\\Icons\\INV_Misc_Gear_01")
 -- BoProbeDB.results.absorb.recent, on UNIT_ABSORB_AMOUNT_CHANGED (player) and
 -- on entering and leaving combat, and once from "Probe: absorb check". The
 -- calls are the ones Blizzard's UnitFrame.lua (UnitFrameHealPredictionBars_Update)
--- makes. A value is never compared or computed with, because a secret value
--- errors on that; only type, issecretvalue and the bar's pcall results are read.
+-- makes. Measured in the game: absorbs and health are secret values even out
+-- of combat, and tostring or string.format of one gives a secret string that
+-- table.concat refuses. So no string made from a value goes into the log: only
+-- whether the function exists, pcall's result, type(), the secret flag, and the
+-- value itself when issecretvalue says it is plain. Nothing is compared or
+-- computed with a value.
 local ABSORB_KEEP = 40
 
 local function secretFlag(value)
     if type(issecretvalue) ~= "function" then return "no issecretvalue" end
     local ok, secret = pcall(issecretvalue, value)
-    return ok and (secret and "secret" or "plain") or "ERROR " .. tostring(secret)
+    if not ok then return "issecretvalue failed" end
+    return secret and "secret" or "plain"
 end
 
--- Text of a value that may be secret: tostring of a secret can raise.
-local function shown(value)
-    local ok, text = pcall(tostring, value)
-    return ok and text or "<unprintable>"
+-- Text for the log, never made from a secret: a plain number or string as
+-- itself, anything else only by its type and flag.
+local function describe(value)
+    local flag = secretFlag(value)
+    if flag == "plain" or flag == "no issecretvalue" then
+        if type(value) == "number" then return tostring(value) .. " (" .. flag .. ")" end
+        return type(value) .. " (" .. flag .. ")"
+    end
+    return type(value) .. " (" .. flag .. ")"
+end
+
+local function callText(ok, err)
+    if ok then return "ok" end
+    -- an error message may carry a secret; keep it only when it is plain text
+    if type(err) == "string" and secretFlag(err) ~= "secret" then return "ERR " .. err end
+    return "ERR (message withheld)"
 end
 
 local absorbBar
-local function absorbBarTest(label, getMax, getValue)
-    if type(CreateFrame) ~= "function" then return label .. " bar: no CreateFrame" end
-    if not absorbBar then
+local function statusBar()
+    if absorbBar == nil then
         local ok, bar = pcall(CreateFrame, "StatusBar")
-        if not ok then return label .. " bar: ERROR " .. tostring(bar) end
-        pcall(bar.Hide, bar)
-        absorbBar = bar
+        absorbBar = ok and bar or false
+        if ok then pcall(bar.Hide, bar) end
     end
-    local okRange, errRange = pcall(absorbBar.SetMinMaxValues, absorbBar, 0, getMax)
-    local okValue, errValue = pcall(absorbBar.SetValue, absorbBar, getValue)
-    return string.format("%s bar: SetMinMaxValues %s, SetValue %s", label,
-        okRange and "ok" or "ERR " .. shown(errRange), okValue and "ok" or "ERR " .. shown(errValue))
+    return absorbBar
+end
+
+local function absorbBarTest(label, max, value)
+    local bar = statusBar()
+    if not bar then return label .. " bar: no StatusBar" end
+    local okRange, errRange = pcall(bar.SetMinMaxValues, bar, 0, max)
+    local okValue, errValue = pcall(bar.SetValue, bar, value)
+    local okReverse, errReverse = pcall(bar.SetReverseFill, bar, true)
+    pcall(bar.SetReverseFill, bar, false)
+    local okGet, got = pcall(bar.GetValue, bar)
+    return string.format("%s bar: SetMinMaxValues %s, SetValue %s, SetReverseFill %s, GetValue %s",
+        label, callText(okRange, errRange), callText(okValue, errValue),
+        callText(okReverse, errReverse), okGet and describe(got) or callText(false, got))
 end
 
 local function absorbSnapshot(what)
     local store = ns.store("absorb")
     local function out(...) ns.remember(store, ABSORB_KEEP, ...) end
-    local combat = InCombatLockdown and InCombatLockdown() and "combat" or "no combat"
-    local fns = { absorb = UnitGetTotalAbsorbs, healAbsorb = UnitGetTotalHealAbsorbs,
-        health = UnitHealth, max = UnitHealthMax }
-    local values, parts = {}, {}
-    for _, key in ipairs({ "absorb", "healAbsorb", "health", "max" }) do
-        local fn = fns[key]
-        if type(fn) ~= "function" then
-            parts[#parts + 1] = key .. "=no such function"
-        else
-            local ok, value = pcall(fn, "player")
-            values[key] = ok and value or nil
-            parts[#parts + 1] = ok and string.format("%s=%s (%s, %s)", key, shown(value), type(value), secretFlag(value))
-                or key .. "=ERROR " .. shown(value)
+    local ok, err = pcall(function()
+        local combat = InCombatLockdown and InCombatLockdown() and "combat" or "no combat"
+        local values, parts = {}, {}
+        for _, item in ipairs({ { "absorb", UnitGetTotalAbsorbs }, { "healAbsorb", UnitGetTotalHealAbsorbs },
+                { "health", UnitHealth }, { "max", UnitHealthMax } }) do
+            local key, fn = item[1], item[2]
+            if type(fn) ~= "function" then
+                parts[#parts + 1] = key .. ": no such function"
+            else
+                local okCall, value = pcall(fn, "player")
+                values[key] = okCall and value or nil
+                parts[#parts + 1] = key .. ": " .. (okCall and describe(value) or callText(false, value))
+            end
         end
-    end
-    out(what, combat, table.concat(parts, "; "))
-    out(what, combat, absorbBarTest("absorb", values.max, values.absorb))
-    out(what, combat, absorbBarTest("health", values.max, values.health))
+        out(what, combat, table.concat(parts, "; "))
+        out(what, combat, absorbBarTest("absorb", values.max, values.absorb))
+        out(what, combat, absorbBarTest("health", values.max, values.health))
+    end)
+    if not ok then out(what, "snapshot failed", callText(false, err)) end
 end
 
 local absorbWatching = false
