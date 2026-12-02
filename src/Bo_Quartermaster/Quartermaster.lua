@@ -310,7 +310,7 @@ local function dropEnabled()
     return not BoQuartermasterDB or BoQuartermasterDB.dropMacro ~= false
 end
 
--- Only the bars Bo fills himself: page n holds slots (n-1)*12+1 .. n*12
+-- Only the bars Bo fills themself: page n holds slots (n-1)*12+1 .. n*12
 -- (SecureActionButtonMixin:CalculateAction). Own: the main pages and the
 -- side/bottom bars (slots 1-120, with the stance and form pages 73-120), and
 -- the extra bars 145-180 (pages 13-15). Not own: 121-144 (the totem bar's
