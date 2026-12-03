@@ -1,4 +1,4 @@
--- The "gamepads" probe against a fake client: it runs only from its menu
+-- The "gamepads" probe (a six-step wizard) against a fake client: it runs only from its menu
 -- entry, takes a snapshot (devices, states, configs, CVars), logs each new
 -- press as "name: raw N -> BINDING", sets a swap config only out of combat
 -- (and keeps an existing one), undoes only its own remap, reports an error of
@@ -22,8 +22,13 @@ local function widget(name)
     local w = { name = name, scripts = {}, shown = false }
     return setmetatable(w, { __index = function(_, k)
         if k:find("^%l") or k == "TitleText" then return nil end
-        local fn = function(self, ...) if k == "SetText" then self.textValue = ... end end
-        return fn
+        return function(self, ...)
+            if k == "SetText" then self.textValue = ... end
+            if k == "GetText" then return self.textValue end
+            if k == "SetShown" then self.shown = ... and true or false end
+            if k == "Disable" then self.disabled = true end
+            if k == "Enable" then self.disabled = false end
+        end
     end })
 end
 function CreateFrame(kind, name, _, template)
@@ -31,7 +36,7 @@ function CreateFrame(kind, name, _, template)
     function w:SetScript(which, fn) if name == nil and not template and not onEvent then onEvent = fn end self.scripts[which] = fn end
     function w:Show() self.shown = true end
     function w:Hide() self.shown = false; if self.scripts.OnHide then self.scripts.OnHide(self) end end
-    function w:CreateFontString() local f = widget(); f.SetText = function(s, x) s.textValue = x end; return f end
+    function w:CreateFontString(_, _, font) local f = widget(); f.font = font; return f end
     if name then _G[name] = w; windows[#windows + 1] = w end
     return w
 end
@@ -100,7 +105,16 @@ check("snapshot: CVars", store.snapshot.cvars.GamePadBackend, "0")
 check("snapshot: no config yet", #store.snapshot.configs, 0)
 check("window exists and closes on Escape", UISpecialFrames[1], "BoProbeGamepadsFrame")
 check("window: opened", BoProbeGamepadsFrame.shown, true)
-check("window: summary shows the device", BoProbeGamepadsFrame.text.textValue:find("Joy%-Con %(R%)") ~= nil, true)
+local W = BoProbeGamepadsFrame
+check("wizard: step 1 of 6", W.count.textValue, "Step 1 of 6")
+check("wizard: the instruction is in large type", W.instruction.font, "GameFontHighlightLarge")
+check("wizard: the step text has the wording", W.instruction.textValue:find("Connect the Joy-Con", 1, true) ~= nil, true)
+check("wizard: the live area is not the small font", W.text.font, "GameFontHighlight")
+check("wizard: step 1 shows the snapshot", W.text.textValue:find("Joy%-Con %(R%)") ~= nil, true)
+check("wizard: Back is off on step 1", W.back.disabled, true)
+check("wizard: no action button on step 1", W.test.shown == false and W.undo.shown == false, true)
+W.next.scripts.OnClick()
+check("wizard: step 2", W.count.textValue .. "|" .. W.instruction.textValue:sub(1, 20), "Step 2 of 6|Press every Joy-Con ")
 
 -- a press: raw 2 and mapped 2 go down together
 raw.rawButtons[2], mapped.buttons[2] = true, true
@@ -116,7 +130,10 @@ raw.rawButtons[0], mapped.buttons[0] = false, false
 step()
 check("two presses logged", #store.recent, 2)
 
--- remap: out of combat only
+-- remap: out of combat only, on step 3
+W.next.scripts.OnClick()
+check("step 3: the swap button shows, undo does not", W.test.shown == true and W.undo.shown == false, true)
+check("step 3: says which two buttons it will swap", W.text.textValue:find("Will swap: raw 0 PAD1 -> PAD3, raw 2 PAD3 -> PAD1", 1, true) ~= nil, true)
 said = {}
 combat = true
 BoProbeGamepadsFrame.test.scripts.OnClick()
@@ -132,6 +149,11 @@ check("remap: chat said so", said_("SetConfig ok, ApplyConfigs ok"), true)
 check("remap: stored", store.remap.set, true)
 check("remap: snapshot taken again, with the config", #store.snapshot.configs, 1)
 check("remap: mapped state logged", logged("after remap mapped state"), true)
+step()
+check("remap: the result shows in the wizard", W.text.textValue:find("Result: remap: SetConfig ok", 1, true) ~= nil, true)
+W.next.scripts.OnClick()
+check("step 4: question, no action button", W.instruction.textValue:find("does each now do", 1, true) ~= nil and W.test.shown == false, true)
+check("step 4: shows the swapped pair", W.text.textValue:find("Swapped: raw 0", 1, true) ~= nil, true)
 
 -- a second press of the button keeps the existing config
 calls = {}
@@ -139,10 +161,18 @@ BoProbeGamepadsFrame.test.scripts.OnClick()
 check("existing config: nothing set", #calls, 0)
 check("existing config: kept in the store", store.keptConfig["1406/8199"] ~= nil, true)
 
--- undo
+-- undo, on step 5
+W.next.scripts.OnClick()
+check("step 5: the undo button shows", W.undo.shown == true and W.test.shown == false, true)
 BoProbeGamepadsFrame.undo.scripts.OnClick()
+step()
+check("undo: the result shows in the wizard", W.text.textValue:find("Result: undo: DeleteConfig ok", 1, true) ~= nil, true)
 check("undo: DeleteConfig then ApplyConfigs", table.concat(calls, ","), "DeleteConfig,ApplyConfigs")
 check("undo: config gone", configs["1406/8199"], nil)
+W.next.scripts.OnClick()
+check("step 6: done, Next is off", W.instruction.textValue:find("Close with Escape", 1, true) ~= nil and W.next.disabled, true)
+W.back.scripts.OnClick(); W.back.scripts.OnClick()
+check("Back goes to step 4", W.count.textValue, "Step 4 of 6")
 calls = {}
 BoProbeGamepadsFrame.undo.scripts.OnClick()
 check("undo without a remap of the probe: nothing deleted", #calls, 0)
@@ -150,6 +180,8 @@ check("undo without a remap of the probe: nothing deleted", #calls, 0)
 -- an error of SetConfig is logged and said, not raised
 store.keptConfig = nil
 failSet = true
+W.next.scripts.OnClick(); W.back.scripts.OnClick(); W.back.scripts.OnClick()
+check("back to step 3", W.count.textValue, "Step 3 of 6")
 BoProbeGamepadsFrame.test.scripts.OnClick()
 check("SetConfig error: logged", logged("HasRestrictions"), true)
 check("SetConfig error: said in chat", said_("SetConfig failed"), true)

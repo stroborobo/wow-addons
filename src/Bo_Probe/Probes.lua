@@ -817,11 +817,12 @@ ns.menu("padcheck", "gamepad check", "Interface\\Icons\\INV_Misc_Gear_01")
 -- Gamepads: can the client keep a layout per controller? WoW stores bindings
 -- as abstract buttons (PAD1, ...); C_GamePad configs (vendorID/productID ->
 -- rawButtonMappings) may remap one device's raw buttons onto them. The window
--- shows the snapshot (devices, raw and mapped state, configs, CVars), the
--- buttons that are down right now (raw index and mapped binding), and two
--- buttons: "Test remap (active device)" sets a config that swaps two raw
--- buttons, "Undo remap" deletes it again. Only out of combat. Only reads and
--- the config calls; no binding and no CVar is written.
+-- is a six-step wizard with the instruction in large type at the top: the
+-- snapshot (devices, raw and mapped state, configs, CVars), the buttons that
+-- are down right now (raw index and mapped binding), "Swap two buttons"
+-- (a config that swaps two raw buttons) and "Undo" (deletes it again). Only
+-- out of combat. Only reads and the config calls; no binding and no CVar is
+-- written.
 -- That a mapped state's buttons are keyed by the same index
 -- ButtonIndexToBinding takes (0-based, like the raw buttons) is unverified:
 -- the live view logs both numbers so the first run shows it.
@@ -963,15 +964,15 @@ ns.add("gamepads", function(log, run)
     local gp = C_GamePad
     local store = ns.store("gamepads")
     store.seen = type(store.seen) == "table" and store.seen or {}
-    local function say(text) print(PAD_PREFIX .. text) end
+    local result = "" -- what the last button press did, shown in the wizard
+    local function say(text) result = text; print(PAD_PREFIX .. text) end
     if type(gp) ~= "table" then log("C_GamePad", "missing"); say("this client has no C_GamePad"); return end
 
     local snap = padSnapshot(log, store)
     local frame = _G.BoProbeGamepadsFrame
-    local created = frame == nil
-    if created then
+    if frame == nil then
         frame = CreateFrame("Frame", "BoProbeGamepadsFrame", UIParent, "BasicFrameTemplateWithInset")
-        frame:SetSize(620, 560)
+        frame:SetSize(760, 640)
         frame:SetPoint("CENTER")
         frame:SetFrameStrata("DIALOG")
         frame:EnableMouse(true)
@@ -981,38 +982,102 @@ ns.add("gamepads", function(log, run)
         frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
         if frame.TitleText then frame.TitleText:SetText("Probe: gamepads") end
         tinsert(UISpecialFrames, "BoProbeGamepadsFrame")
-        frame.text = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        frame.text:SetPoint("TOPLEFT", 14, -34)
-        frame.text:SetPoint("BOTTOMRIGHT", -14, 44)
+        -- fixed at the top: the step and its instruction, never scrolling
+        frame.count = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        frame.count:SetPoint("TOPLEFT", 16, -34)
+        frame.instruction = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+        frame.instruction:SetPoint("TOPLEFT", frame.count, "BOTTOMLEFT", 0, -8)
+        frame.instruction:SetPoint("RIGHT", frame, "RIGHT", -16, 0)
+        frame.instruction:SetHeight(76)
+        frame.instruction:SetJustifyH("LEFT")
+        frame.instruction:SetJustifyV("TOP")
+        -- below it: the live area
+        frame.text = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        frame.text:SetPoint("TOPLEFT", frame.instruction, "BOTTOMLEFT", 0, -10)
+        frame.text:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -16, 84)
         frame.text:SetJustifyH("LEFT")
         frame.text:SetJustifyV("TOP")
+        frame.back = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+        frame.back:SetSize(110, 28)
+        frame.back:SetPoint("BOTTOMLEFT", 16, 14)
+        frame.back:SetText("Back")
+        frame.next = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+        frame.next:SetSize(110, 28)
+        frame.next:SetPoint("BOTTOMRIGHT", -16, 14)
+        frame.next:SetText("Next")
+        -- the two action buttons share a spot above Back/Next; one step each
         frame.test = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-        frame.test:SetSize(210, 24)
-        frame.test:SetPoint("BOTTOMLEFT", 14, 12)
-        frame.test:SetText("Test remap (active device)")
+        frame.test:SetSize(220, 32)
+        frame.test:SetPoint("BOTTOM", 0, 48)
+        frame.test:SetText("Swap two buttons")
         frame.undo = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-        frame.undo:SetSize(120, 24)
-        frame.undo:SetPoint("LEFT", frame.test, "RIGHT", 8, 0)
-        frame.undo:SetText("Undo remap")
+        frame.undo:SetSize(220, 32)
+        frame.undo:SetPoint("BOTTOM", 0, 48)
+        frame.undo:SetText("Undo")
     end
     frame.snap, frame.log, frame.store = snap, log, store
 
     local presses = 0
     local previous = {} -- "id:raw:N" / "id:mapped:K" -> true while down
     local lastShown
-    local function rebuild(downLines)
-        local lines = { "Snapshot " .. snap.time }
-        for _, l in ipairs(snap.summary) do lines[#lines + 1] = l end
-        lines[#lines + 1] = ""
-        lines[#lines + 1] = "Down now (raw index; mapped index = binding):"
-        for _, l in ipairs(downLines) do lines[#lines + 1] = l end
-        lines[#lines + 1] = ""
-        lines[#lines + 1] = "Recent presses:"
-        local recent = store.recent or {}
-        for i = math.max(1, #recent - 14), #recent do lines[#lines + 1] = recent[i] end
-        local text = table.concat(lines, "\n")
-        if text ~= lastShown then lastShown = text; frame.text:SetText(text) end
+    local step = 1
+    local STEPS = {
+        "Connect the Joy-Con (and the Xbox gamepad if you like). The list below shows what the game sees.",
+        "Press every Joy-Con button once, the shoulders and SL/SR too. Each press adds a line below.",
+        "Make the Joy-Con the active controller (press any of its buttons), then press 'Swap two buttons'.",
+        "Press the two swapped buttons: does each now do the other's action?",
+        "Press 'Undo' to put everything back.",
+        "Done. Close with Escape; /reload saves the results.",
+    }
+    local lastDown = {}
+    local function pairLine()
+        local okActive, id = pcall(gp.GetActiveDeviceID)
+        local config, what = remapConfig({}, store, okActive and id or nil)
+        return config and ("Will swap: " .. what) or ("Cannot swap yet: " .. tostring(what))
     end
+    local function rebuild(downLines)
+        if downLines then lastDown = downLines end
+        local lines = {}
+        local function recent(n)
+            local list = store.recent or {}
+            for i = math.max(1, #list - n + 1), #list do lines[#lines + 1] = list[i] end
+        end
+        if step == 1 then
+            for _, l in ipairs(snap.summary) do lines[#lines + 1] = l end
+        elseif step == 2 then
+            lines[#lines + 1] = "Down now:"
+            for _, l in ipairs(lastDown) do lines[#lines + 1] = l end
+            lines[#lines + 1] = ""
+            lines[#lines + 1] = "Presses (newest last):"
+            recent(18)
+        else
+            if step == 3 then lines[#lines + 1] = pairLine() end
+            if step == 4 and type(store.remap) == "table" then lines[#lines + 1] = "Swapped: " .. tostring(store.remap.what) end
+            if result ~= "" and step >= 3 then lines[#lines + 1] = "Result: " .. result end
+            lines[#lines + 1] = ""
+            lines[#lines + 1] = "Down now:"
+            for _, l in ipairs(lastDown) do lines[#lines + 1] = l end
+            lines[#lines + 1] = ""
+            lines[#lines + 1] = "Presses (newest last):"
+            recent(8)
+        end
+        local text = table.concat(lines, "\n")
+        local label = string.format("Step %d of %d", step, #STEPS)
+        if frame.count:GetText() ~= label then frame.count:SetText(label) end
+        frame.instruction:SetText(STEPS[step])
+        if text ~= lastShown then lastShown = text; frame.text:SetText(text) end
+        frame.test:SetShown(step == 3)
+        frame.undo:SetShown(step == 5)
+        if step == 1 then frame.back:Disable() else frame.back:Enable() end
+        if step == #STEPS then frame.next:Disable() else frame.next:Enable() end
+    end
+    local function showStep(n)
+        step = math.max(1, math.min(#STEPS, n))
+        lastShown = nil
+        rebuild()
+    end
+    frame.back:SetScript("OnClick", function() showStep(step - 1) end)
+    frame.next:SetScript("OnClick", function() showStep(step + 1) end)
 
     local function poll()
         local downLines = {}
@@ -1120,7 +1185,8 @@ ns.add("gamepads", function(log, run)
             say("live view stopped: " .. tostring(err))
         end
     end)
+    showStep(1)
     poll()
-    say("window open: press every button of the controller once")
+    print(PAD_PREFIX .. "window open: follow the steps")
 end)
 ns.menu("gamepads", "gamepads", "Interface\\Icons\\INV_Misc_Gear_01")
