@@ -213,13 +213,27 @@ Test commands run from the repo root in the dev shell (see Setup);
     keyboard focus) runs only from "Probe: gamepad check", asks you to press
     gamepad buttons for 3 seconds and then, out of combat, sets
     `GamePadEnable` to 0 and back to 1. `gamepads` (can the client keep a
-    layout per controller?) runs only from "Probe: gamepads": a six-step wizard window
+    layout per controller?) runs only from "Probe: gamepads": a seven-step wizard window
     (760x640, closes on Escape) with the instruction in large type at the top and the
     live area below: 1 the snapshot of devices, raw and mapped state,
     `C_GamePad` configs and the gamepad CVars, 2 press every button (each new
-    press is logged as `device: raw N -> BINDING`), 3 "Swap two buttons" (out
-    of combat; an existing config is kept untouched), 4 check the swapped
-    buttons, 5 "Undo" (deletes the probe's own config), 6 done. It writes no binding and no CVar.
+    press is logged as `device: raw N -> BINDING`), 3 push the stick up, right, down, left
+    (read only: the raw axes, mapped axes and sticks of the controller
+    pressed last in big text; a move of more than 0.5 is one log line;
+    min and max per raw axis are stored under the vendor/product ID in
+    `axes`), 4 "Swap two buttons" on the
+    controller pressed last (not the active device, which can be the
+    combined one), out of combat; a config with exactly its vendor and
+    product ID is kept untouched, a generic one with an empty ID does not
+    count. Presses seen are kept per vendor/product ID, since device IDs
+    change between sessions, 5 check the swapped
+    buttons (the config is built from every raw button seen, two face
+    buttons swapped, axes and sticks empty; the step shows what the client
+    reads back; while it is set the seen presses are frozen and logged as
+    "after swap"; every result of `SetConfig`, `ApplyConfigs` and
+    `DeleteConfig` and the `ADDON_ACTION_BLOCKED`/`FORBIDDEN` events are
+    logged; reopening with a remap set jumps to Undo), 6 "Undo"
+    (deletes the probe's own config), 7 done. It writes no binding and no CVar.
     Probes listed with `ns.menu` get such an entry.
   - Client facts: assumptions about the client, measured once in the game
     with no work for the player (`src/Bo_Probe/ClientFacts.lua`, engine
