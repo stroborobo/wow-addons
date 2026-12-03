@@ -139,10 +139,10 @@ end
 -- an atlas as its icon, size x size, the icon 14 wide and centred. The
 -- template sets the icon one pixel left of centre (for older art) and moves
 -- it back there on every release; this art is centred, so the press
--- shift is redone here. No click handler: the caller sets OnClick and the
+-- shift is redone here. The optional name makes it a global frame. No click handler: the caller sets OnClick and the
 -- tooltip. Not secure; to be built outside combat.
-function BoCore.squareButton(parent, atlas, size)
-    local b = CreateFrame("Button", nil, parent, "SquareIconButtonTemplate")
+function BoCore.squareButton(parent, atlas, size, name)
+    local b = CreateFrame("Button", name, parent, "SquareIconButtonTemplate")
     b:SetSize(size, size)
     b:SetAtlas(atlas)
     b.Icon:SetSize(14, 14)

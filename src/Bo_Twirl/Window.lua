@@ -1,20 +1,21 @@
 -- Twirl's window (/twirl, the key binding "Open or close Twirl" or the entry
 -- "Twirl: button layouts" in the Bo's stuff menu), in Rally's look (the
 -- group finder's art) with Zap's flat rows. A mode is global (every
--- controller is in the same one); the window shows one controller's changes
+-- controller is in the same one); the window shows one controller's mappings
 -- in it:
---   - top band (the finder's role band): the selected controller's live
---     state as text on the band: its name, whether it is connected, the mode
---     and its changes in it;
---   - under it, in the finder's inset: two of Blizzard's steppers side by
---     side, as Rally's: the mode (its dropdown ends with "New mode...") and
---     the controller (not there while only one is known); then a row with the
---     grey "Delete mode" and the red "Add a button";
---   - the list: a header bar "Changes (3)", then one row per change: the
---     input (a plain label), an arrow, the output zone (right-aligned), an X;
---     under the list the small grey "Reset controller";
+--   - top band (the finder's role band): the selected controller's picture
+--     (Twirl's own drawings, by vendor and product) and, as text on the
+--     band, its name and whether it is connected;
+--   - under it, in the finder's inset: the mode's stepper (it lists only
+--     modes), a gear button with the menu "New mode...", "Rename...",
+--     "Delete...", and the controller's stepper (not there while only one is
+--     known); then the red "Add a button" over the whole row;
+--   - the list: one row per mapping: the input (a plain label), an arrow,
+--     the output zone (right-aligned), an X; under the list the small red
+--     "Reset controller";
 --   - the output page (the input's "gives" side) replaces the form and the
---     list: Back, then every binding under a header bar, two columns;
+--     list: a red "Back" button, then every binding under a header bar, two
+--     columns;
 --   - the capture dialog covers the inset and waits for a button press. Its
 --     frame enables the game's gamepad button events, so the press does not
 --     reach the game's bindings (as Blizzard's key binding capture does).
@@ -32,18 +33,21 @@ local GLYPH_W, GLYPH_H = 30, 22
 local X_SIZE = 26
 -- the finder's role band, and its inset below
 local BAND_BOTTOM, INSET_TOP = -127, -118
-local CARD_LEFT, CARD_TOP, CARD_H = 96, -52, 52 -- the band right of the portrait ring
+local PIC_X, PIC_SIZE = 96, 64 -- the controller's picture in the band, right of the portrait ring
+local CARD_LEFT, CARD_TOP, CARD_H = PIC_X + PIC_SIZE + 6, -52, 52 -- the text right of the picture
 local STEP_Y = INSET_TOP - 12 -- top of the stepper row
 local BUTTON_H = 28
 local ROW_GAP = 6 -- between the two halves of a row
-local STEP_W = LIST_W + 20 -- a row from edge to edge; HALF_W: its halves
-local HALF_W = math.floor((STEP_W - ROW_GAP) / 2)
-local ACTION_Y = STEP_Y - ROW_H - 6 -- top of the row "Delete mode" / "Add a button"
+local STEP_W = LIST_W + 20 -- a row from edge to edge
+local GEAR = 28 -- the mode menu's button, between the two steppers
+local STEPPER_W = math.floor((STEP_W - GEAR - 2 * ROW_GAP) / 2) -- the mode's and the controller's
+local ACTION_Y = STEP_Y - ROW_H - 6 -- top of the row "Add a button"
 local LINE_Y = ACTION_Y - BUTTON_H - 8
-local LIST_TOP, OUTPUT_TOP = LINE_Y - 8, INSET_TOP - 14
+local BACK_Y, BACK_W, BACK_H = INSET_TOP - 10, 70, 24 -- the output page's Back button
+local LIST_TOP, OUTPUT_TOP = LINE_Y - 8, BACK_Y - BACK_H - 6
 local RESET_W, RESET_H, RESET_Y = 130, 24, 22 -- the small button under the list, right-aligned, clear of the inset's border
 local LIST_BOTTOM = RESET_Y + RESET_H + 8
--- rows of the Changes list: input zone, output zone (with the arrow), X
+-- rows of the Mappings list: input zone, output zone (with the arrow), X
 local LEFT_W, RIGHT_X, RIGHT_W = 140, 144, 162
 -- the output page: two columns
 local COL_W, COL_X2 = 164, 172
@@ -82,8 +86,8 @@ local GROUPS = {
     { "Menu buttons", { "PADFORWARD", "PADBACK", "PADSYSTEM", "PADSOCIAL" } },
 }
 
-local frame, scroll, content, capture, art
-local modeStepper, controllerStepper, deleteButton, addButton, resetButton
+local frame, scroll, content, capture, art, picture, gearButton, backButton
+local modeStepper, controllerStepper, addButton, resetButton
 local card
 local pools, placed = {}, {}
 local selected                 -- key of the controller shown
@@ -368,7 +372,6 @@ local function mainItems(c)
     local rows = ns.rows(c.key)
     local note = message or ns.status[c.key]
     if note then items[#items + 1] = { kind = "text", text = note, h = 34, font = GameFontHighlight } end
-    items[#items + 1] = { kind = "header", text = "Changes (" .. #rows .. ")" }
     if #rows == 0 then
         items[#items + 1] = { kind = "text", text = "Nothing changed yet. Add a button to give it another binding.", h = 36 }
     end
@@ -402,7 +405,6 @@ local function outputItems(c)
         end
     end
     local items = {
-        { kind = "row", text = "Back", atlas = "common-icon-backarrow", action = refreshAfter(function() view, editRaw, message = "main", nil, nil end) },
         {
             kind = "text", h = 28, font = GameFontNormal,
             binding = default, chip = (not default) and tostring(editRaw) or nil,
@@ -441,9 +443,7 @@ end
 local function cardNote(c)
     local state = c.connected and "Connected" or "Not connected"
     if c.foreign then return state .. " · Set by another addon: read-only" end
-    local mode = ns.activeMode()
-    if mode == nil then return state .. " · Default" end
-    return state .. " · " .. mode .. " · " .. c.changes .. (c.changes == 1 and " change" or " changes")
+    return state
 end
 
 -- A controller's name in the stepper: "(not connected)" in grey where it applies.
@@ -475,20 +475,26 @@ end
 
 local function layoutCard()
     local c = current()
+    if not picture then
+        picture = frame:CreateTexture(nil, "ARTWORK")
+        picture:SetSize(PIC_SIZE, PIC_SIZE)
+        picture:SetPoint("TOPLEFT", frame, "TOPLEFT", PIC_X, CARD_TOP - (CARD_H - PIC_SIZE) / 2)
+    end
     card = card or newCard()
     card.name:SetText(c and c.name or "No controller")
     card.note:SetText(c and cardNote(c) or "Connect a controller")
     card:SetAlpha(c and c.connected and 1 or 0.55)
+    picture:SetTexture(ns.picture(c and c.vendorID, c and c.productID))
+    picture:SetAlpha(c and c.connected and 1 or 0.55)
 end
 
 -- Blizzard's own steppers, as Rally's: the mode and the controller are
 -- Twirl's own choice, which no Blizzard code reads.
 local function newSteppers()
-    modeStepper = BoCore.stepper(frame, HALF_W, ROW_H, "Mode",
+    modeStepper = BoCore.stepper(frame, STEPPER_W, ROW_H, "Mode",
         function()
             local items = { { text = "Default", value = "Default" } }
             for _, name in ipairs(ns.modes()) do items[#items + 1] = { text = name, value = name } end
-            items[#items + 1] = { text = "New mode…", action = function() StaticPopup_Show("BOTWIRL_NEW_MODE") end }
             return items
         end,
         function(name) return name == (ns.activeMode() or "Default") end,
@@ -497,7 +503,7 @@ local function newSteppers()
             ns.refresh(true)
         end)
     modeStepper:SetPoint("TOPLEFT", frame, "TOPLEFT", MARGIN, STEP_Y)
-    controllerStepper = BoCore.stepper(frame, HALF_W, ROW_H, "Controller",
+    controllerStepper = BoCore.stepper(frame, STEPPER_W, ROW_H, "Controller",
         function()
             local items = {}
             for _, c in ipairs(controllers) do items[#items + 1] = { text = controllerText(c), value = c.key } end
@@ -508,7 +514,27 @@ local function newSteppers()
             selected, view, editRaw, message = key, "main", nil, nil
             ns.refresh(true)
         end)
-    controllerStepper:SetPoint("LEFT", modeStepper, "RIGHT", ROW_GAP, 0)
+    gearButton = BoCore.squareButton(frame, "questlog-icon-setting", GEAR, "BoTwirlFrameModes")
+    gearButton:SetPoint("LEFT", modeStepper, "RIGHT", ROW_GAP, 0)
+    gearButton:SetScript("OnClick", function()
+        MenuUtil.CreateContextMenu(gearButton, function(_, root)
+            local mode = ns.activeMode()
+            root:CreateButton("New mode…", function() StaticPopup_Show("BOTWIRL_NEW_MODE") end)
+            local rename = root:CreateButton("Rename…", function() StaticPopup_Show("BOTWIRL_RENAME_MODE", nil, nil, mode) end)
+            local delete = root:CreateButton("Delete…", function() StaticPopup_Show("BOTWIRL_DELETE_MODE", mode, nil, mode) end)
+            if not mode then -- Default is the plain controller: it has no name and nothing to delete
+                rename:SetEnabled(false)
+                delete:SetEnabled(false)
+            end
+        end)
+    end)
+    gearButton:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Modes", 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    gearButton:SetScript("OnLeave", GameTooltip_Hide)
+    controllerStepper:SetPoint("LEFT", gearButton, "RIGHT", ROW_GAP, 0)
     -- the list says "(not connected)"; the closed dropdown has room for the name, grey, only
     controllerStepper.Dropdown:SetSelectionTranslator(function(selection)
         for _, c in ipairs(controllers) do
@@ -520,21 +546,21 @@ end
 
 local function updateSteppers(c)
     local several = #controllers > 1
-    BoCore.stepperWidth(modeStepper, several and HALF_W or STEP_W) -- alone, the mode takes the row
+    BoCore.stepperWidth(modeStepper, several and STEPPER_W or (STEP_W - GEAR - ROW_GAP)) -- alone, the mode takes the row
     BoCore.updateStepper(modeStepper, true)
     modeStepper.Dropdown:SetDefaultText(ns.activeMode() or "Default")
     BoCore.updateStepper(controllerStepper, several)
     controllerStepper.Dropdown:SetDefaultText(c and c.name or "")
-    deleteButton:SetEnabled(ns.activeMode() ~= nil)
 end
 
 -- What of the form and the list shows: the main page without a capture.
 local function layoutPage()
     local main = view == "main" and not capture.active
-    local parts = { modeStepper, deleteButton, addButton, resetButton }
+    local parts = { modeStepper, gearButton, addButton, resetButton }
     for _, part in ipairs(parts) do part:SetShown(main) end
     controllerStepper:SetShown(main and #controllers > 1)
     art.line:SetShown(view == "main")
+    backButton:SetShown(view == "output" and not capture.active)
     scroll:SetShown(not capture.active)
     scroll:ClearAllPoints()
     scroll:SetPoint("TOPLEFT", frame, "TOPLEFT", MARGIN, view == "main" and LIST_TOP or OUTPUT_TOP)
@@ -735,8 +761,35 @@ StaticPopupDialogs["BOTWIRL_NEW_MODE"] = {
     end,
 }
 
+-- Renames the mode a popup was opened for.
+local function acceptRename(text, mode)
+    local ok, err = ns.renameMode(mode, text)
+    message = (not ok) and err or nil
+    ns.refresh(true)
+end
+
+StaticPopupDialogs["BOTWIRL_RENAME_MODE"] = {
+    text = "New name of the mode",
+    button1 = ACCEPT, button2 = CANCEL,
+    hasEditBox = 1, maxLetters = 24,
+    timeout = 0, whileDead = 1, hideOnEscape = 1,
+    OnShow = function(self, mode)
+        local box = self.EditBox or self.editBox
+        if box and mode then box:SetText(mode); box:HighlightText() end
+    end,
+    OnAccept = function(self, mode)
+        local box = self.EditBox or self.editBox
+        acceptRename(box and box:GetText(), mode)
+    end,
+    EditBoxOnEnterPressed = function(box)
+        local popup = box:GetParent()
+        acceptRename(box:GetText(), popup.data)
+        popup:Hide()
+    end,
+}
+
 StaticPopupDialogs["BOTWIRL_DELETE_MODE"] = {
-    text = "Delete the mode %s? Every controller loses its changes in it.",
+    text = "Delete the mode %s? Every controller loses its mappings in it.",
     button1 = ACCEPT, button2 = CANCEL,
     timeout = 0, whileDead = 1, hideOnEscape = 1,
     OnAccept = function(_, mode)
@@ -747,7 +800,7 @@ StaticPopupDialogs["BOTWIRL_DELETE_MODE"] = {
 }
 
 StaticPopupDialogs["BOTWIRL_RESET"] = {
-    text = "Delete the changes of %s in every mode, and Twirl's config for it?",
+    text = "Delete the mappings of %s in every mode, and Twirl's config for it?",
     button1 = ACCEPT, button2 = CANCEL,
     timeout = 0, whileDead = 1, hideOnEscape = 1,
     OnAccept = function(_, key)
@@ -775,22 +828,13 @@ end
 local function build(f)
     frame = f
     art = BoCore.finderArt(f, { insetTop = INSET_TOP, lineY = LINE_Y, bandBottom = BAND_BOTTOM })
-    -- the client's controller picture (an Xbox gamepad, in the radial menu's art); the wrench where it is missing
-    local container = f.PortraitContainer
-    local portrait = type(container) == "table" and container.portrait
-    if not (portrait and pcall(portrait.SetAtlas, portrait, "gamepad-radial-icon-controllermap-up")) then
-        if f.SetPortraitToAsset then f:SetPortraitToAsset("Interface\\Icons\\INV_Misc_Wrench_01") end
-    end
+    -- the generic controller picture in the ring; the client's own radial menu
+    -- atlas for it does not draw in the game
+    f:SetPortraitToAsset(ns.picture())
 
     newSteppers()
-    deleteButton = panelButton("BoTwirlFrameDelete", "UIPanelButtonGrayTemplate", "Delete mode", HALF_W,
+    addButton = panelButton("BoTwirlFrameAdd", "UIPanelButtonTemplate", "Add a button", STEP_W,
         { "TOPLEFT", f, "TOPLEFT", MARGIN, ACTION_Y })
-    deleteButton:SetScript("OnClick", function()
-        local mode = ns.activeMode()
-        if mode then StaticPopup_Show("BOTWIRL_DELETE_MODE", mode, nil, mode) end
-    end)
-    addButton = panelButton("BoTwirlFrameAdd", "UIPanelButtonTemplate", "Add a button", HALF_W,
-        { "LEFT", deleteButton, "RIGHT", ROW_GAP, 0 })
     addButton:SetScript("OnClick", function()
         -- on Default nothing can change: a mode first, then the capture
         if ns.activeMode() == nil then
@@ -799,7 +843,14 @@ local function build(f)
             startCapture()
         end
     end)
-    resetButton = panelButton("BoTwirlFrameReset", "UIPanelButtonGrayTemplate", "Reset controller", RESET_W,
+    backButton = panelButton("BoTwirlFrameBack", "UIPanelButtonTemplate", "Back", BACK_W,
+        { "TOPLEFT", f, "TOPLEFT", MARGIN, BACK_Y })
+    backButton:SetHeight(BACK_H)
+    backButton:SetScript("OnClick", function()
+        view, editRaw, message = "main", nil, nil
+        ns.refresh(true)
+    end)
+    resetButton = panelButton("BoTwirlFrameReset", "UIPanelButtonTemplate", "Reset controller", RESET_W,
         { "BOTTOMRIGHT", f, "BOTTOMRIGHT", -(WIDTH - MARGIN - STEP_W), RESET_Y })
     resetButton:SetHeight(RESET_H)
     resetButton:SetScript("OnClick", function()

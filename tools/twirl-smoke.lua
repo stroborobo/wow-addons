@@ -19,7 +19,7 @@ print = function(s) said[#said + 1] = s end
 local function saidIt(text) for _, l in ipairs(said) do if l:find(text, 1, true) then return true end end return false end
 
 -- widgets: every method is there and does nothing, except what the test reads
-local frames = {}
+local frames, textures = {}, {}
 local function widget(kind)
     local w = { kind = kind, shown = true, scripts = {}, events = {}, texts = {} }
     return setmetatable(w, { __index = function(_, k)
@@ -37,12 +37,16 @@ local function widget(kind)
             if k == "EnableKeyboard" then self.keyboard = ... end
             if k == "SetPropagateKeyboardInput" then self.propagate = ... end
             if k == "SetValue" then self.value = ... end
+            if k == "SetSize" or k == "SetWidth" then self.width = ... end
             if k == "SetEnabled" then self.enabled = ... end
             if k == "SetupMenu" then self.menuFn = ... end
             if k == "SetDefaultText" then self.defaultText = ... end
             if k == "GetHeight" then return 300 end
             if k == "GetVerticalScroll" then return 0 end
-            if k == "CreateFontString" or k == "CreateTexture" then return widget(k) end
+            if k == "SetTexture" then self.texture = ... end
+            if k == "SetPortraitToAsset" then self.portraitAsset = ... end
+            if k == "CreateTexture" then local t = widget(k); textures[#textures + 1] = t; return t end
+            if k == "CreateFontString" then return widget(k) end
             if k == "IsProtected" then return false end
         end
     end })
@@ -75,7 +79,7 @@ BoCore = {
     end,
     scrollList = function() return widget("Scroll"), widget("Content") end,
     clipRows = function() end,
-    squareButton = function(parent) return CreateFrame("Button", nil, parent, "SquareIconButtonTemplate") end,
+    squareButton = function(parent, _, _, name) return CreateFrame("Button", name, parent, "SquareIconButtonTemplate") end,
     listHighlight = function(button, bar) return bar and widget("Bar") or nil end,
     finderArt = function() return { line = widget("Line") } end,
     stepper = function(parent, _, _, defaultText, items, isSelected, select)
@@ -97,6 +101,26 @@ for _, font in ipairs({ "GameFontHighlightLarge", "GameFontHighlight", "GameFont
 ACCEPT, CANCEL = "Accept", "Cancel"
 StaticPopupDialogs = {}
 local popups = {}
+-- the gear's context menu: what the generator made, as { text, fn, enabled }
+local lastMenu
+MenuUtil = { CreateContextMenu = function(owner, generator)
+    local entries = {}
+    generator(owner, { CreateButton = function(_, text, fn)
+        local entry = { text = text, fn = fn, enabled = true }
+        function entry:SetEnabled(on) self.enabled = on end
+        entries[#entries + 1] = entry
+        return entry
+    end })
+    lastMenu = entries
+end }
+local function gearMenu()
+    local gear = _G.BoTwirlFrameModes
+    gear.scripts.OnClick(gear)
+    return lastMenu
+end
+local function menuEntry(text)
+    for _, e in ipairs(gearMenu()) do if e.text == text then return e end end
+end
 function StaticPopup_Show(name, text, _, data) popups[#popups + 1] = { name = name, text = text, data = data } end
 
 -- the client: binding index order as in SharedConstants.lua; Lua key = index + 1
@@ -379,7 +403,8 @@ check("the window polls", W.ticker ~= nil, true)
 local function plain(text) return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 local function buttonWith(text)
     for _, f in ipairs(frames) do
-        if f.kind == "Button" and f.label and f.label.textValue and plain(f.label.textValue) == text and f.shown ~= false then return f end
+        local shownText = f.label and f.label.textValue or f.textValue -- a cell's label, or a plain button's own text
+        if f.kind == "Button" and shownText and plain(shownText) == text and f.shown ~= false then return f end
     end
 end
 local function xButtons()
@@ -411,12 +436,30 @@ local function press(name)
 end
 local card = _G.BoTwirlFrameCard
 check("the band's card names the connected controller", card ~= nil and card.name.textValue, "Joy-Con (L)")
-check("and says it is connected, on Default", card.note.textValue, "Connected · Default")
-check("the mode stepper lists Default, the modes and New mode, Default chosen", stepperNames(1), "Default,Custom,Fishing,New mode…|Default")
+check("and says only that it is connected", card.note.textValue, "Connected")
+check("the mode stepper lists Default and the modes only, Default chosen", stepperNames(1), "Default,Custom,Fishing|Default")
 check("with one controller the controller stepper is not there", stepperFrame(2).shown, false)
-check("Delete mode is off on Default", _G.BoTwirlFrameDelete.enabled, false)
+check("the gear menu: New mode, Rename, Delete", (function()
+    local names = {}
+    for i, e in ipairs(gearMenu()) do names[i] = e.text end
+    return table.concat(names, ",")
+end)(), "New mode…,Rename…,Delete…")
+check("Rename and Delete are off on Default", tostring(menuEntry("Rename…").enabled) .. tostring(menuEntry("Delete…").enabled) .. tostring(menuEntry("New mode…").enabled), "falsefalsetrue")
+check("Add a button takes the whole row", _G.BoTwirlFrameAdd.width, 356)
 check("no changed row yet", buttonWith("Button 1") == nil, true)
 check("no X without a change", #xButtons(), 0)
+check("the list has no Changes header bar", (function()
+    for _, f in ipairs(frames) do
+        if f.text and f.text.textValue and f.text.textValue:find("^Changes") and f.shown ~= false then return false end
+    end
+    return true
+end)(), true)
+check("every button is the red template, Reset too", _G.BoTwirlFrameAdd.template .. _G.BoTwirlFrameReset.template .. _G.BoTwirlFrameBack.template, ("UIPanelButtonTemplate"):rep(3))
+check("the portrait ring gets the generic picture", W.portraitAsset:match("[^\\]+$"), "generic")
+check("the band shows the controller's picture", (function()
+    for _, t in ipairs(textures) do if t.texture and t.texture:find("joycon%-l") then return true end end
+    return false
+end)(), true)
 
 -- "Add a button" on Default asks for a mode first, then captures
 local add = _G.BoTwirlFrameAdd
@@ -434,7 +477,7 @@ check("the mode is made and active", ns.activeMode(), "Boss")
 check("the capture frame enables the game's gamepad button events", cap.gamepad, true)
 check("capture listens for Escape", cap.keyboard, true)
 check("capture is shown", cap.shown, true)
-check("the page is hidden during the capture", _G.BoTwirlFrameDelete.shown, false)
+check("the page is hidden during the capture", _G.BoTwirlFrameModes.shown, false)
 cap.scripts.OnGamePadButtonDown(cap, "PAD1")
 held = 0
 W.ticker.fn()
@@ -442,16 +485,16 @@ held = nil
 W.ticker.fn() -- released
 check("a press ends the capture and switches off the button events", tostring(cap.gamepad) .. tostring(cap.shown), "falsefalse")
 check("the capture's binding is the raw button's default", BoTwirlDB.layouts[KEY].defaults[0], "PAD1")
-check("the output page has a Back row and the Default row", buttonWith("Back") ~= nil and buttonWith("Default: Button 1") ~= nil, true)
+check("the output page has the Back button and the Default row", buttonWith("Back") ~= nil and buttonWith("Default: Button 1") ~= nil, true)
 calls = {}
 click("Left shoulder")
 check("choosing applies at once, back to the rows", table.concat(calls, ","), "SetConfig,ApplyConfigs")
 check("the new row exists, with its input as a plain label and its output as a button", labelWith("Button 1") ~= nil and buttonWith("Button 1") == nil and buttonWith("Left shoulder") ~= nil, true)
 check("Back is gone on the rows", buttonWith("Back"), nil)
-check("the buttons are back on the rows", _G.BoTwirlFrameDelete.shown, true)
+check("the buttons are back on the rows", _G.BoTwirlFrameModes.shown, true)
 check("the change is in the new mode", BoTwirlDB.layouts[KEY].changes.Boss[0], "PADLSHOULDER")
-check("the mode stepper lists the modes, the new one chosen, and Delete mode is on", stepperNames(1) .. tostring(_G.BoTwirlFrameDelete.enabled), "Default,Custom,Fishing,Boss,New mode…|Bosstrue")
-check("the card says mode and changes", card.note.textValue, "Connected · Boss · 1 change")
+check("the mode stepper lists the modes, the new one chosen, and Rename and Delete are on", stepperNames(1) .. tostring(menuEntry("Rename…").enabled) .. tostring(menuEntry("Delete…").enabled), "Default,Custom,Fishing,Boss|Bosstruetrue")
+check("the card says nothing of the mode or the count", card.note.textValue, "Connected")
 -- the right zone: output page; choosing the default removes the row
 click("Left shoulder")
 check("the output zone opens the output page", buttonWith("Back") ~= nil, true)
@@ -494,18 +537,18 @@ click("Back")
 check("Back leaves the page", buttonWith("Back"), nil)
 
 -- modes: new, switch, delete
-stepperPick("New mode…", 1)
-check("New mode… in the menu asks for a name", popups[#popups].name .. tostring(popups[#popups].data), "BOTWIRL_NEW_MODEnil")
+menuEntry("New mode…").fn()
+check("New mode… in the gear menu asks for a name", popups[#popups].name .. tostring(popups[#popups].data), "BOTWIRL_NEW_MODEnil")
 StaticPopupDialogs.BOTWIRL_NEW_MODE.OnAccept({ EditBox = { GetText = function() return "Raid" end } }, nil)
 check("the name makes and activates the mode", ns.activeMode(), "Raid")
-check("the menu lists all modes, the new one chosen", stepperNames(1), "Default,Custom,Fishing,Boss,Raid,New mode…|Raid")
+check("the menu lists all modes, the new one chosen", stepperNames(1), "Default,Custom,Fishing,Boss,Raid|Raid")
 stepperPick("Fishing", 1)
 check("choosing a mode in the menu activates it", ns.activeMode(), "Fishing")
 stepperPick("Raid", 1)
 check("and another one", ns.activeMode(), "Raid")
 -- Delete mode: ask first, then delete
-press("BoTwirlFrameDelete")
-check("Delete mode asks first", popups[#popups].name .. popups[#popups].data, "BOTWIRL_DELETE_MODE" .. "Raid")
+menuEntry("Delete…").fn()
+check("Delete… asks first", popups[#popups].name .. popups[#popups].data, "BOTWIRL_DELETE_MODE" .. "Raid")
 check("nothing deleted before the answer", ns.activeMode() .. #ns.modes(), "Raid4")
 StaticPopupDialogs.BOTWIRL_DELETE_MODE.OnAccept(nil, popups[#popups].data)
 check("deleting the active mode makes Default active", tostring(ns.activeMode()) .. #ns.modes(), "nil3")
@@ -519,7 +562,7 @@ ns.refresh(true)
 check("with two controllers the controller stepper shows", stepperFrame(2).shown, true)
 check("it lists them, the connected one first and chosen, the other greyed", stepperNames(2), "Joy-Con (L),|cff888888Pro (not connected)|r|Joy-Con (L)")
 stepperPick("|cff888888Pro (not connected)|r", 2)
-check("choosing the other controller shows it in the card", card.name.textValue .. "|" .. card.note.textValue, "Pro|Not connected · Custom · 1 change")
+check("choosing the other controller shows it in the card", card.name.textValue .. "|" .. card.note.textValue, "Pro|Not connected")
 check("Add a button needs a connected controller", _G.BoTwirlFrameAdd.enabled, false)
 -- on opening, the controller pressed last is selected
 ns.target = { key = "1/2" }
@@ -610,5 +653,61 @@ calls = {}
 StaticPopupDialogs.BOTWIRL_RESET.OnAccept(nil, KEY)
 check("Reset deletes our config", table.concat(calls, ","), "DeleteConfig,ApplyConfigs")
 check("and the controller's changes in every mode", BoTwirlDB.layouts[KEY], nil)
+
+-- renaming a mode keeps its changes, its place and its being active
+ns.activate("Fishing")
+ns.setButton(KEY, 3, "PAD2")
+local order = table.concat(ns.modes(), ",")
+check("a rename works", tostring(ns.renameMode("Fishing", "Angling")), "true")
+check("the changes, the place and the active state stay", BoTwirlDB.layouts[KEY].changes.Angling[3] .. tostring(BoTwirlDB.layouts[KEY].changes.Fishing) .. ns.activeMode() .. table.concat(ns.modes(), ","), "PAD2nilAngling" .. order:gsub("Fishing", "Angling"))
+check("only the case may change", tostring(ns.renameMode("Angling", "ANGLING")) .. ns.activeMode() .. BoTwirlDB.layouts[KEY].changes.ANGLING[3], "trueANGLINGPAD2")
+check("a name in use is refused", select(2, ns.renameMode("ANGLING", "custom")), "A mode with that name exists.")
+check("so is Default", select(2, ns.renameMode("ANGLING", "default")), "Default is the plain controller.")
+check("an unknown mode too", select(2, ns.renameMode("Nope", "X")), "There is no such mode.")
+StaticPopupDialogs.BOTWIRL_RENAME_MODE.OnAccept({ EditBox = { GetText = function() return "Fishing" end } }, "ANGLING")
+check("the rename popup renames", ns.activeMode(), "Fishing")
+box = { SetText = function(self, t) self.text = t end, HighlightText = function() end }
+StaticPopupDialogs.BOTWIRL_RENAME_MODE.OnShow({ EditBox = box }, "Fishing")
+check("and shows the current name", box.text, "Fishing")
+menuEntry("Rename…").fn()
+check("Rename… in the gear menu asks, for the active mode", popups[#popups].name .. popups[#popups].data, "BOTWIRL_RENAME_MODEFishing")
+
+-- the OPie ring: after the login, out of combat, nothing without OPie
+local rings, ringCalls = {}, 0
+ns.syncRing()
+check("without OPie nothing happens", ringCalls, 0)
+OPie = { CustomRings = { SetExternalRing = function(_, name, desc) ringCalls = ringCalls + 1; rings[name] = desc end } }
+combat = true
+ns.newMode("Ring|Test\nline")
+check("in combat the ring waits", ringCalls, 0)
+combat = false
+fire("PLAYER_REGEN_ENABLED")
+local ring = rings.Twirl
+check("the ring is set once combat ends", ringCalls, 1)
+check("it opens the window first, then Default, then every mode", ring[1].id .. "|" .. ring[2].id .. "|" .. ring[3].id, "/twirl|/twirl profile Default|/twirl profile Custom")
+check("a mode's entry is made of its name, safe to run and to show", ring[#ring].id .. "|" .. ring[#ring].label, "/twirl profile Ring|Test line|Ring||Test\nline")
+check("its token is the name in hex, and every token is unique and plain", (function()
+    local seen = {}
+    for _, e in ipairs(ring) do
+        if seen[e._u] or not e._u:match("^[%w_=/]+$") then return false end
+        seen[e._u] = true
+    end
+    return ring[#ring]._u == "m" .. ("Ring|Test\nline"):gsub(".", function(c) return string.format("%02x", c:byte()) end)
+end)(), true)
+ns.renameMode("Ring|Test\nline", "Renamed")
+check("a rename sets the ring again", ringCalls .. ring[1].label .. rings.Twirl[#rings.Twirl].label, "2TwirlRenamed")
+ns.deleteMode("Renamed")
+check("a delete too", ringCalls .. #rings.Twirl, "3" .. (#ring - 1))
+OPie = nil
+
+-- the controller's picture: by vendor and product
+check("pictures: Joy-Con L and R, Xbox, PlayStation, any other", (function()
+    local names = {}
+    for i, ids in ipairs({ { 1406, 8198 }, { 1406, 8199 }, { 1118, 2816 }, { 1356, 2508 }, { 1406, 1 }, { 9999, 1 } }) do
+        names[i] = ns.picture(ids[1], ids[2]):match("[^\\]+$")
+    end
+    return table.concat(names, ",")
+end)(), "joycon-l,joycon-r,xbox,playstation,generic,generic")
+check("no controller: the generic one", ns.picture():match("[^\\]+$"), "generic")
 
 finish()

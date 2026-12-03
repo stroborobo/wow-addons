@@ -312,17 +312,47 @@ local function applyAll()
     for key in pairs(db().layouts) do ns.apply(key) end
 end
 
--- Makes a mode and switches to it. Returns true, or nil and what is wrong
--- with the name.
-function ns.newMode(name)
+-- A mode's name as typed, trimmed; or nil and what is wrong with it.
+local function checkedName(name)
     name = tostring(name or ""):gsub("^%s+", ""):gsub("%s+$", "")
     if name == "" then return nil, "Give the mode a name." end
     if name:lower() == DEFAULT:lower() then return nil, "Default is the plain controller." end
     if #name > 24 then return nil, "Use at most 24 characters." end
+    return name
+end
+
+-- Makes a mode and switches to it. Returns true, or nil and what is wrong
+-- with the name.
+function ns.newMode(name)
+    local why
+    name, why = checkedName(name)
+    if not name then return nil, why end
     activeMode()
     if findMode(name) then return nil, "A mode with that name exists." end
     addMode(name)
     ns.activate(name)
+    ns.syncRing()
+    return true
+end
+
+-- Renames a mode: its changes in every controller and its place in the list
+-- stay, and so does it being the active one. Only the case may change.
+-- Returns true, or nil and what is wrong.
+function ns.renameMode(old, name)
+    activeMode()
+    local stored = findMode(old)
+    if not stored then return nil, "There is no such mode." end
+    local why
+    name, why = checkedName(name)
+    if not name then return nil, why end
+    local other = findMode(name)
+    if other and other ~= stored then return nil, "A mode with that name exists." end
+    for i, mode in ipairs(db().modes) do if mode == stored then db().modes[i] = name; break end end
+    for _, layout in pairs(db().layouts) do
+        if stored ~= name then layout.changes[name], layout.changes[stored] = layout.changes[stored], nil end
+    end
+    if db().active == stored then db().active = name end
+    ns.syncRing()
     return true
 end
 
@@ -355,6 +385,7 @@ function ns.deleteMode(name)
     for _, layout in pairs(db().layouts) do layout.changes[stored] = nil end
     if db().active == stored then db().active = nil end
     applyAll()
+    ns.syncRing()
     return true
 end
 
@@ -522,6 +553,64 @@ local function ensureAll()
     for key in pairs(db().layouts) do ns.apply(key, true) end
 end
 
+------------------------------------------------------------------------
+-- The OPie ring "Twirl": the window, then every mode (Default too)
+
+local RING = "Twirl"
+local RING_ICONS = {
+    window = "Interface\\Icons\\INV_Misc_Wrench_01",
+    default = "Interface\\Icons\\INV_Misc_Gear_02",
+    mode = "Interface\\Icons\\INV_Misc_Gear_01",
+}
+
+local function hex(text)
+    return (text:gsub(".", function(c) return string.format("%02x", c:byte()) end))
+end
+
+-- The ring as OPie takes it. A mode's name is user text: control characters
+-- would break the macro line and "|" the label's colour codes. The token of
+-- a mode's entry is its name in hex, so it stays the same across sessions
+-- and holds only characters OPie accepts.
+function ns.ringDescription()
+    local desc = { name = RING, _u = "BoTwirl_" }
+    desc[1] = { id = "/twirl", label = "Twirl", icon = RING_ICONS.window, _u = "window" }
+    desc[2] = { id = "/twirl profile Default", label = DEFAULT, icon = RING_ICONS.default, _u = "default" }
+    for _, mode in ipairs(ns.modes()) do
+        desc[#desc + 1] = {
+            id = "/twirl profile " .. mode:gsub("%c", " "), label = (mode:gsub("|", "||")),
+            icon = RING_ICONS.mode, _u = "m" .. hex(mode),
+        }
+    end
+    return desc
+end
+
+-- Hands the ring to OPie, after the login (OPie takes a ring set before that
+-- as a default it will not let anyone change again). Not in combat: it waits
+-- for the end of it. Without OPie, nothing happens.
+local ringStale = false
+function ns.syncRing()
+    local keeper = OPie and OPie.CustomRings
+    if not (keeper and keeper.SetExternalRing) or not ns.loggedIn then return end
+    if InCombatLockdown() then ringStale = true; return end
+    ringStale = false
+    local ok, err = pcall(keeper.SetExternalRing, keeper, RING, ns.ringDescription())
+    if not ok then say("OPie did not take the ring: " .. tostring(err)) end
+end
+
+------------------------------------------------------------------------
+-- Controller pictures: Twirl's own drawings, by vendor and product
+
+local MEDIA = "Interface\\AddOns\\Bo_Twirl\\media\\"
+local PICTURES = {
+    ["1406/8198"] = "joycon-l", ["1406/8199"] = "joycon-r", -- Nintendo
+}
+local BY_VENDOR = { [1118] = "xbox", [1356] = "playstation" } -- Microsoft, Sony
+
+-- The texture path of a controller's picture; the generic one for any other.
+function ns.picture(vendorID, productID)
+    return MEDIA .. (PICTURES[tostring(vendorID) .. "/" .. tostring(productID)] or BY_VENDOR[vendorID] or "generic")
+end
+
 local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("PLAYER_LOGIN")
@@ -532,9 +621,12 @@ events:SetScript("OnEvent", function(_, event, arg)
     elseif event == "PLAYER_LOGIN" then
         local ok, err = pcall(ensureAll)
         if not ok then say("could not put the layouts back: " .. tostring(err)) end
+        ns.loggedIn = true
+        ns.syncRing()
     else
         local ok, err = pcall(flush)
         if not ok then say("could not write the layouts: " .. tostring(err)) end
+        if ringStale then ns.syncRing() end
     end
 end)
 

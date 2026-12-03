@@ -208,9 +208,9 @@ ns.data = {
         { key = "System", name = "Rings: System",
             { id = "/reload", label = "Reload", icon = 6383525 },
             { id = "/opie", label = "OPie Settings", icon = 134063 },
-            { id = "/twirl", label = "Twirl", icon = "Interface\\Icons\\INV_Misc_Wrench_01", addon = "Bo_Twirl" },
-            { id = "/twirl profile Fishing", label = "Twirl: Fishing", icon = "Interface\\Icons\\Trade_Fishing", addon = "Bo_Twirl" },
-            { id = "/twirl profile Default", label = "Twirl: Default", icon = "Interface\\Icons\\INV_Misc_Gear_02", addon = "Bo_Twirl" },
+            -- Twirl's own ring (the window, then every mode); Twirl sets it
+            -- itself, after the login, and rebuilds it when a mode changes
+            { "ring", "Twirl", opie = true, label = "Twirl", icon = "Interface\\Icons\\INV_Misc_Wrench_01", addon = "Bo_Twirl" },
         },
         { key = "Teleports", name = "Rings: Teleports",
             { "item", 6948 },

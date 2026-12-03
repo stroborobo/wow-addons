@@ -418,63 +418,77 @@ Test commands run from the repo root in the dev shell (see Setup);
   controller can differ. Stick rotation is open (it needs the raw axis, axis
   name and scale of the controller's default config, which no call reports).
   - Changes on its own: puts its configs back at login if the client lost
-    them, and writes changes made in combat when it ends. Nothing else; no
-    binding and no CVar.
+    them, writes mappings made in combat when it ends, and sets its OPie ring
+    "Twirl" (see Rings below). Nothing else; no binding and no CVar.
   - Modes: a mode is global, a name like "Fishing" that every controller is
-    in at once. "Default" is always there and means no changes. Each
-    controller keeps its own changes per mode; the config written for it is
-    its changes in the active mode (none: its config is deleted). A change
+    in at once. "Default" is always there and means no mappings. Each
+    controller keeps its own mappings per mode; the config written for it is
+    its mappings in the active mode (none: its config is deleted). A mapping
     cannot be made on Default: the window asks for a mode's name first
-    (prefilled "Fishing") and then goes on. `/twirl profile NAME` switches
-    the mode (`Default`: the plain controllers); the ring entries "Twirl:
-    Fishing" and "Twirl: Default" call it. "Delete mode" (it asks first)
-    removes the mode from every controller. "Reset controller" (it asks
-    first) deletes this controller's changes in every mode, and our config.
+    (prefilled "Fishing"; a mode of that name that exists is just switched
+    to) and then goes on. `/twirl profile NAME` switches the mode (`Default`:
+    the plain controllers). The gear button's menu has "New mode…", "Rename…"
+    (keeps the mappings and the active state) and "Delete…" (it asks first;
+    removes the mode from every controller); Rename and Delete are off on
+    Default. "Reset controller" (it asks first) deletes this controller's
+    mappings in every mode, and our config.
+  - OPie ring: Twirl sets an external ring "Twirl" after the login (OPie
+    refuses a second set of a ring that was set before it): the window
+    first, then Default, then one entry per mode (`/twirl profile NAME`; the
+    token of a mode's entry is its name in hex). It is set again when a mode
+    is made, renamed or deleted, and in combat after the combat. Without
+    OPie nothing happens. "Rings: System" nests it; Rings loads after Twirl
+    (OptionalDeps) so the ring is there first.
+  - Pictures: the controller's picture in the band and the generic one in the
+    portrait ring are Twirl's own drawings (`tools/twirl-art/*.svg`, turned
+    into `src/Bo_Twirl/media/*.tga` by `tools/make-twirl-art.py`), in the
+    colours of the client's own controller icon, which does not draw in the
+    game. Joy-Con (L) and (R) (Nintendo 1406, product 8198 and 8199), Xbox
+    (Microsoft 1118), PlayStation (Sony 1356) and a generic one for any other.
   - Open: `/twirl`, the key binding "Open or close Twirl" (category
     "Twirl"), the Bo's stuff menu entry "Twirl: button layouts" or the ring
-    entry "Twirl" in "Rings: System". The window is 400 wide and looks like
-    Rally's: the group finder's role band, inset and divider, with Zap's flat
-    rows. The band holds the selected controller's live state as text on
-    the band (no frame, nothing to click): its name, "Connected" or "Not
-    connected" (dimmed), the mode and its change count ("Fishing · 3
-    changes"), or for a config another addon set
-    "Set by another addon: read-only". Under the band are two of Blizzard's
-    own steppers in one row, as Rally's: the mode (its dropdown ends with
-    "New mode…", which asks for a name) and the controller (every connected
-    one and every one with saved changes; "(not connected)" in grey). With
-    one controller known the controller stepper is gone and the mode stepper
+    "Twirl" in "Rings: System". The window is 400 wide and looks like Rally's:
+    the group finder's role band, inset and divider, with Zap's flat rows.
+    The band holds the selected controller's picture and, as text, its name
+    and "Connected" or "Not connected" (dimmed), or for a config another addon
+    set "Set by another addon: read-only". Under the band, one row: the
+    mode's stepper (Blizzard's own, as Rally's; it lists only the modes), the
+    gear button, and the controller's stepper (every connected controller and
+    every one with saved mappings; "(not connected)" in grey). With one
+    controller known the controller stepper is gone and the mode stepper
     takes the row. Choosing a mode switches it for every controller at once,
-    as the ring entry does, so the effect can be tried right away. At first
-    the controller pressed last is selected, else the first connected one.
-    Then a row with the grey "Delete mode" (not on Default) and the red "Add
-    a button" (captures a button for a new row), as wide as the steppers'
-    halves. The list has a header bar "Changes (3)" and a row per changed
-    button: the input (the raw button, named by what the default gives for
-    it) is a plain label with no cursor stop; the right zone, right-aligned
-    after an arrow, is the binding it gives now (picture first, then the
-    name, as on the left) and opens the output page; the X removes the change.
-    The small grey "Reset controller" sits under the list. The output page
-    replaces the form and the list (the card stays): "Back", then "<button>
-    gives:", the default as its own row ("Default: Paddle 1", with its
-    picture), then every binding in two columns under header bars (D-pad,
-    Face buttons, Shoulders and triggers, Sticks, Paddles, Menu buttons); the
-    current one has the gold bar and a check; choosing applies at once (the
-    default removes the row). A binding shows the client's own picture where
-    there is a clear one (face buttons, D-pad, shoulders, triggers, stick
-    clicks, Menu, View, System); the others (buttons 5 and 6, paddles, Share,
-    stick directions) get a small chip with short text. The capture dialog
-    covers the inset only (the card stays). Its frame enables the game's
-    gamepad button events, so the press does not reach the bindings; it takes
-    the raw index from polling the controllers, out of combat only (10 s,
-    Escape or combat cancels). Only buttons the game receives can be captured.
+    as the ring does, so the effect can be tried right away. At first the
+    controller pressed last is selected, else the first connected one. Then
+    the red "Add a button" over the whole row (captures a button for a new
+    row). Every enabled button is the red template; the grey one reads as
+    disabled. The list has a row per mapped button: the input (the raw button,
+    named by what the default gives for it) is a plain label with no cursor
+    stop; the right zone, right-aligned after an arrow, is the binding it
+    gives now (picture first, then the name, as on the left) and opens the
+    output page; the X removes the mapping. The small red "Reset controller"
+    sits under the list. The output page replaces the form and the list (the
+    band stays): a red "Back" button, then "<button> gives:", the default as
+    its own row ("Default: Paddle 1", with its picture), then every binding in
+    two columns under header bars (D-pad, Face buttons, Shoulders and
+    triggers, Sticks, Paddles, Menu buttons); the current one has the gold bar
+    and a check; choosing applies at once (the default removes the row). A
+    binding shows the client's own picture where there is a clear one (face
+    buttons, D-pad, shoulders, triggers, stick clicks, Menu, View, System);
+    the others (buttons 5 and 6, paddles, Share, stick directions) get a small
+    chip with short text. The capture dialog covers the inset only (the band
+    stays). Its frame enables the game's gamepad button events, so the press
+    does not reach the bindings; it takes the raw index from polling the
+    controllers, out of combat only (10 s, Escape or combat cancels). Only
+    buttons the game receives can be captured.
   - Data: `BoTwirlDB` = `{ modes = { names in the order made }, active = mode
     or nil, layouts = { ["vendor/product"] = { name, vendorID, productID,
-    defaults, changes = { [mode] = { [raw] = binding } } } } }`. The older
-    shapes (`profiles` and `active` per controller, or `buttons`) are moved
-    into modes once, when the addon loads. A config that Twirl did not write (its name does not
-    start with `Bo_Twirl`) is shown read-only and never changed or deleted;
-    the generic config with an empty ID does not count.
-  - Needs: Core.
+    defaults, changes = { [mode] = { [raw] = binding } } } } }`. (The field
+    is still called `changes`; the window says "mappings".) The older shapes
+    (`profiles` and `active` per controller, or `buttons`) are moved into
+    modes once, when the addon loads. A config that Twirl did not write (its
+    name does not start with `Bo_Twirl`) is shown read-only and never changed
+    or deleted; the generic config with an empty ID does not count.
+  - Needs: Core; OPie is optional.
   - Test: `lua tools/twirl-smoke.lua`
 - **Zap**: disenchanting by controller. Learns every item you disenchant; a
   glowing button disenchants the next bag copy (soulbound first). A tray

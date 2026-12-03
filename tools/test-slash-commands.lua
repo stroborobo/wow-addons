@@ -29,8 +29,7 @@ local WINDOWS = {
 --   file = PATH, has = TEXT   an entry made in code: TEXT is in PATH
 local USERS = {
     { form = "/fluffy pet", ring = "/fluffy pet" },
-    { form = "/twirl profile NAME", ring = "/twirl profile Fishing" },
-    { form = "/twirl profile NAME", ring = "/twirl profile Default" },
+    { form = "/twirl profile NAME", file = "src/Bo_Twirl/Twirl.lua", has = 'id = "/twirl profile "' },
     { form = "/rings menu N", file = "src/Bo_Rings/Rings.lua", has = 'id = "/rings menu "' },
 }
 

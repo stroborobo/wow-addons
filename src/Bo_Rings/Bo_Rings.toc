@@ -7,6 +7,7 @@
 ## X-License: ISC
 ## X-Website: https://github.com/stroborobo/wow-addons
 ## Dependencies: OPie
+## OptionalDeps: Bo_Twirl
 ## SavedVariables: BoRingsDB
 Data.lua
 Rings.lua
