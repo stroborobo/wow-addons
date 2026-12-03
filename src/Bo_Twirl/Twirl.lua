@@ -63,6 +63,12 @@ function ns.bindingText(binding)
     return (type(icon) == "string" and (icon .. " ") or "") .. name
 end
 
+-- The readable name alone, without the game's icon.
+function ns.bindingName(binding)
+    if type(binding) ~= "string" then return "?" end
+    return NAMES[binding] or binding
+end
+
 local bindingList
 -- Every binding of the client, by binding index 0, 1, ... until it ends.
 function ns.bindings()
@@ -271,6 +277,17 @@ function ns.activate(key, name)
     local layout = ns.layout(key)
     if not layout then return "same" end
     layout.active = (name ~= nil and name:lower() ~= DEFAULT:lower()) and findProfile(layout, name) or nil
+    return ns.apply(key)
+end
+
+-- Deletes a profile; if it was the active one the controller goes back to
+-- Default. Returns what ns.apply returns.
+function ns.deleteProfile(key, name)
+    local layout = ns.layout(key)
+    local stored = layout and findProfile(layout, name)
+    if not stored then return "same" end
+    layout.profiles[stored] = nil
+    if layout.active == stored then layout.active = nil end
     return ns.apply(key)
 end
 

@@ -48,6 +48,8 @@ end
 function CreateFrame(kind, name, parent, template)
     local w = widget(kind)
     w.name, w.template = name, template
+    if template == "SquareIconButtonTemplate" then w.Icon = widget("Icon") end
+    if template == "ButtonFrameTemplate" then w.PortraitContainer = { portrait = widget("Texture") }; w.Inset = widget("Frame") end
     frames[#frames + 1] = w
     if name then _G[name] = w end
     return w
@@ -72,7 +74,10 @@ BoCore = {
     scrollList = function() return widget("Scroll"), widget("Content") end,
     clipRows = function() end,
 }
-_G.GameFontHighlightLarge = {}
+for _, font in ipairs({ "GameFontHighlightLarge", "GameFontHighlight", "GameFontNormal", "GameFontDisable" }) do _G[font] = {} end
+function PanelTemplates_SetNumTabs(f, n) f.numTabs = n end
+function PanelTemplates_SetTab(f, i) f.selectedTab = i end
+function PanelTemplates_TabResize() end
 ACCEPT, CANCEL = "Accept", "Cancel"
 StaticPopupDialogs = {}
 local popups = {}
@@ -285,125 +290,163 @@ SlashCmdList.BOTWIRL("")
 local W = _G.BoTwirlFrame
 check("the slash command opens the window", W ~= nil and W.shown, true)
 check("the window polls", W.ticker ~= nil, true)
+-- rows are Buttons whose label (a font string of their own) holds the text
+local function plain(text) return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 local function buttonWith(text)
     for _, f in ipairs(frames) do
-        if f.kind == "Button" and f.textValue == text and f.shown ~= false then return f end
+        if f.kind == "Button" and f.label and f.label.textValue and plain(f.label.textValue) == text and f.shown ~= false then return f end
     end
+end
+local function xButtons()
+    local list = {}
+    for _, f in ipairs(frames) do
+        if f.template == "SquareIconButtonTemplate" and f.shown ~= false then list[#list + 1] = f end
+    end
+    return list
 end
 local function click(text)
     local b = buttonWith(text)
     check("button '" .. text .. "' is there", b ~= nil, true)
     if b then b.scripts.OnClick(b) end
 end
-local function noticeText()
-    for _, f in ipairs(frames) do
-        if f.kind == "FontString" or f.kind == "CreateFontString" then end
-    end
+local function capFrame()
+    local cap
+    for _, f in ipairs(frames) do if f.gamepad == true then cap = f end end
+    return cap
 end
-local joy = buttonWith("|cffffd100Joy-Con (L)|r") or buttonWith("Joy-Con (L)")
-check("the sidebar has the connected controller", joy ~= nil, true)
-check("the profile button names the profile", buttonWith("Profile: Default") ~= nil, true)
-check("no changed row yet: no row buttons", buttonWith("Raw 0") == nil and buttonWith("Button 1") == nil, true)
+local tab1 = _G.BoTwirlFrameTab1
+check("a tab for the connected controller", tab1 ~= nil and tab1.textValue, "Joy-Con (L)")
+check("the plain controller has a Default row, active", buttonWith("Default") ~= nil and buttonWith("Default").check.shown, true)
+check("no changed row yet: only the sections' rows", buttonWith("Button 1") == nil, true)
+check("no X without a profile", #xButtons(), 0)
 
--- "+" on the plain controller: capture, then the bindings list; the change makes a profile
-local add = buttonWith("+")
-check("+ is enabled for a connected controller", add.enabled ~= false, true)
+-- "Add a button": capture, then the output page; the change makes a profile
+local add = buttonWith("Add a button")
+check("Add a button is enabled for a connected controller", add.enabled ~= false, true)
 add.scripts.OnClick(add)
-local cap
-for _, f in ipairs(frames) do if f.gamepad == true then cap = f end end
+local cap = capFrame()
 check("the capture frame enables the game's gamepad button events", cap ~= nil, true)
 check("capture listens for Escape", cap.keyboard, true)
 check("capture is shown", cap.shown, true)
+check("the tab is inactive during the capture", tab1.enabled, false)
 cap.scripts.OnGamePadButtonDown(cap, "PAD1")
 held = 0
 W.ticker.fn()
 held = nil
+W.ticker.fn() -- released
 check("a press ends the capture and switches off the button events", tostring(cap.gamepad) .. tostring(cap.shown), "falsefalse")
+check("the tab is active again", tab1.enabled, true)
 check("the capture's binding is the raw button's default", BoTwirlDB.layouts[KEY].defaults[0], "PAD1")
-check("the bindings page lists a button 'Default: ...' and the bindings", buttonWith("|A:Gamepad_Gen_1_64:24:24|a Button 1") ~= nil and buttonWith("Default: |A:Gamepad_Gen_1_64:24:24|a Button 1") ~= nil, true)
-check("a Back button on the page", buttonWith("Back") ~= nil, true)
+check("the output page has a Back row and the Default row", buttonWith("Back") ~= nil and buttonWith("Default (what it gives by default)") ~= nil, true)
 calls = {}
 click("Left shoulder")
 check("choosing applies at once, back to the rows", table.concat(calls, ","), "SetConfig,ApplyConfigs")
-check("the new row exists, with its input and output", buttonWith("|A:Gamepad_Gen_1_64:24:24|a Button 1") ~= nil and buttonWith("Left shoulder") ~= nil, true)
+check("the new row exists, with its input and output", buttonWith("Button 1") ~= nil and buttonWith("Left shoulder") ~= nil, true)
 check("Back is gone on the rows", buttonWith("Back"), nil)
 check("the plain controller got a profile of its own", ns.active(KEY), "Custom")
--- the right button: list page; choosing the default removes the row
+check("the active profile is gold with a check", buttonWith("Custom").check.shown, true)
+-- the right zone: output page; choosing the default removes the row
 click("Left shoulder")
-check("the right button opens the bindings", buttonWith("Back") ~= nil, true)
+check("the output zone opens the output page", buttonWith("Back") ~= nil, true)
+check("the current target has the check", buttonWith("Left shoulder").check.shown, true)
 calls = {}
-click("Default: |A:Gamepad_Gen_1_64:24:24|a Button 1")
+click("Default (what it gives by default)")
 check("choosing the default deletes the config and the row", table.concat(calls, ",") .. #ns.rows(KEY), "DeleteConfig,ApplyConfigs0")
+
 -- Back and Escape
 ns.newProfile(KEY, "Fishing")
 ns.activate(KEY, "Custom")
 ns.refresh(true)
-click("Profile: Custom")
-check("the profile button opens the list of profiles", buttonWith("New profile...") ~= nil and buttonWith("Fishing") ~= nil and buttonWith("Default") ~= nil, true)
+click("Add a button")
+cap = capFrame()
+cap.scripts.OnGamePadButtonDown(cap, "PAD1")
+held = 0
+W.ticker.fn(); held = nil; W.ticker.fn()
+check("the output page again", buttonWith("Back") ~= nil, true)
 local keysFrame
 for _, f in ipairs(frames) do if f.keyboard == true and f ~= cap then keysFrame = f end end
-check("a list page listens for Escape", keysFrame ~= nil, true)
+check("the output page listens for Escape", keysFrame ~= nil, true)
 keysFrame.scripts.OnKeyDown(keysFrame, "ESCAPE")
 check("Escape goes back to the rows and keeps the window", buttonWith("Back") == nil and W.shown, true)
-click("Profile: Custom")
-click("New profile...")
+click("Add a button")
+cap = capFrame()
+cap.scripts.OnGamePadButtonDown(cap, "PAD1")
+held = 0
+W.ticker.fn(); held = nil; W.ticker.fn()
+click("Back")
+check("Back leaves the page", buttonWith("Back"), nil)
+
+-- profiles: new, switch, delete
+click("New profile")
 check("a new profile asks for its name", popups[#popups].name .. tostring(popups[#popups].data), "BOTWIRL_NEW_PROFILE" .. KEY)
 StaticPopupDialogs.BOTWIRL_NEW_PROFILE.OnAccept({ EditBox = { GetText = function() return "Raid" end } }, KEY)
 check("the name makes and activates the profile", ns.active(KEY), "Raid")
-check("the profile button shows it", buttonWith("Profile: Raid") ~= nil, true)
-click("Profile: Raid")
+check("its row is gold with a check", buttonWith("Raid").check.shown, true)
 click("Fishing")
-check("choosing a profile switches to it and goes back", ns.active(KEY) .. tostring((buttonWith("Back"))), "Fishingnil")
+check("a click on a profile row switches to it", ns.active(KEY), "Fishing")
+-- X: ask first, then delete
+local xs = xButtons()
+check("one X per profile but not for Default", #xs, 3) -- Custom, Fishing, Raid
+xs[2].scripts.OnClick(xs[2])
+check("the X asks first", popups[#popups].name .. popups[#popups].data.name, "BOTWIRL_DELETE_PROFILE" .. "Fishing")
+check("nothing deleted before the answer", ns.active(KEY) .. #ns.profiles(KEY), "Fishing3")
+StaticPopupDialogs.BOTWIRL_DELETE_PROFILE.OnAccept(nil, popups[#popups].data)
+check("deleting the active profile makes Default active", tostring(ns.active(KEY)) .. #ns.profiles(KEY), "nil2")
+check("the row is gone", buttonWith("Fishing"), nil)
+check("an unknown profile deletes nothing", ns.deleteProfile(KEY, "Nope"), "same")
+ns.activate(KEY, "Custom")
+ns.refresh(true)
 
 -- re-record the input of a row
-click("+")
+click("Add a button")
+cap = capFrame()
 cap.scripts.OnGamePadButtonDown(cap, "PAD2")
 held = 1
 W.ticker.fn(); held = nil; W.ticker.fn()
 click("Right shoulder")
 check("a row for raw 1", ns.buttonsOf(KEY)[1], "PADRSHOULDER")
-click("|A:Gamepad_Gen_1_64:24:24|a Button 2" == "" and "" or "Button 2")
-cap = nil
-for _, f in ipairs(frames) do if f.gamepad == true then cap = f end end
-check("the left button opens the capture again", cap ~= nil and cap.shown, true)
+click("Button 2")
+cap = capFrame()
+check("the input zone opens the capture again", cap ~= nil and cap.shown, true)
 held = 0
 W.ticker.fn(); held = nil; W.ticker.fn()
 check("the row's input moved to the raw button pressed", tostring(ns.buttonsOf(KEY)[1]) .. tostring(ns.buttonsOf(KEY)[0]), "nilPADRSHOULDER")
+-- the X of a row removes the change
+local before = #ns.rows(KEY)
+local rowX = xButtons()
+rowX[#rowX].scripts.OnClick(rowX[#rowX])
+check("the X of a change row removes it", #ns.rows(KEY), before - 1)
 
 -- the capture ends: Escape, time, combat, closing
-click("+")
-cap = nil
-for _, f in ipairs(frames) do if f.gamepad == true then cap = f end end
+click("Add a button")
+cap = capFrame()
 cap.scripts.OnKeyDown(cap, "ESCAPE")
 check("Escape cancels the capture", tostring(cap.gamepad) .. tostring(cap.shown) .. tostring(cap.propagate), "falsefalsefalse")
-click("+")
+click("Add a button")
 now = now + 11
 W.ticker.fn()
 check("ten seconds without a press cancel the capture", tostring(cap.gamepad) .. tostring(cap.shown), "falsefalse")
-click("+")
+click("Add a button")
 local bar
 for _, f in ipairs(frames) do if f.kind == "StatusBar" then bar = f end end
 check("a countdown bar of ten seconds", bar.value, 10)
 cap.scripts.OnEvent(cap, "PLAYER_REGEN_DISABLED")
 check("combat cancels the capture", tostring(cap.gamepad) .. tostring(cap.shown), "falsefalse")
 combat = true
-click("+")
+click("Add a button")
 check("no capture in combat", tostring(cap.shown), "false")
 combat = false
-click("+")
+click("Add a button")
 W.scripts.OnHide(W)
 check("closing the window ends the capture and stops the polling", tostring(cap.shown) .. tostring(W.ticker), "falsenil")
 
 -- reset, with a question first
 SlashCmdList.BOTWIRL("")
+ns.setButton(KEY, 0, "PAD5")
+ns.refresh(true)
 click("Reset this controller")
 local last = popups[#popups]
 check("Reset asks first", last.name .. tostring(last.data), "BOTWIRL_RESET" .. KEY)
 calls = {}
 StaticPopupDialogs.BOTWIRL_RESET.OnAccept(nil, KEY)
 check("Reset deletes our config", table.concat(calls, ","), "DeleteConfig,ApplyConfigs")
-check("Reset clears the BoTwirlDB entry", BoTwirlDB.layouts[KEY], nil)
-W.scripts.OnHide(W)
-
-print = real
-finish()
