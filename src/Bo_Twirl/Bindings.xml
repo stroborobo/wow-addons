@@ -1,0 +1,5 @@
+<Bindings>
+	<Binding name="BOTWIRL_TOGGLE" category="Twirl">
+		SlashCmdList.BOTWIRL()
+	</Binding>
+</Bindings>

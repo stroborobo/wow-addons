@@ -1,0 +1,12 @@
+## Interface: 16001
+## Category-enUS: Bo's stuff
+## Title: Twirl
+## Notes: Per-controller button layouts: remap each controller's buttons and turn its stick, live
+## Version: 0.1
+## Author: Bo
+## X-License: ISC
+## X-Website: https://github.com/stroborobo/wow-addons
+## Dependencies: Bo_Core
+## SavedVariables: BoTwirlDB
+Twirl.lua
+Window.lua

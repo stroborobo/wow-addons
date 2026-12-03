@@ -412,6 +412,27 @@ Test commands run from the repo root in the dev shell (see Setup);
     shift-click a chat tab to copy its text.
   - Needs: Core; no BasicChatMods (Tea stays off while it is loaded).
   - Test: `lua tools/tea-smoke.lua`
+- **Twirl**: a button layout per controller. Remap each controller's
+  buttons; the client keeps one config per vendor/product ID (`C_GamePad`
+  `SetConfig`, `ApplyConfigs`), so a Joy-Con and an Xbox controller can
+  differ. Stick rotation is open (it needs the raw axis, axis name and scale
+  of the controller's default config, which no call reports).
+  - Changes on its own: puts its configs back at login if the client lost
+    them, and writes changes made in combat when it ends. Nothing else; no
+    binding and no CVar.
+  - Open: `/twirl`, the key binding "Open or close Twirl" (category
+    "Twirl") or the Bo's stuff menu entry "Twirl: button layouts". The window
+    edits the controller whose button was pressed last: a row per raw
+    button seen (0-based raw index) with what the default gives for it,
+    learned from a press while nothing of ours changes that button, and a
+    dropdown with the binding it should give; every choice applies at once.
+    "Reset this controller" deletes our config and its `BoTwirlDB` entry.
+    The layout also lives in `BoTwirlDB.layouts["vendor/product"]`
+    (`buttons` holds the changes). A config that Twirl did not write (its
+    name does not start with `Bo_Twirl`) is shown read-only and never
+    changed or deleted; the generic config with an empty ID does not count.
+  - Needs: Core.
+  - Test: `lua tools/twirl-smoke.lua`
 - **Zap**: disenchanting by controller. Learns every item you disenchant; a
   glowing button disenchants the next bag copy (soulbound first). A tray
   shows what disenchanting gave since login and is still in the bags.

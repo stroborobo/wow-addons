@@ -21,6 +21,7 @@
 local WINDOWS = {
     BoZapFrame = { slash = "/zap", binding = "BOZAP_TOGGLE" },
     BoRallyFrame = { slash = "/rally", binding = "BORALLY_TOGGLE" },
+    BoTwirlFrame = { slash = "/twirl", binding = "BOTWIRL_TOGGLE" },
 }
 
 -- User: a form of a command that a ring entry or menu entry calls.
