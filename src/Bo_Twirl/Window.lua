@@ -31,6 +31,9 @@ local CARD_TOP, CARD_H, CARD_GAP, CARD_MAX_W = -64, 52, 8, 118
 local STEP_Y = INSET_TOP - 12 -- top of the stepper row
 local ACTION_Y = STEP_Y - ROW_H - 6 -- top of the row with the buttons
 local BUTTON_H = 28
+local ROW_GAP = 6 -- between the two halves of the action row, as the stepper row's buttons
+local STEP_W = LIST_W + 20 -- the stepper row from arrow to X; HALF_W: the action row's halves
+local HALF_W = math.floor((STEP_W - ROW_GAP) / 2)
 local LINE_Y = ACTION_Y - BUTTON_H - 8
 local LIST_TOP, OUTPUT_TOP = LINE_Y - 8, INSET_TOP - 14
 -- rows of the Changes list: input zone, output zone (with the arrow), X
@@ -74,7 +77,7 @@ local GROUPS = {
 }
 
 local frame, scroll, content, capture, keys, art
-local statusText, stepper, newButton, deleteButton, addButton, resetButton
+local stepper, newButton, deleteButton, addButton, resetButton
 local cards = {}
 local pools, placed = {}, {}
 local selected                 -- key of the controller shown
@@ -196,11 +199,11 @@ local function fillCell(b, spec)
     b.glyph:ClearAllPoints()
     b.label:ClearAllPoints()
     if spec.rightAlign then
-        -- value column: picture at the right edge, the text right-aligned before it
-        b.glyph:SetPoint("RIGHT", -6, 0)
-        b.label:SetPoint("RIGHT", picture and b.glyph or b, picture and "LEFT" or "RIGHT", picture and -4 or -6, 0)
-        b.label:SetPoint("LEFT", b, "LEFT", x + 2, 0)
+        -- value column: glyph first, then the name, the pair right-aligned
+        b.label:SetPoint("RIGHT", b, "RIGHT", -6, 0)
         b.label:SetJustifyH("RIGHT")
+        b.glyph:SetPoint("RIGHT", b.label, "LEFT", -4, 0)
+        b.rightFit = true
     else
         b.glyph:SetPoint("LEFT", x, 0)
         if picture then b.label:SetPoint("LEFT", b.glyph, "RIGHT", 4, 0) else b.label:SetPoint("LEFT", x + 2, 0) end
@@ -212,6 +215,11 @@ local function fillCell(b, spec)
     elseif spec.active then text = GOLD .. text .. "|r"
     else text = "|cffffffff" .. text .. "|r" end -- explicit: a reused label must not keep the last colour
     b.label:SetText(text)
+    if spec.rightAlign then
+        -- the label is as wide as its text, so the glyph sits right before it
+        local room = spec.width - 6 - (picture and (GLYPH_W + 4) or 0) - x
+        b.label:SetWidth(math.min(b.label:GetStringWidth() or room, room))
+    end
     b.check:SetShown(spec.active and true or false)
     b.bar:SetShown(spec.active and true or false)
     b.action = spec.action
@@ -288,6 +296,8 @@ local function place(items)
     end
     local function cell(spec, x, w)
         local b = pools.cell:take()
+        b:SetWidth(w)
+        spec.width = w
         fillCell(b, spec)
         add(b, x, ROW_H, w)
     end
@@ -356,6 +366,8 @@ local function mainItems(c)
     local items = {}
     local locked = c.foreign ~= nil
     local rows = ns.rows(c.key)
+    local note = message or ns.status[c.key]
+    if note then items[#items + 1] = { kind = "text", text = note, h = 34, font = GameFontHighlight } end
     items[#items + 1] = { kind = "header", text = "Changes (" .. #rows .. ")" }
     if #rows == 0 then
         items[#items + 1] = { kind = "text", text = "Nothing changed yet. Add a button to give it another binding.", h = 36 }
@@ -400,7 +412,7 @@ local function outputItems(c)
     }
     if default then
         items[#items + 1] = {
-            kind = "row", text = "Default (what it gives by default)", binding = default,
+            kind = "row", text = "Default: " .. ns.bindingName(default), binding = default,
             active = now == nil, action = choose(default), after = 4,
         }
     end
@@ -432,17 +444,6 @@ local function cardNote(c)
     if c.foreign then return "read-only" end
     if c.active == nil then return "Default layout" end
     return c.active .. " · " .. c.changes .. (c.changes == 1 and " change" or " changes")
-end
-
--- The row with the buttons says what is going on; a message from the last
--- action wins.
-local function statusLine(c)
-    if message then return message, true end
-    if not c then return "No controller found. Connect one.", false end
-    if ns.status[c.key] then return ns.status[c.key], true end
-    if c.foreign then return "Set by another addon: read-only", false end
-    if c.active == nil then return "Default layout", false end
-    return "Profile " .. c.active, false
 end
 
 ------------------------------------------------------------------------
@@ -493,7 +494,7 @@ local function layoutCards()
         card:SetPoint("TOPLEFT", frame, "TOPLEFT", left + (i - 1) * (w + CARD_GAP), CARD_TOP)
         local chosen = entry.key == selected
         card.name:SetText(entry.name)
-        card.note:SetText(cardNote(entry))
+        card.note:SetText((chosen and "|cffffffff" or GREY) .. cardNote(entry) .. "|r")
         card.glow:SetShown(chosen)
         card:SetBackdropColor(0.05, 0.05, 0.05, chosen and 0.95 or 0.8)
         if chosen then card:SetBackdropBorderColor(1, 0.82, 0, 1) else card:SetBackdropBorderColor(0.5, 0.5, 0.5, 1) end
@@ -515,13 +516,13 @@ local function newStepper()
     s.bg = s.shown:CreateTexture(nil, "BACKGROUND")
     s.bg:SetAtlas("common-dropdown-c-button")
     s.bg:SetAllPoints()
-    s.text = s.shown:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    s.text = s.shown:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     s.text:SetPoint("CENTER")
     local centre = STEP_Y - ROW_H / 2
     s.prev:SetSize(26, 26)
     s.prev:SetPoint("CENTER", frame, "TOPLEFT", MARGIN + 13, centre)
     s.next:SetSize(26, 26)
-    s.shown:SetSize(LIST_W + 24 - 3 * X_SIZE - 3 * 6 - 8 - 26, 28)
+    s.shown:SetSize(STEP_W - 126, 28) -- 126: the four buttons and their gaps
     s.shown:SetPoint("LEFT", s.prev, "RIGHT", 4, 0)
     s.next:SetPoint("LEFT", s.shown, "RIGHT", 4, 0)
     newButton = newSquare(frame, "BoTwirlFrameNew", "common-button-list-plus")
@@ -571,7 +572,7 @@ end
 -- What of the form and the list shows: the main page without a capture.
 local function layoutPage()
     local main = view == "main" and not capture.active
-    local parts = { stepper.prev, stepper.next, stepper.shown, newButton, deleteButton, statusText, addButton, resetButton }
+    local parts = { stepper.prev, stepper.next, stepper.shown, newButton, deleteButton, addButton, resetButton }
     for _, part in ipairs(parts) do part:SetShown(main) end
     art.line:SetShown(view == "main")
     scroll:SetShown(not capture.active)
@@ -613,8 +614,6 @@ function ns.refresh(force)
 
     layoutCards()
     updateStepper(c)
-    local text, notice = statusLine(c)
-    statusText:SetText(notice and ("|cffffffff" .. text .. "|r") or (GREY .. text .. "|r"))
     local locked = c == nil or c.foreign ~= nil
     addButton:SetEnabled(c ~= nil and c.connected and not locked)
     resetButton:SetEnabled(c ~= nil and not locked and (c.active ~= nil or #ns.profiles(c.key) > 0))
@@ -843,20 +842,20 @@ end
 local function build(f)
     frame = f
     art = buildArt(f)
-    -- the client has a controller atlas, but the sim cannot show it, so the wrench stays
-    if f.SetPortraitToAsset then f:SetPortraitToAsset("Interface\\Icons\\INV_Misc_Wrench_01") end
+    -- the client's controller picture (an Xbox gamepad, in the radial menu's art); the wrench where it is missing
+    local container = f.PortraitContainer
+    local portrait = type(container) == "table" and container.portrait
+    if not (portrait and pcall(portrait.SetAtlas, portrait, "gamepad-radial-icon-controllermap-up")) then
+        if f.SetPortraitToAsset then f:SetPortraitToAsset("Interface\\Icons\\INV_Misc_Wrench_01") end
+    end
 
     stepper = newStepper()
-    statusText = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    statusText:SetPoint("TOPLEFT", f, "TOPLEFT", MARGIN, ACTION_Y)
-    statusText:SetSize(128, BUTTON_H)
-    statusText:SetJustifyH("LEFT")
-    statusText:SetJustifyV("MIDDLE")
-    addButton = panelButton("BoTwirlFrameAdd", "UIPanelButtonTemplate", "Add a button", 110,
-        { "TOPRIGHT", f, "TOPRIGHT", -MARGIN - 6, ACTION_Y })
+    -- the two halves of the stepper row's width, with its gap
+    resetButton = panelButton("BoTwirlFrameReset", "UIPanelButtonGrayTemplate", "Reset controller", HALF_W,
+        { "TOPLEFT", f, "TOPLEFT", MARGIN, ACTION_Y })
+    addButton = panelButton("BoTwirlFrameAdd", "UIPanelButtonTemplate", "Add a button", HALF_W,
+        { "LEFT", resetButton, "RIGHT", ROW_GAP, 0 })
     addButton:SetScript("OnClick", function() startCapture({ mode = "new" }) end)
-    resetButton = panelButton("BoTwirlFrameReset", "UIPanelButtonGrayTemplate", "Reset controller", 116,
-        { "RIGHT", addButton, "LEFT", -6, 0 })
     resetButton:SetScript("OnClick", function()
         local c = current()
         if c then StaticPopup_Show("BOTWIRL_RESET", c.name, nil, c.key) end

@@ -430,15 +430,19 @@ Test commands run from the repo root in the dev shell (see Setup);
     card glows gold, one that is not connected is dimmed. Under the band: the
     profile stepper (left arrow, the profile, right arrow; "Default" is the
     first value) with "+" (new profile; asks for a name) and an X (delete the
-    profile; asks first; not for Default). Below it a row with a status text,
-    the grey "Reset controller" and the red "Add a button" (captures a button
-    for a new row). The list has a header bar "Changes (3)" and a row per
+    profile; asks first; not for Default). Below it a row of two halves, the
+    same widths as the stepper row: the grey "Reset controller" and the red
+    "Add a button" (captures a button for a new row). On the selected card the
+    small text is white, on the others grey. The portrait is the wrench; the
+    client's controller icon `gamepad-radial-icon-controllermap-up` exists but
+    the simulator cannot draw it, so it is unverified there. The list has a header bar "Changes (3)" and a row per
     changed button: the left zone is the input (the raw button, named by what
     the default gives for it) and re-records which button it is; the right
-    zone, right-aligned after an arrow, is the binding it gives now and opens
+    zone, right-aligned after an arrow, is the binding it gives now (picture
+    first, then the name, as on the left) and opens
     the output page; the X removes the change. The output page replaces the
     form and the list (cards stay): "Back", then "<button> gives:", the
-    default as its own row, then every binding in two columns under header
+    default as its own row ("Default: Paddle 1", with its picture), then every binding in two columns under header
     bars (D-pad, Face buttons, Shoulders and triggers, Sticks, Paddles, Menu
     buttons); the current one has the gold bar and a check; choosing applies at
     once (the default removes the row). A binding shows the client's own

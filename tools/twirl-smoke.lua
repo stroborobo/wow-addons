@@ -343,7 +343,7 @@ W.ticker.fn() -- released
 check("a press ends the capture and switches off the button events", tostring(cap.gamepad) .. tostring(cap.shown), "falsefalse")
 check("the cards are active again", card1.enabled, true)
 check("the capture's binding is the raw button's default", BoTwirlDB.layouts[KEY].defaults[0], "PAD1")
-check("the output page has a Back row and the Default row", buttonWith("Back") ~= nil and buttonWith("Default (what it gives by default)") ~= nil, true)
+check("the output page has a Back row and the Default row", buttonWith("Back") ~= nil and buttonWith("Default: Button 1") ~= nil, true)
 calls = {}
 click("Left shoulder")
 check("choosing applies at once, back to the rows", table.concat(calls, ","), "SetConfig,ApplyConfigs")
@@ -356,7 +356,7 @@ click("Left shoulder")
 check("the output zone opens the output page", buttonWith("Back") ~= nil, true)
 check("the current target has the check", buttonWith("Left shoulder").check.shown, true)
 calls = {}
-click("Default (what it gives by default)")
+click("Default: Button 1")
 check("choosing the default deletes the config and the row", table.concat(calls, ",") .. #ns.rows(KEY), "DeleteConfig,ApplyConfigs0")
 
 -- Back and Escape
