@@ -20,11 +20,11 @@ _G.date = function() return "2026-01-01 12:00" end
 local printed = {}
 _G.print = function(s) printed[#printed + 1] = s end
 
-local loaded, interface = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true, Bo_Fluffy = true }, 16001
+local loaded, interface = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true, Bo_Fluffy = true, Bo_Twirl = true }, 16001
 _G.C_AddOns = {
     GetNumAddOns = function() return 7 end,
-    GetAddOnInfo = function(i) return ({ "OPie", "AllTheThings", "ForeverDungeonJournal", "Bo_Zap", "RXPGuides", "Bo_Fluffy" })[i] end,
-    IsAddOnLoaded = function(i) return loaded[({ "OPie", "AllTheThings", "ForeverDungeonJournal", "Bo_Zap", "RXPGuides", "Bo_Fluffy" })[i]] or i == 1 end,
+    GetAddOnInfo = function(i) return ({ "OPie", "AllTheThings", "ForeverDungeonJournal", "Bo_Zap", "RXPGuides", "Bo_Fluffy", "Bo_Twirl" })[i] end,
+    IsAddOnLoaded = function(i) return loaded[({ "OPie", "AllTheThings", "ForeverDungeonJournal", "Bo_Zap", "RXPGuides", "Bo_Fluffy", "Bo_Twirl" })[i]] or i == 1 end,
 }
 _G.GetBuildInfo = function() return "1.60.1", "1", "Jan 1 2026", interface end
 local unknownSpell = {}
@@ -78,7 +78,7 @@ check("Root has six entries, no menu ring", #root, 6)
 check("Panels has six slots in a fixed order", labels(byName.BoRingsPanels),
     "Collections,BoRingsAllTheThings,BoRingsKnowledge,Calendar,BoRingsLegacy,BoRingsSocial")
 check("Knowledge holds the two addon windows", labels(byName.BoRingsKnowledge), "Dungeon Journal,RXP Guide")
-check("System holds reload, then OPie Settings", labels(byName.BoRingsSystem), "Reload,OPie Settings")
+check("System holds reload, OPie Settings, then the Twirl entries", labels(byName.BoRingsSystem), "Reload,OPie Settings,Twirl,Twirl: Fishing,Twirl: Default")
 check("Bo's stuff is in Util", labels(byName.BoRingsUtil), "Fluffy: pet,BoRingsSystem,BoRingsBoStuff")
 check("the state ring is embedded in Quest Items", byName.BoRingsQuestItems[#byName.BoRingsQuestItems].embed, true)
 check("the state ring", labels(byName.BoRingsState), "Leave Vehicle / Taxi,Leave Dungeon,Enter Dungeon,Leave Party")
@@ -195,10 +195,10 @@ end)(), true)
 
 -- plan: pure, rules by context
 local data = ns.data
-local plan = ns.plan(data, { client = "forever", addons = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true, Bo_Fluffy = true } })
+local plan = ns.plan(data, { client = "forever", addons = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true, Bo_Fluffy = true, Bo_Twirl = true } })
 check("all addons, no menu: only the empty menu ring's entry is left out", #plan.leftOut, 1)
 check("all addons, no menu: 37 rings", #plan.rings, 37)
-local menuPlan = ns.plan(data, { client = "forever", addons = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true, Bo_Fluffy = true },
+local menuPlan = ns.plan(data, { client = "forever", addons = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true, Bo_Fluffy = true, Bo_Twirl = true },
     menu = { { text = "Probe: one", icon = "Interface\\Icons\\One" }, { text = "Probe: two", icon = 123 } } })
 check("a menu of two: nothing left out", #menuPlan.leftOut, 0)
 check("a menu of two: 38 rings", #menuPlan.rings, 38)
@@ -223,10 +223,10 @@ for _, l in ipairs(reported) do if l:find("has no icon", 1, true) then sayings[#
 check("the report says so, one line each", table.concat(sayings, "|"),
     "Rings: Bo's stuff entry Probe: bare has no icon|Rings: Bo's stuff entry Probe: empty has no icon")
 plan = ns.plan(data, { client = "forever", addons = {} })
-check("no addons: seven entries left out", #plan.leftOut, 7)
-check("the ATT ring says why", plan.leftOut[6].why, "addon AllTheThings is not loaded")
-check("no menu: the nesting entry is left out, with the reason", plan.leftOut[2].entry .. ": " .. plan.leftOut[2].why, "ring BoStuff: ring BoStuff has no entries left")
-check("no addons: Knowledge is dropped from Panels and reported, not set empty", plan.leftOut[7].entry .. ": " .. plan.leftOut[7].why, "ring Knowledge: ring Knowledge has no entries left")
+check("no addons: ten entries left out", #plan.leftOut, 10)
+check("the ATT ring says why", plan.leftOut[9].why, "addon AllTheThings is not loaded")
+check("no menu: the nesting entry is left out, with the reason", plan.leftOut[5].entry .. ": " .. plan.leftOut[5].why, "ring BoStuff: ring BoStuff has no entries left")
+check("no addons: Knowledge is dropped from Panels and reported, not set empty", plan.leftOut[10].entry .. ": " .. plan.leftOut[10].why, "ring Knowledge: ring Knowledge has no entries left")
 check("no addons: the ATT sub-ring is not set", #plan.rings, 35)
 local panelsDesc
 for _, r in ipairs(plan.rings) do if r.key == "Panels" then panelsDesc = r.desc end end
@@ -329,18 +329,21 @@ check("the class ring last again", calls[#calls].name, "BoRingsClass")
 printed = {}
 loaded, unknownSpell = {}, { [3909] = true, [818] = true }
 BoStuffMenu[1].func()
-check("left out: the heading counts", printed[1], "Rings: left out by the addon's own rules (6)")
-check("left out: Fluffy", printed[2], '  Util #1 macro /fluffy pet "Fluffy: pet": addon Bo_Fluffy is not loaded')
-check("left out: Zap", printed[3], '  TradeSkills #8 macro /zap "Zap": addon Bo_Zap is not loaded')
-check("left out: the Dungeon Journal entry", printed[4], '  Knowledge #1 macro /dj "Dungeon Journal": addon ForeverDungeonJournal is not loaded')
-check("left out: the RXP entry", printed[5], '  Knowledge #2 macro /rxp toggle "RXP Guide": addon RXPGuides is not loaded')
-check("left out: the ATT ring", printed[6], "  Panels #2 ring AllTheThings: addon AllTheThings is not loaded")
-check("left out: the empty Knowledge ring", printed[7], "  Panels #3 ring Knowledge: ring Knowledge has no entries left")
-check("left out: spells the client lacks", printed[8], "Rings: spell IDs this client does not know: 818, 3909")
+check("left out: the heading counts", printed[1], "Rings: left out by the addon's own rules (9)")
+check("left out: Twirl", printed[2], '  System #3 macro /twirl "Twirl": addon Bo_Twirl is not loaded')
+check("left out: Twirl: Fishing", printed[3], '  System #4 macro /twirl profile Fishing "Twirl: Fishing": addon Bo_Twirl is not loaded')
+check("left out: Twirl: Default", printed[4], '  System #5 macro /twirl profile Default "Twirl: Default": addon Bo_Twirl is not loaded')
+check("left out: Fluffy", printed[5], '  Util #1 macro /fluffy pet "Fluffy: pet": addon Bo_Fluffy is not loaded')
+check("left out: Zap", printed[6], '  TradeSkills #8 macro /zap "Zap": addon Bo_Zap is not loaded')
+check("left out: the Dungeon Journal entry", printed[7], '  Knowledge #1 macro /dj "Dungeon Journal": addon ForeverDungeonJournal is not loaded')
+check("left out: the RXP entry", printed[8], '  Knowledge #2 macro /rxp toggle "RXP Guide": addon RXPGuides is not loaded')
+check("left out: the ATT ring", printed[9], "  Panels #2 ring AllTheThings: addon AllTheThings is not loaded")
+check("left out: the empty Knowledge ring", printed[10], "  Panels #3 ring Knowledge: ring Knowledge has no entries left")
+check("left out: spells the client lacks", printed[11], "Rings: spell IDs this client does not know: 818, 3909")
 check("the report is kept for the SavedVariables, with its time", BoRingsDB.leftOut.at, "2026-01-01 12:00")
-check("line for line as printed", BoRingsDB.leftOut.lines[8], printed[8])
+check("line for line as printed", BoRingsDB.leftOut.lines[11], printed[11])
 printed = {}
-loaded, unknownSpell = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true, Bo_Fluffy = true }, {}
+loaded, unknownSpell = { AllTheThings = true, ForeverDungeonJournal = true, Bo_Zap = true, RXPGuides = true, Bo_Fluffy = true, Bo_Twirl = true }, {}
 BoStuffMenu[1].func()
 check("the entry reports too: nothing left out with the menu entry", printed[1], "Rings: nothing left out by the addon's own rules")
 check("and finds every spell", printed[2], "Rings: this client knows every spell ID in the data")

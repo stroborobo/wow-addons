@@ -421,16 +421,29 @@ Test commands run from the repo root in the dev shell (see Setup);
     them, and writes changes made in combat when it ends. Nothing else; no
     binding and no CVar.
   - Open: `/twirl`, the key binding "Open or close Twirl" (category
-    "Twirl") or the Bo's stuff menu entry "Twirl: button layouts". The window
-    edits the controller whose button was pressed last: a row per raw
-    button seen (0-based raw index) with what the default gives for it,
-    learned from a press while nothing of ours changes that button, and a
-    dropdown with the binding it should give; every choice applies at once.
-    "Reset this controller" deletes our config and its `BoTwirlDB` entry.
-    The layout also lives in `BoTwirlDB.layouts["vendor/product"]`
-    (`buttons` holds the changes). A config that Twirl did not write (its
-    name does not start with `Bo_Twirl`) is shown read-only and never
-    changed or deleted; the generic config with an empty ID does not count.
+    "Twirl"), the Bo's stuff menu entry "Twirl: button layouts" or the ring
+    entry "Twirl" in "Rings: System". The window: controllers on the left
+    (connected, or with a saved profile); on top the controller's name, the
+    profile button and "+". The main area has a row per changed button: the
+    left button is the input (the raw button, named by what the default gives
+    for it) and re-records which button it is; the right one is the binding
+    it gives now and opens the list of bindings (choose one: it applies at
+    once; the default removes the row). "+" captures a button for a new row.
+    The capture dialog's frame enables the game's gamepad button events, so
+    the press does not reach the bindings; it takes the raw index from
+    polling the controllers, out of combat only (10 s, Escape or combat
+    cancels). Only buttons the game receives can be captured.
+  - Profiles: per controller, named; "Default" is the plain controller (no
+    config of ours). The active one is written with `SetConfig`. A first
+    change on Default makes the profile "Custom". `/twirl profile NAME`
+    switches every controller that has a profile of that name (`Default`: all
+    back to plain); the ring entries "Twirl: Fishing" and "Twirl: Default" call
+    it. "Reset this controller" (it asks first) deletes all of its profiles and
+    our config.
+  - Data: `BoTwirlDB.layouts["vendor/product"]` = `{ name, defaults, profiles,
+    active }`. A config that Twirl did not write (its name does not start
+    with `Bo_Twirl`) is shown read-only and never changed or deleted; the
+    generic config with an empty ID does not count.
   - Needs: Core.
   - Test: `lua tools/twirl-smoke.lua`
 - **Zap**: disenchanting by controller. Learns every item you disenchant; a
@@ -609,8 +622,9 @@ Own windows are made for the controller and look like Blizzard's:
   behaviour with `HookScript`, not `SetScript`.
 - Lists scroll with `BoCore.scrollList`: rows scrolled out above hide, so
   the cursor doesn't stop on a sliver of one.
-- One cursor stop per row, on a grid the d-pad can step through (shared
-  column centres); no interactive widgets inside a row.
+- One cursor stop per button, on a grid the d-pad can step through (shared
+  column centres). A row may hold several buttons if they sit in the same
+  column centres on every row.
 - Never Blizzard dropdowns (`Blizzard_Menu`) for values Blizzard's code
   reads: ConsolePort clicks their items by running the script from addon
   code, which taints what they set. Its click on an ordinary button counts

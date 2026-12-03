@@ -33,7 +33,10 @@ local function widget(kind)
             if k == "RegisterEvent" then self.events[...] = true end
             if k == "SetScript" then local which, fn = ...; self.scripts[which] = fn end
             if k == "HookScript" then local which, fn = ...; self.scripts[which] = fn end
-            if k == "SetupMenu" then self.menu = ... end
+            if k == "EnableGamePadButton" then self.gamepad = ... end
+            if k == "EnableKeyboard" then self.keyboard = ... end
+            if k == "SetPropagateKeyboardInput" then self.propagate = ... end
+            if k == "SetValue" then self.value = ... end
             if k == "SetEnabled" then self.enabled = ... end
             if k == "GetHeight" then return 300 end
             if k == "GetVerticalScroll" then return 0 end
@@ -70,6 +73,10 @@ BoCore = {
     clipRows = function() end,
 }
 _G.GameFontHighlightLarge = {}
+ACCEPT, CANCEL = "Accept", "Cancel"
+StaticPopupDialogs = {}
+local popups = {}
+function StaticPopup_Show(name, text, _, data) popups[#popups + 1] = { name = name, text = text, data = data } end
 
 -- the client: binding index order as in SharedConstants.lua; Lua key = index + 1
 local BINDINGS = { [0] = "PADDUP", "PADDRIGHT", "PADDDOWN", "PADDLEFT", "PAD1", "PAD2", "PAD3", "PAD4", "PAD5", "PAD6",
@@ -131,7 +138,10 @@ local layout = ns.layout(KEY)
 check("raw 0 (Lua key 1) default is PAD1 (binding Lua key 5)", layout.defaults[0], "PAD1")
 press(9)
 check("raw 9 (Lua key 10) default is PADLSHOULDER (binding Lua key 13)", layout.defaults[9], "PADLSHOULDER")
-check("rows: by raw index, default shown", #ns.rows(KEY) .. ns.rows(KEY)[1].rawIndex .. ns.rows(KEY)[2].default, "20PADLSHOULDER")
+check("rows are the changed buttons only: none yet", #ns.rows(KEY), 0)
+check("the plain controller has no profile", tostring(ns.active(KEY)) .. #ns.profiles(KEY), "nil0")
+check("a button changed on the plain controller makes a profile first", ns.setButton(KEY, 9, "") , "same")
+check("(an unchanged button on Default makes none)", #ns.profiles(KEY), 0)
 
 -- set
 check("setting a target writes the config", ns.setButton(KEY, 0, "PAD2"), "set")
@@ -141,7 +151,9 @@ check("the config is for the controller's vendor and product", set.configID.vend
 check("rawIndex is 0-based, only the changed button is listed", #set.rawButtonMappings .. ":" .. set.rawButtonMappings[1].rawIndex .. "=" .. set.rawButtonMappings[1].button, "1:0=PAD2")
 check("the config carries Twirl's name", set.name:sub(1, 8), "Bo_Twirl")
 check("no axis lists (sticks keep working)", #set.rawAxisMappings + #set.axisConfigs + #set.stickConfigs, 0)
-check("the layout is in BoTwirlDB too", BoTwirlDB.layouts[KEY].buttons[0], "PAD2")
+check("the profile is Custom and active", tostring(ns.active(KEY)) .. "|" .. table.concat(ns.profiles(KEY), ","), "Custom|Custom")
+check("the profile is in BoTwirlDB too", BoTwirlDB.layouts[KEY].profiles.Custom[0], "PAD2")
+check("rows: the changed button with its default", #ns.rows(KEY) .. ns.rows(KEY)[1].rawIndex .. ns.rows(KEY)[1].default .. ns.rows(KEY)[1].target, "10PAD1PAD2")
 
 -- the button now gives PAD2: that is not its default
 press(0)
@@ -165,7 +177,7 @@ configs[KEY] = { configID = { vendorID = VENDOR, productID = PRODUCT }, name = "
 check("a foreign config is found", ns.refreshForeign(KEY) ~= nil, true)
 check("no write over a foreign config", ns.setButton(KEY, 0, "PAD3"), "foreign")
 check("nothing called", #calls, 0)
-check("the layout still holds the wish", ns.layout(KEY).buttons[0], "PAD3")
+check("the layout still holds the wish", ns.buttonsOf(KEY)[0], "PAD3")
 check("reset leaves a foreign config and the layout", ns.reset(KEY) .. #calls .. tostring(ns.layout(KEY) ~= nil), "foreign0true")
 press(2)
 check("a press under a foreign config learns no default", ns.layout(KEY).defaults[2], nil)
@@ -201,40 +213,197 @@ check("a failing SetConfig is said in chat", saidIt("SetConfig failed"), true)
 C_GamePad.SetConfig = realSet
 ns.setButton(KEY, 3, "")
 
+-- more of the client: another controller, to tell them apart
+-- profiles
+check("a name is needed", select(2, ns.newProfile(KEY, "  ")), "Give the profile a name.")
+check("Default is taken", select(2, ns.newProfile(KEY, "default")), "Default is the plain controller.")
+check("a name exists once, whatever its case", select(2, ns.newProfile(KEY, "custom")), "A profile with that name exists.")
+check("a name is short", select(2, ns.newProfile(KEY, ("x"):rep(25))), "Use at most 24 characters.")
+calls = {}
+check("a new profile switches to it and writes the plain controller", tostring(ns.newProfile(KEY, " Fishing ")) .. "|" .. ns.active(KEY) .. "|" .. table.concat(calls, ","), "true|Fishing|DeleteConfig,ApplyConfigs")
+check("the new profile has no rows", #ns.rows(KEY), 0)
+ns.setButton(KEY, 1, "PAD6")
+check("a change goes into the active profile only", ns.buttonsOf(KEY)[1] .. tostring(BoTwirlDB.layouts[KEY].profiles.Custom[1]), "PAD6nil")
+-- moving a change to another raw button
+check("a change moves to another raw button", tostring(ns.moveButton(KEY, 1, 3)) .. tostring(ns.buttonsOf(KEY)[1]) .. ns.buttonsOf(KEY)[3], "truenilPAD6")
+check("the config follows", configs[KEY].rawButtonMappings[1].rawIndex, 3)
+ns.setButton(KEY, 0, "PAD5")
+check("a row of its own is not taken", select(2, ns.moveButton(KEY, 3, 0)), "That button already has a row.")
+check("a change of a row that is gone", select(2, ns.moveButton(KEY, 7, 8)), "That change is gone.")
+ns.setButton(KEY, 0, "")
+-- switching profiles
+calls = {}
+check("switching to Custom writes its layout", ns.activate(KEY, "custom") .. "|" .. ns.active(KEY), "set|Custom")
+check("Default is the plain controller", ns.activate(KEY, "Default") .. "|" .. tostring(ns.active(KEY)), "deleted|nil")
+-- /twirl profile NAME
+said = {}
+SlashCmdList.BOTWIRL("profile Fishing")
+check("/twirl profile switches the controller that has it", ns.active(KEY), "Fishing")
+check("and says so", saidIt("Fishing on 1 controller"), true)
+said = {}
+SlashCmdList.BOTWIRL("profile Fishing")
+check("nothing to switch when it is on already", saidIt("nothing to switch"), true)
+SlashCmdList.BOTWIRL("profile Default")
+check("/twirl profile Default is the plain controller", tostring(ns.active(KEY)) .. tostring(configs[KEY]), "nilnil")
+said = {}
+SlashCmdList.BOTWIRL("profile Nonexistent")
+check("an unknown profile switches nothing", saidIt("nothing to switch"), true)
+SlashCmdList.BOTWIRL("profile Fishing")
+-- an old layout (before profiles) moves to a profile
+BoTwirlDB.layouts["1/2"] = { vendorID = 1, productID = 2, name = "Old", seen = { [0] = true }, defaults = {}, buttons = { [4] = "PAD3" } }
+check("an old layout becomes the profile Custom", ns.active("1/2") .. "|" .. ns.buttonsOf("1/2")[4], "Custom|PAD3")
+check("without the old fields", tostring(BoTwirlDB.layouts["1/2"].buttons) .. tostring(BoTwirlDB.layouts["1/2"].seen), "nilnil")
+check("controllers: connected first, then saved ones", (function()
+    local list = ns.controllers()
+    return #list .. list[1].key .. tostring(list[1].connected) .. list[2].key .. tostring(list[2].connected)
+end)(), "21406/8198true1/2false")
+check("controller entries tell the profile and the changes", (function()
+    local c = ns.controllers()[1]
+    return c.active .. c.changes
+end)(), "Fishing1")
+BoTwirlDB.layouts["1/2"] = nil
+-- the default comes from the button event of the capture frame too
+BoTwirlDB.layouts[KEY].defaults[5] = nil
+ns.noteButton("PADRSTICK")
+held = 5
+ns.poll()
+held = nil
+ns.poll()
+check("the capture frame's button event gives the default of a raw button", BoTwirlDB.layouts[KEY].defaults[5], "PADRSTICK")
+-- reset in combat waits
+combat = true
+ns.setButton(KEY, 0, "PAD5")
+calls = {}
+check("reset in combat is queued", ns.reset(KEY), "queued")
+check("and keeps the layout, empty, until it is written", tostring(ns.layout(KEY) ~= nil) .. #ns.profiles(KEY), "true0")
+combat = false
+fire("PLAYER_REGEN_ENABLED")
+check("the queued reset deletes our config", table.concat(calls, ","), "DeleteConfig,ApplyConfigs")
+
 -- the window
-SlashCmdList.BOTWIRL()
+SlashCmdList.BOTWIRL("")
 local W = _G.BoTwirlFrame
 check("the slash command opens the window", W ~= nil and W.shown, true)
 check("the window polls", W.ticker ~= nil, true)
-local header
-for _, f in ipairs(frames) do if f.textValue and f.textValue:find(KEY, 1, true) then header = f.textValue end end
--- fontstrings are made by widget(): find texts through the window's own fields
+local function buttonWith(text)
+    for _, f in ipairs(frames) do
+        if f.kind == "Button" and f.textValue == text and f.shown ~= false then return f end
+    end
+end
+local function click(text)
+    local b = buttonWith(text)
+    check("button '" .. text .. "' is there", b ~= nil, true)
+    if b then b.scripts.OnClick(b) end
+end
+local function noticeText()
+    for _, f in ipairs(frames) do
+        if f.kind == "FontString" or f.kind == "CreateFontString" then end
+    end
+end
+local joy = buttonWith("|cffffd100Joy-Con (L)|r") or buttonWith("Joy-Con (L)")
+check("the sidebar has the connected controller", joy ~= nil, true)
+check("the profile button names the profile", buttonWith("Profile: Default") ~= nil, true)
+check("no changed row yet: no row buttons", buttonWith("Raw 0") == nil and buttonWith("Button 1") == nil, true)
+
+-- "+" on the plain controller: capture, then the bindings list; the change makes a profile
+local add = buttonWith("+")
+check("+ is enabled for a connected controller", add.enabled ~= false, true)
+add.scripts.OnClick(add)
+local cap
+for _, f in ipairs(frames) do if f.gamepad == true then cap = f end end
+check("the capture frame enables the game's gamepad button events", cap ~= nil, true)
+check("capture listens for Escape", cap.keyboard, true)
+check("capture is shown", cap.shown, true)
+cap.scripts.OnGamePadButtonDown(cap, "PAD1")
+held = 0
 W.ticker.fn()
-local function find(text) for _, f in ipairs(frames) do if f.textValue == text then return f end end end
-local rowWidgets = {}
-for _, f in ipairs(frames) do if f.kind == "DropdownButton" and f.menu then rowWidgets[#rowWidgets + 1] = f end end
-check("a dropdown per row", #rowWidgets > 0, true)
--- the menu lists "Unchanged" and every binding
-local items = {}
-local root = { CreateRadio = function(_, text, isSelected, set, value) items[#items + 1] = { text = text, set = set, value = value } end }
-local dropdown = rowWidgets[1]
-dropdown.menu(nil, root)
-check("the menu has Unchanged and every binding", #items, 1 + #BINDINGS + 1)
-check("the menu shows the game's icon with a readable name", items[6].text, "|A:Gamepad_Gen_1_64:24:24|a Button 1")
--- choosing writes at once
+held = nil
+check("a press ends the capture and switches off the button events", tostring(cap.gamepad) .. tostring(cap.shown), "falsefalse")
+check("the capture's binding is the raw button's default", BoTwirlDB.layouts[KEY].defaults[0], "PAD1")
+check("the bindings page lists a button 'Default: ...' and the bindings", buttonWith("|A:Gamepad_Gen_1_64:24:24|a Button 1") ~= nil and buttonWith("Default: |A:Gamepad_Gen_1_64:24:24|a Button 1") ~= nil, true)
+check("a Back button on the page", buttonWith("Back") ~= nil, true)
 calls = {}
-local rowData
-for _, item in ipairs(items) do if item.value == "PAD6" then item.set("PAD6") end end
-check("choosing a binding in the menu applies at once", table.concat(calls, ","), "SetConfig,ApplyConfigs")
--- reset
+click("Left shoulder")
+check("choosing applies at once, back to the rows", table.concat(calls, ","), "SetConfig,ApplyConfigs")
+check("the new row exists, with its input and output", buttonWith("|A:Gamepad_Gen_1_64:24:24|a Button 1") ~= nil and buttonWith("Left shoulder") ~= nil, true)
+check("Back is gone on the rows", buttonWith("Back"), nil)
+check("the plain controller got a profile of its own", ns.active(KEY), "Custom")
+-- the right button: list page; choosing the default removes the row
+click("Left shoulder")
+check("the right button opens the bindings", buttonWith("Back") ~= nil, true)
 calls = {}
-local reset
-for _, f in ipairs(frames) do if f.template == "UIPanelButtonTemplate" then reset = f end end
-reset.scripts.OnClick()
+click("Default: |A:Gamepad_Gen_1_64:24:24|a Button 1")
+check("choosing the default deletes the config and the row", table.concat(calls, ",") .. #ns.rows(KEY), "DeleteConfig,ApplyConfigs0")
+-- Back and Escape
+ns.newProfile(KEY, "Fishing")
+ns.activate(KEY, "Custom")
+ns.refresh(true)
+click("Profile: Custom")
+check("the profile button opens the list of profiles", buttonWith("New profile...") ~= nil and buttonWith("Fishing") ~= nil and buttonWith("Default") ~= nil, true)
+local keysFrame
+for _, f in ipairs(frames) do if f.keyboard == true and f ~= cap then keysFrame = f end end
+check("a list page listens for Escape", keysFrame ~= nil, true)
+keysFrame.scripts.OnKeyDown(keysFrame, "ESCAPE")
+check("Escape goes back to the rows and keeps the window", buttonWith("Back") == nil and W.shown, true)
+click("Profile: Custom")
+click("New profile...")
+check("a new profile asks for its name", popups[#popups].name .. tostring(popups[#popups].data), "BOTWIRL_NEW_PROFILE" .. KEY)
+StaticPopupDialogs.BOTWIRL_NEW_PROFILE.OnAccept({ EditBox = { GetText = function() return "Raid" end } }, KEY)
+check("the name makes and activates the profile", ns.active(KEY), "Raid")
+check("the profile button shows it", buttonWith("Profile: Raid") ~= nil, true)
+click("Profile: Raid")
+click("Fishing")
+check("choosing a profile switches to it and goes back", ns.active(KEY) .. tostring((buttonWith("Back"))), "Fishingnil")
+
+-- re-record the input of a row
+click("+")
+cap.scripts.OnGamePadButtonDown(cap, "PAD2")
+held = 1
+W.ticker.fn(); held = nil; W.ticker.fn()
+click("Right shoulder")
+check("a row for raw 1", ns.buttonsOf(KEY)[1], "PADRSHOULDER")
+click("|A:Gamepad_Gen_1_64:24:24|a Button 2" == "" and "" or "Button 2")
+cap = nil
+for _, f in ipairs(frames) do if f.gamepad == true then cap = f end end
+check("the left button opens the capture again", cap ~= nil and cap.shown, true)
+held = 0
+W.ticker.fn(); held = nil; W.ticker.fn()
+check("the row's input moved to the raw button pressed", tostring(ns.buttonsOf(KEY)[1]) .. tostring(ns.buttonsOf(KEY)[0]), "nilPADRSHOULDER")
+
+-- the capture ends: Escape, time, combat, closing
+click("+")
+cap = nil
+for _, f in ipairs(frames) do if f.gamepad == true then cap = f end end
+cap.scripts.OnKeyDown(cap, "ESCAPE")
+check("Escape cancels the capture", tostring(cap.gamepad) .. tostring(cap.shown) .. tostring(cap.propagate), "falsefalsefalse")
+click("+")
+now = now + 11
+W.ticker.fn()
+check("ten seconds without a press cancel the capture", tostring(cap.gamepad) .. tostring(cap.shown), "falsefalse")
+click("+")
+local bar
+for _, f in ipairs(frames) do if f.kind == "StatusBar" then bar = f end end
+check("a countdown bar of ten seconds", bar.value, 10)
+cap.scripts.OnEvent(cap, "PLAYER_REGEN_DISABLED")
+check("combat cancels the capture", tostring(cap.gamepad) .. tostring(cap.shown), "falsefalse")
+combat = true
+click("+")
+check("no capture in combat", tostring(cap.shown), "false")
+combat = false
+click("+")
+W.scripts.OnHide(W)
+check("closing the window ends the capture and stops the polling", tostring(cap.shown) .. tostring(W.ticker), "falsenil")
+
+-- reset, with a question first
+SlashCmdList.BOTWIRL("")
+click("Reset this controller")
+local last = popups[#popups]
+check("Reset asks first", last.name .. tostring(last.data), "BOTWIRL_RESET" .. KEY)
+calls = {}
+StaticPopupDialogs.BOTWIRL_RESET.OnAccept(nil, KEY)
 check("Reset deletes our config", table.concat(calls, ","), "DeleteConfig,ApplyConfigs")
 check("Reset clears the BoTwirlDB entry", BoTwirlDB.layouts[KEY], nil)
 W.scripts.OnHide(W)
-check("closing stops the polling", W.ticker, nil)
 
 print = real
 finish()
