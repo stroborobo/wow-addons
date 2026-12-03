@@ -1,14 +1,16 @@
 -- Twirl's window (/twirl, the key binding "Open or close Twirl" or the entry
--- "Twirl: button layouts" in the Bo's stuff menu), in Zap's visual
--- vocabulary: flat rows with the recipe list's hover, gold section headers
--- with a line under them, Blizzard's square X button in a column of its own.
---   - tabs under the frame: one per controller (connected, or with a saved
---     profile); a controller that is not connected is grey;
---   - top band: the controller's name and, small and grey, what it is set to;
---   - main page: sections Profiles, Buttons (one row per change: the input
---     zone, an arrow, the output zone, an X) and Controller;
---   - output page (the input's "gives" side): Back, then every binding
---     under a header, two columns;
+-- "Twirl: button layouts" in the Bo's stuff menu), in Rally's look (the
+-- group finder's art) with Zap's flat rows:
+--   - top band (the finder's role band): one card per controller (connected,
+--     or with a saved profile); the selected one glows gold, one that is not
+--     connected is dimmed;
+--   - under it, in the finder's inset: the profile stepper (< Fishing >)
+--     with "+" (new profile) and an X (delete the profile); then a row with a
+--     status text, the grey "Reset controller" and the red "Add a button";
+--   - the list: a header bar "Changes (3)", then one row per change: the
+--     input zone, an arrow, the output zone (right-aligned), an X;
+--   - the output page (the input's "gives" side) replaces the form and the
+--     list: Back, then every binding under a header bar, two columns;
 --   - the capture dialog covers the inset and waits for a button press. Its
 --     frame enables the game's gamepad button events, so the press does not
 --     reach the game's bindings (as Blizzard's key binding capture does).
@@ -17,16 +19,24 @@
 -- a button (one cursor stop each) in the same column centres on every row.
 local _, ns = ...
 
-local WIDTH, HEIGHT = 400, 480
-local PAD = 14
-local CONTENT_W = 330
+local WIDTH, HEIGHT = 400, 560
+local MARGIN = 16
+local LIST_W = 336
 local ROW_H, HEADER_H = 32, 28
 local GLYPH_W, GLYPH_H = 30, 22
 local X_SIZE = 26
--- rows of the Buttons section: input zone, output zone (with the arrow), X
-local LEFT_W, RIGHT_X, RIGHT_W = 140, 144, 156
+-- the finder's role band, and its inset below
+local BAND_BOTTOM, INSET_TOP = -127, -118
+local CARD_TOP, CARD_H, CARD_GAP, CARD_MAX_W = -64, 52, 8, 118
+local STEP_Y = INSET_TOP - 12 -- top of the stepper row
+local ACTION_Y = STEP_Y - ROW_H - 6 -- top of the row with the buttons
+local BUTTON_H = 28
+local LINE_Y = ACTION_Y - BUTTON_H - 8
+local LIST_TOP, OUTPUT_TOP = LINE_Y - 8, INSET_TOP - 14
+-- rows of the Changes list: input zone, output zone (with the arrow), X
+local LEFT_W, RIGHT_X, RIGHT_W = 140, 144, 162
 -- the output page: two columns
-local COL_W, COL_X2 = 160, 170
+local COL_W, COL_X2 = 164, 172
 local HOVER, HOVER_ALPHA = "Professions_Recipe_Hover", 0.5
 local POLL, LIST_EVERY = 0.05, 20 -- polls between two looks at the controller list
 local CAPTURE_SECONDS = 10
@@ -63,8 +73,9 @@ local GROUPS = {
     { "Menu buttons", { "PADFORWARD", "PADBACK", "PADSYSTEM", "PADSOCIAL" } },
 }
 
-local frame, inset, scroll, content, nameText, summaryText, capture, keys
-local tabs = {}
+local frame, scroll, content, capture, keys, art
+local statusText, stepper, newButton, deleteButton, addButton, resetButton
+local cards = {}
 local pools, placed = {}, {}
 local selected                 -- key of the controller shown
 local view = "main"            -- "main" or "output"
@@ -146,10 +157,14 @@ end
 
 -- A flat zone: optional arrow, picture or chip, text, optional check.
 -- spec: text; binding (its picture) or chip (text) or atlas (a picture of
--- its own); arrow; active (gold, with a check); enabled; action.
+-- its own); arrow; rightAlign (picture and text at the right edge); active
+-- (gold bar, gold text, check); enabled; action.
 local function newCell(parent)
     local b = CreateFrame("Button", nil, parent)
     b:SetHeight(ROW_H)
+    b.bar = b:CreateTexture(nil, "BACKGROUND") -- the profession list's gold bar of the chosen row
+    b.bar:SetAtlas("Professions_Recipe_Active")
+    b.bar:SetAllPoints()
     b:SetHighlightAtlas(HOVER, "BLEND") -- as the professions window's recipes
     local hl = b:GetHighlightTexture()
     if hl then hl:SetAlpha(HOVER_ALPHA) end
@@ -161,7 +176,6 @@ local function newCell(parent)
     b.arrow:SetVertexColor(0.65, 0.65, 0.65)
     b.glyph = newGlyph(b)
     b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    b.label:SetJustifyH("LEFT")
     b.label:SetWordWrap(false)
     b.check = b:CreateTexture(nil, "OVERLAY")
     b.check:SetAtlas("common-icon-checkmark")
@@ -180,25 +194,35 @@ local function fillCell(b, spec)
     elseif spec.atlas then showPicture(b.glyph, spec.atlas, 14)
     else b.glyph:Hide() end
     b.glyph:ClearAllPoints()
-    b.glyph:SetPoint("LEFT", x, 0)
     b.label:ClearAllPoints()
-    if picture then b.label:SetPoint("LEFT", b.glyph, "RIGHT", 4, 0) else b.label:SetPoint("LEFT", x + 2, 0) end
-    b.label:SetPoint("RIGHT", b, "RIGHT", spec.active and -26 or -6, 0)
+    if spec.rightAlign then
+        -- value column: picture at the right edge, the text right-aligned before it
+        b.glyph:SetPoint("RIGHT", -6, 0)
+        b.label:SetPoint("RIGHT", picture and b.glyph or b, picture and "LEFT" or "RIGHT", picture and -4 or -6, 0)
+        b.label:SetPoint("LEFT", b, "LEFT", x + 2, 0)
+        b.label:SetJustifyH("RIGHT")
+    else
+        b.glyph:SetPoint("LEFT", x, 0)
+        if picture then b.label:SetPoint("LEFT", b.glyph, "RIGHT", 4, 0) else b.label:SetPoint("LEFT", x + 2, 0) end
+        b.label:SetPoint("RIGHT", b, "RIGHT", spec.active and -26 or -6, 0)
+        b.label:SetJustifyH("LEFT")
+    end
     local text = spec.text
     if spec.enabled == false then text = GREY .. text .. "|r"
     elseif spec.active then text = GOLD .. text .. "|r"
     else text = "|cffffffff" .. text .. "|r" end -- explicit: a reused label must not keep the last colour
     b.label:SetText(text)
     b.check:SetShown(spec.active and true or false)
+    b.bar:SetShown(spec.active and true or false)
     b.action = spec.action
     b:SetEnabled(spec.enabled ~= false)
 end
 
--- Blizzard's square icon button with the red X, as Zap's rows have.
-local function newX(parent)
-    local x = CreateFrame("Button", nil, parent, "SquareIconButtonTemplate")
+-- Blizzard's square icon button, as Zap's rows have (name: for tests only).
+local function newSquare(parent, name, atlas)
+    local x = CreateFrame("Button", name, parent, "SquareIconButtonTemplate")
     x:SetSize(X_SIZE, X_SIZE)
-    x:SetAtlas("common-icon-redx")
+    x:SetAtlas(atlas)
     x.Icon:SetSize(14, 14)
     -- the template sets the icon a pixel left of centre; this art is centred
     x.Icon:SetPoint("CENTER")
@@ -208,16 +232,22 @@ local function newX(parent)
     return x
 end
 
+-- The finder's list header bar ("Groups (17)"): a brown bar with a gold
+-- edge. Drawn here: the atlas of Blizzard's bar is a nine-slice piece that
+-- does not stretch on its own.
 local function newHeader()
-    local h = CreateFrame("Frame", nil, content)
+    local h = CreateFrame("Frame", nil, content, "BackdropTemplate")
     h:SetHeight(HEADER_H)
+    h:SetBackdrop({
+        bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+        tile = true, tileSize = 16, edgeSize = 12,
+        insets = { left = 3, right = 3, top = 3, bottom = 3 },
+    })
+    h:SetBackdropColor(0.22, 0.14, 0.05, 0.9)
+    h:SetBackdropBorderColor(0.85, 0.65, 0.15, 1)
     h.text = h:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    h.text:SetPoint("BOTTOMLEFT", 2, 4)
-    h.line = h:CreateTexture(nil, "ARTWORK")
-    h.line:SetHeight(1)
-    h.line:SetPoint("BOTTOMLEFT", 0, 1)
-    h.line:SetPoint("BOTTOMRIGHT", 0, 1)
-    h.line:SetColorTexture(1, 0.82, 0, 0.4)
+    h.text:SetPoint("LEFT", 10, 0)
     return h
 end
 
@@ -227,14 +257,12 @@ local function newText()
     t.glyph = newGlyph(t)
     t.glyph:SetPoint("LEFT", 2, 0)
     t.label = t:CreateFontString(nil, "OVERLAY", "GameFontDisable")
-    t.label:SetJustifyH("LEFT")
     t.label:SetJustifyV("MIDDLE")
-    t.label:SetWordWrap(true)
     return t
 end
 
 ------------------------------------------------------------------------
--- Placing what a page lists
+-- Placing what the list shows
 
 local function entries() return placed end
 
@@ -255,7 +283,7 @@ local function place(items)
     local function addX(action)
         local x = pools.x:take()
         x.action = action
-        x:SetPoint("TOPLEFT", content, "TOPLEFT", CONTENT_W - X_SIZE, -(y + (ROW_H - X_SIZE) / 2))
+        x:SetPoint("TOPLEFT", content, "TOPLEFT", LIST_W - X_SIZE, -(y + (ROW_H - X_SIZE) / 2))
         placed[#placed + 1] = { widget = x, y = y + (ROW_H - X_SIZE) / 2, h = X_SIZE }
     end
     local function cell(spec, x, w)
@@ -267,8 +295,8 @@ local function place(items)
         if item.kind == "header" then
             local h = pools.header:take()
             h.text:SetText(item.text)
-            add(h, 0, HEADER_H, CONTENT_W)
-            y = y + HEADER_H + 2
+            add(h, 0, HEADER_H, LIST_W)
+            y = y + HEADER_H + 4
         elseif item.kind == "text" then
             local t = pools.text:take()
             local h = item.h or 24
@@ -276,28 +304,28 @@ local function place(items)
             t.label:SetFontObject(item.font or GameFontDisable)
             t.label:SetJustifyH("LEFT") -- the font object resets it
             t.label:SetWordWrap(true)
-            t.label:SetNonSpaceWrap(false)
             t.label:ClearAllPoints()
             if item.binding or item.chip then
                 if item.chip then showChip(t.glyph, item.chip) else showBinding(t.glyph, item.binding) end
                 t.label:SetPoint("LEFT", t.glyph, "RIGHT", 4, 0)
+                t.label:SetPoint("RIGHT", t, "RIGHT", -4, 0)
             else
                 t.glyph:Hide()
-                t.label:SetPoint("TOPLEFT", t, "TOPLEFT", 4, 0) -- two top anchors: the text wraps
+                t.label:SetPoint("TOPLEFT", t, "TOPLEFT", 4, 0)
+                t.label:SetWidth(LIST_W - 8) -- a width of its own, so the text wraps
             end
-            if item.binding or item.chip then t.label:SetPoint("RIGHT", t, "RIGHT", -4, 0)
-            else t.label:SetWidth(CONTENT_W - 8) end -- a width of its own, so the text wraps
             t.label:SetHeight(h)
             t.label:SetText(item.text)
-            add(t, 0, h, CONTENT_W)
+            add(t, 0, h, LIST_W)
             y = y + h
         elseif item.kind == "row" then
-            cell(item, 0, item.remove and (CONTENT_W - X_SIZE - 4) or CONTENT_W)
+            cell(item, 0, item.remove and (LIST_W - X_SIZE - 4) or LIST_W)
             if item.remove then addX(item.remove) end
             y = y + ROW_H
         elseif item.kind == "pair" then
             cell(item.left, 0, LEFT_W)
             item.right.arrow = true
+            item.right.rightAlign = true
             cell(item.right, RIGHT_X, RIGHT_W)
             if item.remove then addX(item.remove) end
             y = y + ROW_H
@@ -327,31 +355,8 @@ end
 local function mainItems(c)
     local items = {}
     local locked = c.foreign ~= nil
-    local note = message or ns.status[c.key]
-    if note then items[#items + 1] = { kind = "text", text = note, h = 34, font = GameFontHighlight } end
-
-    items[#items + 1] = { kind = "header", text = "Profiles" }
-    items[#items + 1] = {
-        kind = "row", text = "Default", active = c.active == nil, enabled = not locked,
-        action = refreshAfter(function() ns.activate(c.key, nil) end),
-    }
-    for _, name in ipairs(ns.profiles(c.key)) do
-        items[#items + 1] = {
-            kind = "row", text = name, active = name == c.active, enabled = not locked,
-            action = refreshAfter(function() ns.activate(c.key, name) end),
-            remove = (not locked) and function()
-                StaticPopup_Show("BOTWIRL_DELETE_PROFILE", name, nil, { key = c.key, name = name })
-            end or nil,
-        }
-    end
-    items[#items + 1] = {
-        kind = "row", text = "New profile", atlas = "common-button-list-plus", enabled = not locked,
-        action = function() StaticPopup_Show("BOTWIRL_NEW_PROFILE", nil, nil, c.key) end,
-        after = 8,
-    }
-
-    items[#items + 1] = { kind = "header", text = "Buttons" }
     local rows = ns.rows(c.key)
+    items[#items + 1] = { kind = "header", text = "Changes (" .. #rows .. ")" }
     if #rows == 0 then
         items[#items + 1] = { kind = "text", text = "Nothing changed yet. Add a button to give it another binding.", h = 36 }
     end
@@ -371,19 +376,6 @@ local function mainItems(c)
             remove = (not locked) and refreshAfter(function() ns.setButton(c.key, r.rawIndex, "") end) or nil,
         }
     end
-    items[#items + 1] = {
-        kind = "row", text = "Add a button", atlas = "common-button-list-plus",
-        enabled = c.connected and not locked,
-        action = function() startCapture({ mode = "new" }) end,
-        after = 8,
-    }
-
-    items[#items + 1] = { kind = "header", text = "Controller" }
-    items[#items + 1] = {
-        kind = "row", text = "Reset this controller", atlas = "common-icon-undo",
-        enabled = not locked and (c.active ~= nil or #ns.profiles(c.key) > 0),
-        action = function() StaticPopup_Show("BOTWIRL_RESET", c.name, nil, c.key) end,
-    }
     return items
 end
 
@@ -434,11 +426,158 @@ local function outputItems(c)
     return items
 end
 
-local function summary(c)
-    if not c then return "Connect one" end
-    if c.foreign then return "Set by another addon: read-only" end
+-- What a card says under the controller's name.
+local function cardNote(c)
+    if not c.connected then return "not connected" end
+    if c.foreign then return "read-only" end
     if c.active == nil then return "Default layout" end
-    return c.changes .. (c.changes == 1 and " change" or " changes") .. " · profile " .. c.active
+    return c.active .. " · " .. c.changes .. (c.changes == 1 and " change" or " changes")
+end
+
+-- The row with the buttons says what is going on; a message from the last
+-- action wins.
+local function statusLine(c)
+    if message then return message, true end
+    if not c then return "No controller found. Connect one.", false end
+    if ns.status[c.key] then return ns.status[c.key], true end
+    if c.foreign then return "Set by another addon: read-only", false end
+    if c.active == nil then return "Default layout", false end
+    return "Profile " .. c.active, false
+end
+
+------------------------------------------------------------------------
+-- Controller cards and the stepper
+
+local function newCard(i)
+    local b = CreateFrame("Button", "BoTwirlFrameCard" .. i, frame, "BackdropTemplate")
+    b:SetID(i)
+    b:SetBackdrop({
+        bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+        tile = true, tileSize = 16, edgeSize = 14,
+        insets = { left = 3, right = 3, top = 3, bottom = 3 },
+    })
+    b.glow = b:CreateTexture(nil, "BORDER") -- the gold bar of a chosen row, lit behind the name
+    b.glow:SetAtlas("Professions_Recipe_Active")
+    b.glow:SetPoint("TOPLEFT", 3, -3)
+    b.glow:SetPoint("BOTTOMRIGHT", -3, 3)
+    b:SetHighlightAtlas(HOVER, "BLEND")
+    local hl = b:GetHighlightTexture()
+    if hl then hl:SetAlpha(HOVER_ALPHA) end
+    b.name = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    b.name:SetPoint("TOPLEFT", 8, -10)
+    b.name:SetPoint("TOPRIGHT", -8, -10)
+    b.name:SetWordWrap(false)
+    b.note = b:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    b.note:SetPoint("BOTTOMLEFT", 8, 9)
+    b.note:SetPoint("BOTTOMRIGHT", -8, 9)
+    b.note:SetWordWrap(false)
+    b:SetScript("OnClick", function(self)
+        if capture.active then return end
+        selected, view, editRaw, message = self.key, "main", nil, nil
+        ns.refresh(true)
+    end)
+    return b
+end
+
+local function layoutCards()
+    local n = #controllers
+    local w = math.min(CARD_MAX_W, math.floor((WIDTH - 2 * MARGIN + CARD_GAP - n * CARD_GAP) / math.max(n, 1)))
+    local left = (WIDTH - (n * w + (n - 1) * CARD_GAP)) / 2
+    for i, entry in ipairs(controllers) do
+        local card = cards[i] or newCard(i)
+        cards[i] = card
+        card.key = entry.key
+        card:ClearAllPoints()
+        card:SetSize(w, CARD_H)
+        card:SetPoint("TOPLEFT", frame, "TOPLEFT", left + (i - 1) * (w + CARD_GAP), CARD_TOP)
+        local chosen = entry.key == selected
+        card.name:SetText(entry.name)
+        card.note:SetText(cardNote(entry))
+        card.glow:SetShown(chosen)
+        card:SetBackdropColor(0.05, 0.05, 0.05, chosen and 0.95 or 0.8)
+        if chosen then card:SetBackdropBorderColor(1, 0.82, 0, 1) else card:SetBackdropBorderColor(0.5, 0.5, 0.5, 1) end
+        card:SetAlpha(entry.connected and 1 or 0.55)
+        card:Show()
+    end
+    for i = n + 1, #cards do cards[i]:Hide() end
+end
+
+local function setCardsEnabled(enabled)
+    for _, card in ipairs(cards) do card:SetEnabled(enabled) end
+end
+
+local function newStepper()
+    local s = {}
+    s.prev = CreateFrame("Button", "BoTwirlFramePrev", frame, "SteppersDecrementButtonTemplate")
+    s.next = CreateFrame("Button", "BoTwirlFrameNext", frame, "SteppersIncrementButtonTemplate")
+    s.shown = CreateFrame("Frame", nil, frame) -- the value: not a button, no cursor stop
+    s.bg = s.shown:CreateTexture(nil, "BACKGROUND")
+    s.bg:SetAtlas("common-dropdown-c-button")
+    s.bg:SetAllPoints()
+    s.text = s.shown:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    s.text:SetPoint("CENTER")
+    local centre = STEP_Y - ROW_H / 2
+    s.prev:SetSize(26, 26)
+    s.prev:SetPoint("CENTER", frame, "TOPLEFT", MARGIN + 13, centre)
+    s.next:SetSize(26, 26)
+    s.shown:SetSize(LIST_W + 24 - 3 * X_SIZE - 3 * 6 - 8 - 26, 28)
+    s.shown:SetPoint("LEFT", s.prev, "RIGHT", 4, 0)
+    s.next:SetPoint("LEFT", s.shown, "RIGHT", 4, 0)
+    newButton = newSquare(frame, "BoTwirlFrameNew", "common-button-list-plus")
+    newButton:SetPoint("LEFT", s.next, "RIGHT", 8, 0)
+    newButton:SetScript("OnClick", function()
+        local c = current()
+        if c then StaticPopup_Show("BOTWIRL_NEW_PROFILE", nil, nil, c.key) end
+    end)
+    deleteButton = newSquare(frame, "BoTwirlFrameDelete", "common-icon-redx")
+    deleteButton:SetPoint("LEFT", newButton, "RIGHT", 6, 0)
+    deleteButton:SetScript("OnClick", function()
+        local c = current()
+        if c and c.active then
+            StaticPopup_Show("BOTWIRL_DELETE_PROFILE", c.active, nil, { key = c.key, name = c.active })
+        end
+    end)
+    local function step(by)
+        return function()
+            local c = current()
+            if not c then return end
+            local names = ns.profiles(c.key)
+            local at = 0
+            for i, name in ipairs(names) do if name == c.active then at = i end end
+            local to = at + by
+            if to < 0 or to > #names then return end
+            ns.activate(c.key, to > 0 and names[to] or nil)
+            ns.refresh(true)
+        end
+    end
+    s.prev:SetScript("OnClick", step(-1))
+    s.next:SetScript("OnClick", step(1))
+    return s
+end
+
+local function updateStepper(c)
+    local locked = c == nil or c.foreign ~= nil
+    local names = c and ns.profiles(c.key) or {}
+    local at = 0
+    for i, name in ipairs(names) do if c and name == c.active then at = i end end
+    stepper.text:SetText(c and (c.active or "Default") or "")
+    stepper.prev:SetEnabled(not locked and at > 0)
+    stepper.next:SetEnabled(not locked and at < #names)
+    newButton:SetEnabled(not locked)
+    deleteButton:SetEnabled(not locked and c.active ~= nil)
+end
+
+-- What of the form and the list shows: the main page without a capture.
+local function layoutPage()
+    local main = view == "main" and not capture.active
+    local parts = { stepper.prev, stepper.next, stepper.shown, newButton, deleteButton, statusText, addButton, resetButton }
+    for _, part in ipairs(parts) do part:SetShown(main) end
+    art.line:SetShown(view == "main")
+    scroll:SetShown(not capture.active)
+    scroll:ClearAllPoints()
+    scroll:SetPoint("TOPLEFT", frame, "TOPLEFT", MARGIN, view == "main" and LIST_TOP or OUTPUT_TOP)
+    scroll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -MARGIN - 24, 12)
 end
 
 -- Brings the window up to date; does nothing when nothing changed.
@@ -472,41 +611,18 @@ function ns.refresh(force)
     if signature == lastSignature and not force then return end
     lastSignature = signature
 
-    -- tabs: one per controller
-    for i, entry in ipairs(controllers) do
-        local tab = tabs[i]
-        if not tab then
-            tab = CreateFrame("Button", "BoTwirlFrameTab" .. i, frame, "PanelTabButtonTemplate")
-            tab:SetID(i)
-            if i == 1 then tab:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 11, 2)
-            else tab:SetPoint("LEFT", tabs[i - 1], "RIGHT", 3, 0) end
-            tab:SetScript("OnClick", function(self)
-                if capture.active then return end
-                selected, view, editRaw, message = self.key, "main", nil, nil
-                ns.refresh(true)
-            end)
-            tabs[i] = tab
-        end
-        tab.key = entry.key
-        tab:SetText(entry.connected and entry.name or (GREY .. entry.name .. "|r"))
-        PanelTemplates_TabResize(tab, 0)
-        tab:Show()
-    end
-    for i = #controllers + 1, #tabs do tabs[i]:Hide() end
-    if #controllers > 0 then
-        PanelTemplates_SetNumTabs(frame, #controllers)
-        for i, entry in ipairs(controllers) do
-            if entry.key == selected then PanelTemplates_SetTab(frame, i) end
-        end
-    end
-
-    -- top band
-    nameText:SetText(c and c.name or "No controller")
-    summaryText:SetText(summary(c))
+    layoutCards()
+    updateStepper(c)
+    local text, notice = statusLine(c)
+    statusText:SetText(notice and ("|cffffffff" .. text .. "|r") or (GREY .. text .. "|r"))
+    local locked = c == nil or c.foreign ~= nil
+    addButton:SetEnabled(c ~= nil and c.connected and not locked)
+    resetButton:SetEnabled(c ~= nil and not locked and (c.active ~= nil or #ns.profiles(c.key) > 0))
+    layoutPage()
 
     local items
     if not c then
-        items = { { kind = "text", text = "No controller found. Connect one.", h = 24 } }
+        items = {}
     elseif view == "output" then
         items = outputItems(c)
     else
@@ -524,18 +640,14 @@ end
 ------------------------------------------------------------------------
 -- Capture
 
-local function setTabsEnabled(enabled)
-    for _, tab in ipairs(tabs) do tab:SetEnabled(enabled) end
-end
-
 local function endCapture()
     capture.active = nil
     pcall(capture.EnableGamePadButton, capture, false)
     capture:EnableKeyboard(false)
     capture:Hide()
     capture:UnregisterEvent("PLAYER_REGEN_DISABLED")
-    scroll:Show()
-    setTabsEnabled(true)
+    setCardsEnabled(true)
+    layoutPage()
 end
 
 local function cancelCapture(text)
@@ -566,8 +678,8 @@ function startCapture(spec)
     capture:EnableKeyboard(true)
     capture:RegisterEvent("PLAYER_REGEN_DISABLED")
     -- the page goes while the dialog waits: no cursor stop under it
-    scroll:Hide()
-    setTabsEnabled(false)
+    setCardsEnabled(false)
+    layoutPage()
     capture:Show()
 end
 
@@ -593,7 +705,8 @@ end
 
 local function buildCapture()
     capture = CreateFrame("Frame", nil, frame)
-    capture:SetAllPoints(inset)
+    capture:SetPoint("TOPLEFT", frame, "TOPLEFT", 6, INSET_TOP - 3)
+    capture:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -5, 6)
     capture:SetFrameStrata("DIALOG")
     capture:EnableMouse(true)
     capture:Hide()
@@ -696,34 +809,65 @@ local function tick()
     if ticks % LIST_EVERY == 0 then ns.refresh(false) end
 end
 
+-- Blizzard's finder art on the window itself, so the window's border stays
+-- on top (as Rally does): the role band, an inset with the finder's
+-- background, and its scroll line above the list.
+local function buildArt(f)
+    local band = f:CreateTexture(nil, "BACKGROUND", nil, 2)
+    band:SetAtlas("groupfinder-roles-background")
+    band:SetPoint("TOPLEFT", 2, -25)
+    band:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -2, BAND_BOTTOM)
+    local insetBg = f:CreateTexture(nil, "BACKGROUND", nil, 3)
+    insetBg:SetAtlas("groupfinder-background")
+    insetBg:SetPoint("TOPLEFT", 6, INSET_TOP - 3)
+    insetBg:SetPoint("BOTTOMRIGHT", -5, 6)
+    local insetBorder = f:CreateTexture(nil, "BORDER")
+    insetBorder:SetAtlas("common-insideframe")
+    insetBorder:SetPoint("TOPLEFT", 4, INSET_TOP - 1)
+    insetBorder:SetPoint("BOTTOMRIGHT", -4, 3)
+    local line = f:CreateTexture(nil, "OVERLAY")
+    line:SetAtlas("groupfinder-ScrollLine", true)
+    line:SetPoint("LEFT", f, "TOPLEFT", 7, LINE_Y)
+    line:SetPoint("RIGHT", f, "TOPRIGHT", -7, LINE_Y)
+    return { band = band, bg = insetBg, border = insetBorder, line = line }
+end
+
+local function panelButton(name, template, text, width, point)
+    local b = CreateFrame("Button", name, frame, template)
+    b:SetSize(width, BUTTON_H)
+    b:SetPoint(unpack(point))
+    b:SetText(text)
+    return b
+end
+
 local function build(f)
     frame = f
-    inset = f.Inset or f
+    art = buildArt(f)
     -- the client has a controller atlas, but the sim cannot show it, so the wrench stays
     if f.SetPortraitToAsset then f:SetPortraitToAsset("Interface\\Icons\\INV_Misc_Wrench_01") end
-    -- no buttons below the inset, so no empty bar either
-    if ButtonFrameTemplate_HideButtonBar then ButtonFrameTemplate_HideButtonBar(f) end
 
-    -- top band: the empty title area under the title text
-    nameText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
-    nameText:SetPoint("LEFT", f, "TOPLEFT", 76, -43)
-    nameText:SetWidth(130)
-    nameText:SetJustifyH("LEFT")
-    nameText:SetWordWrap(false)
-    summaryText = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    summaryText:SetPoint("RIGHT", f, "TOPRIGHT", -16, -43)
-    summaryText:SetWidth(170)
-    summaryText:SetJustifyH("RIGHT")
-    summaryText:SetWordWrap(false)
+    stepper = newStepper()
+    statusText = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    statusText:SetPoint("TOPLEFT", f, "TOPLEFT", MARGIN, ACTION_Y)
+    statusText:SetSize(128, BUTTON_H)
+    statusText:SetJustifyH("LEFT")
+    statusText:SetJustifyV("MIDDLE")
+    addButton = panelButton("BoTwirlFrameAdd", "UIPanelButtonTemplate", "Add a button", 110,
+        { "TOPRIGHT", f, "TOPRIGHT", -MARGIN - 6, ACTION_Y })
+    addButton:SetScript("OnClick", function() startCapture({ mode = "new" }) end)
+    resetButton = panelButton("BoTwirlFrameReset", "UIPanelButtonGrayTemplate", "Reset controller", 116,
+        { "RIGHT", addButton, "LEFT", -6, 0 })
+    resetButton:SetScript("OnClick", function()
+        local c = current()
+        if c then StaticPopup_Show("BOTWIRL_RESET", c.name, nil, c.key) end
+    end)
 
     scroll, content = BoCore.scrollList(f, { entries = entries })
-    scroll:SetPoint("TOPLEFT", inset, "TOPLEFT", PAD, -8)
-    scroll:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", -PAD - 24, 8)
-    content:SetWidth(CONTENT_W)
+    content:SetWidth(LIST_W)
     pools.header = newPool(newHeader)
     pools.text = newPool(newText)
     pools.cell = newPool(function() return newCell(content) end)
-    pools.x = newPool(function() return newX(content) end)
+    pools.x = newPool(function() return newSquare(content, nil, "common-icon-redx") end)
 
     -- Escape leaves the output page without closing the window
     keys = CreateFrame("Frame", nil, f)
@@ -756,7 +900,8 @@ local function build(f)
     end)
 end
 
-ns.window = BoCore.panel({ name = "BoTwirlFrame", title = "Twirl", width = WIDTH, height = HEIGHT, build = build })
+ns.window = BoCore.panel({ name = "BoTwirlFrame", title = "Twirl", template = "PortraitFrameTemplate",
+    width = WIDTH, height = HEIGHT, build = build })
 
 BINDING_NAME_BOTWIRL_TOGGLE = "Open or close Twirl"
 

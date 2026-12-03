@@ -423,39 +423,39 @@ Test commands run from the repo root in the dev shell (see Setup);
   - Open: `/twirl`, the key binding "Open or close Twirl" (category
     "Twirl"), the Bo's stuff menu entry "Twirl: button layouts" or the ring
     entry "Twirl" in "Rings: System". The window is 400 wide and looks like
-    Zap's: flat rows with the recipe list's hover, gold section headers with a
-    line, Blizzard's square X button in a column of its own. Controllers are
-    tabs under the frame (one per connected controller or saved profile; a
-    controller that is not connected has a grey label). The top band has the
-    controller's name and, small and grey, what it is set to ("2 changes ·
-    profile Fishing", "Default layout" or "Set by another addon: read-only").
-    The page has three sections. "Profiles": a row per profile, "Default"
-    first; a click activates it (the active one is gold with a check); the X
-    of a profile asks first and then deletes it; the last row, "New profile",
-    asks for a name. "Buttons": a row per changed button; the left zone is the
-    input (the raw button, named by what the default gives for it) and
-    re-records which button it is; the right zone is the binding it gives now
-    and opens the output page; the X removes the change; "Add a button"
-    captures a button for a new row. "Controller": "Reset this controller".
-    The output page replaces the sections (tabs and band stay): "Back", then
-    "<button> gives:", the default as its own row, then every binding in two
-    columns under the headers D-pad, Face buttons, Shoulders and triggers,
-    Sticks, Paddles and Menu buttons; the current one is gold with a check;
-    choosing applies at once (the default removes the row). A binding shows the
-    client's own picture where there is a clear one (face buttons, D-pad,
-    shoulders, triggers, stick clicks, Menu, View, System); the others (buttons
-    5 and 6, paddles, Share, stick directions) get a small chip with short
-    text. The capture dialog covers the page only (tabs and band stay, but
-    inactive). Its frame enables the game's gamepad button events, so the press
-    does not reach the bindings; it takes the raw index from polling the
-    controllers, out of combat only (10 s, Escape or combat cancels). Only
-    buttons the game receives can be captured.
+    Rally's: the group finder's role band, inset and divider, with Zap's flat
+    rows. In the band is a card per controller (connected, or with a saved
+    profile): its name and, small and grey, what it is set to ("Fishing · 3
+    changes", "Default layout", "read-only", "not connected"); the selected
+    card glows gold, one that is not connected is dimmed. Under the band: the
+    profile stepper (left arrow, the profile, right arrow; "Default" is the
+    first value) with "+" (new profile; asks for a name) and an X (delete the
+    profile; asks first; not for Default). Below it a row with a status text,
+    the grey "Reset controller" and the red "Add a button" (captures a button
+    for a new row). The list has a header bar "Changes (3)" and a row per
+    changed button: the left zone is the input (the raw button, named by what
+    the default gives for it) and re-records which button it is; the right
+    zone, right-aligned after an arrow, is the binding it gives now and opens
+    the output page; the X removes the change. The output page replaces the
+    form and the list (cards stay): "Back", then "<button> gives:", the
+    default as its own row, then every binding in two columns under header
+    bars (D-pad, Face buttons, Shoulders and triggers, Sticks, Paddles, Menu
+    buttons); the current one has the gold bar and a check; choosing applies at
+    once (the default removes the row). A binding shows the client's own
+    picture where there is a clear one (face buttons, D-pad, shoulders,
+    triggers, stick clicks, Menu, View, System); the others (buttons 5 and 6,
+    paddles, Share, stick directions) get a small chip with short text. The
+    capture dialog covers the inset only (cards stay, but inactive). Its frame
+    enables the game's gamepad button events, so the press does not reach the
+    bindings; it takes the raw index from polling the controllers, out of
+    combat only (10 s, Escape or combat cancels). Only buttons the game
+    receives can be captured.
   - Profiles: per controller, named; "Default" is the plain controller (no
     config of ours). The active one is written with `SetConfig`. A first
     change on Default makes the profile "Custom". `/twirl profile NAME`
     switches every controller that has a profile of that name (`Default`: all
     back to plain); the ring entries "Twirl: Fishing" and "Twirl: Default" call
-    it. "Reset this controller" (it asks first) deletes all of its profiles and
+    it. "Reset controller" (it asks first) deletes all of its profiles and
     our config.
   - Data: `BoTwirlDB.layouts["vendor/product"]` = `{ name, defaults, profiles,
     active }`. A config that Twirl did not write (its name does not start

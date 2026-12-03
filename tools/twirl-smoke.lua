@@ -300,7 +300,7 @@ end
 local function xButtons()
     local list = {}
     for _, f in ipairs(frames) do
-        if f.template == "SquareIconButtonTemplate" and f.shown ~= false then list[#list + 1] = f end
+        if f.template == "SquareIconButtonTemplate" and not f.name and f.shown ~= false then list[#list + 1] = f end
     end
     return list
 end
@@ -314,28 +314,34 @@ local function capFrame()
     for _, f in ipairs(frames) do if f.gamepad == true then cap = f end end
     return cap
 end
-local tab1 = _G.BoTwirlFrameTab1
-check("a tab for the connected controller", tab1 ~= nil and tab1.textValue, "Joy-Con (L)")
-check("the plain controller has a Default row, active", buttonWith("Default") ~= nil and buttonWith("Default").check.shown, true)
+local function press(name)
+    local b = _G[name]
+    check("button " .. name .. " is there", b ~= nil, true)
+    if b then b.scripts.OnClick(b) end
+end
+local card1 = _G.BoTwirlFrameCard1
+check("a card for the connected controller", card1 ~= nil and card1.name.textValue, "Joy-Con (L)")
+check("a second card for the saved controller is not there yet", _G.BoTwirlFrameCard2, nil)
+check("on Default the stepper has nowhere to go", tostring(_G.BoTwirlFramePrev.enabled) .. tostring(_G.BoTwirlFrameNext.enabled) .. tostring(_G.BoTwirlFrameDelete.enabled), "falsefalsefalse")
 check("no changed row yet: only the sections' rows", buttonWith("Button 1") == nil, true)
-check("no X without a profile", #xButtons(), 0)
+check("no X without a change", #xButtons(), 0)
 
 -- "Add a button": capture, then the output page; the change makes a profile
-local add = buttonWith("Add a button")
+local add = _G.BoTwirlFrameAdd
 check("Add a button is enabled for a connected controller", add.enabled ~= false, true)
 add.scripts.OnClick(add)
 local cap = capFrame()
 check("the capture frame enables the game's gamepad button events", cap ~= nil, true)
 check("capture listens for Escape", cap.keyboard, true)
 check("capture is shown", cap.shown, true)
-check("the tab is inactive during the capture", tab1.enabled, false)
+check("the cards are inactive during the capture", card1.enabled, false)
 cap.scripts.OnGamePadButtonDown(cap, "PAD1")
 held = 0
 W.ticker.fn()
 held = nil
 W.ticker.fn() -- released
 check("a press ends the capture and switches off the button events", tostring(cap.gamepad) .. tostring(cap.shown), "falsefalse")
-check("the tab is active again", tab1.enabled, true)
+check("the cards are active again", card1.enabled, true)
 check("the capture's binding is the raw button's default", BoTwirlDB.layouts[KEY].defaults[0], "PAD1")
 check("the output page has a Back row and the Default row", buttonWith("Back") ~= nil and buttonWith("Default (what it gives by default)") ~= nil, true)
 calls = {}
@@ -344,7 +350,7 @@ check("choosing applies at once, back to the rows", table.concat(calls, ","), "S
 check("the new row exists, with its input and output", buttonWith("Button 1") ~= nil and buttonWith("Left shoulder") ~= nil, true)
 check("Back is gone on the rows", buttonWith("Back"), nil)
 check("the plain controller got a profile of its own", ns.active(KEY), "Custom")
-check("the active profile is gold with a check", buttonWith("Custom").check.shown, true)
+check("the stepper shows the profile and can delete it", tostring(_G.BoTwirlFramePrev.enabled) .. tostring(_G.BoTwirlFrameDelete.enabled), "truetrue")
 -- the right zone: output page; choosing the default removes the row
 click("Left shoulder")
 check("the output zone opens the output page", buttonWith("Back") ~= nil, true)
@@ -357,7 +363,7 @@ check("choosing the default deletes the config and the row", table.concat(calls,
 ns.newProfile(KEY, "Fishing")
 ns.activate(KEY, "Custom")
 ns.refresh(true)
-click("Add a button")
+press("BoTwirlFrameAdd")
 cap = capFrame()
 cap.scripts.OnGamePadButtonDown(cap, "PAD1")
 held = 0
@@ -368,7 +374,7 @@ for _, f in ipairs(frames) do if f.keyboard == true and f ~= cap then keysFrame 
 check("the output page listens for Escape", keysFrame ~= nil, true)
 keysFrame.scripts.OnKeyDown(keysFrame, "ESCAPE")
 check("Escape goes back to the rows and keeps the window", buttonWith("Back") == nil and W.shown, true)
-click("Add a button")
+press("BoTwirlFrameAdd")
 cap = capFrame()
 cap.scripts.OnGamePadButtonDown(cap, "PAD1")
 held = 0
@@ -377,28 +383,30 @@ click("Back")
 check("Back leaves the page", buttonWith("Back"), nil)
 
 -- profiles: new, switch, delete
-click("New profile")
+press("BoTwirlFrameNew")
 check("a new profile asks for its name", popups[#popups].name .. tostring(popups[#popups].data), "BOTWIRL_NEW_PROFILE" .. KEY)
 StaticPopupDialogs.BOTWIRL_NEW_PROFILE.OnAccept({ EditBox = { GetText = function() return "Raid" end } }, KEY)
 check("the name makes and activates the profile", ns.active(KEY), "Raid")
-check("its row is gold with a check", buttonWith("Raid").check.shown, true)
-click("Fishing")
-check("a click on a profile row switches to it", ns.active(KEY), "Fishing")
+check("the stepper can step back from the new profile", _G.BoTwirlFramePrev.enabled, true)
+press("BoTwirlFramePrev")
+check("a click on the left arrow steps to the profile before", ns.active(KEY), "Fishing")
+press("BoTwirlFrameNext")
+check("a click on the right arrow steps on", ns.active(KEY), "Raid")
+press("BoTwirlFrameNext")
+check("no step past the last profile", ns.active(KEY), "Raid")
+press("BoTwirlFramePrev")
 -- X: ask first, then delete
-local xs = xButtons()
-check("one X per profile but not for Default", #xs, 3) -- Custom, Fishing, Raid
-xs[2].scripts.OnClick(xs[2])
+press("BoTwirlFrameDelete")
 check("the X asks first", popups[#popups].name .. popups[#popups].data.name, "BOTWIRL_DELETE_PROFILE" .. "Fishing")
 check("nothing deleted before the answer", ns.active(KEY) .. #ns.profiles(KEY), "Fishing3")
 StaticPopupDialogs.BOTWIRL_DELETE_PROFILE.OnAccept(nil, popups[#popups].data)
 check("deleting the active profile makes Default active", tostring(ns.active(KEY)) .. #ns.profiles(KEY), "nil2")
-check("the row is gone", buttonWith("Fishing"), nil)
 check("an unknown profile deletes nothing", ns.deleteProfile(KEY, "Nope"), "same")
 ns.activate(KEY, "Custom")
 ns.refresh(true)
 
 -- re-record the input of a row
-click("Add a button")
+press("BoTwirlFrameAdd")
 cap = capFrame()
 cap.scripts.OnGamePadButtonDown(cap, "PAD2")
 held = 1
@@ -418,25 +426,25 @@ rowX[#rowX].scripts.OnClick(rowX[#rowX])
 check("the X of a change row removes it", #ns.rows(KEY), before - 1)
 
 -- the capture ends: Escape, time, combat, closing
-click("Add a button")
+press("BoTwirlFrameAdd")
 cap = capFrame()
 cap.scripts.OnKeyDown(cap, "ESCAPE")
 check("Escape cancels the capture", tostring(cap.gamepad) .. tostring(cap.shown) .. tostring(cap.propagate), "falsefalsefalse")
-click("Add a button")
+press("BoTwirlFrameAdd")
 now = now + 11
 W.ticker.fn()
 check("ten seconds without a press cancel the capture", tostring(cap.gamepad) .. tostring(cap.shown), "falsefalse")
-click("Add a button")
+press("BoTwirlFrameAdd")
 local bar
 for _, f in ipairs(frames) do if f.kind == "StatusBar" then bar = f end end
 check("a countdown bar of ten seconds", bar.value, 10)
 cap.scripts.OnEvent(cap, "PLAYER_REGEN_DISABLED")
 check("combat cancels the capture", tostring(cap.gamepad) .. tostring(cap.shown), "falsefalse")
 combat = true
-click("Add a button")
+press("BoTwirlFrameAdd")
 check("no capture in combat", tostring(cap.shown), "false")
 combat = false
-click("Add a button")
+press("BoTwirlFrameAdd")
 W.scripts.OnHide(W)
 check("closing the window ends the capture and stops the polling", tostring(cap.shown) .. tostring(W.ticker), "falsenil")
 
@@ -444,7 +452,7 @@ check("closing the window ends the capture and stops the polling", tostring(cap.
 SlashCmdList.BOTWIRL("")
 ns.setButton(KEY, 0, "PAD5")
 ns.refresh(true)
-click("Reset this controller")
+press("BoTwirlFrameReset")
 local last = popups[#popups]
 check("Reset asks first", last.name .. tostring(last.data), "BOTWIRL_RESET" .. KEY)
 calls = {}
