@@ -135,6 +135,23 @@ function BoCore.finderArt(f, opts)
     return art
 end
 
+-- Blizzard's square icon button (the auction house's favourites button) with
+-- an atlas as its icon, size x size, the icon 14 wide and centred. The
+-- template sets the icon one pixel left of centre (for older art) and moves
+-- it back there on every release; this art is centred, so the press
+-- shift is redone here. No click handler: the caller sets OnClick and the
+-- tooltip. Not secure; to be built outside combat.
+function BoCore.squareButton(parent, atlas, size)
+    local b = CreateFrame("Button", nil, parent, "SquareIconButtonTemplate")
+    b:SetSize(size, size)
+    b:SetAtlas(atlas)
+    b.Icon:SetSize(14, 14)
+    b.Icon:SetPoint("CENTER")
+    b:SetScript("OnMouseDown", function(self) self.Icon:SetPoint("CENTER", 1, -1) end)
+    b:SetScript("OnMouseUp", function(self) self.Icon:SetPoint("CENTER") end)
+    return b
+end
+
 -- Combat locks secure buttons: close before the lock sets in.
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_REGEN_DISABLED")

@@ -288,18 +288,9 @@ local function newRow(content)
     b:HookScript("PostClick", postClick)
     b:HookScript("PreClick", notePress)
     -- The remove button, one column right of every row: Blizzard's square
-    -- icon button (the auction house's favourites button) with the red X
-    -- Blizzard's own frames use. Both are art this client ships; an atlas
-    -- tried before showed no frame in game.
-    local x = CreateFrame("Button", nil, content, "SquareIconButtonTemplate")
-    x:SetSize(X_SIZE, X_SIZE)
-    x:SetAtlas("common-icon-redx")
-    x.Icon:SetSize(14, 14)
-    -- The template sets the icon one pixel left of centre (for older art)
-    -- and moves it there on every release; this frame art is centred.
-    x.Icon:SetPoint("CENTER")
-    x:SetScript("OnMouseDown", function(self) self.Icon:SetPoint("CENTER", 1, -1) end)
-    x:SetScript("OnMouseUp", function(self) self.Icon:SetPoint("CENTER") end)
+    -- icon button with the red X Blizzard's own frames use. Both are art
+    -- this client ships; an atlas tried before showed no frame in game.
+    local x = BoCore.squareButton(content, "common-icon-redx", X_SIZE)
     x:SetScript("OnClick", function()
         if b.row and not InCombatLockdown() then ns.forgetDisenchant(b.row.id) end
     end)

@@ -232,16 +232,9 @@ local function fillCell(b, spec)
     b:SetEnabled(spec.enabled ~= false)
 end
 
--- Blizzard's square icon button, as Zap's rows have.
-local function newSquare(parent, atlas)
-    local x = CreateFrame("Button", nil, parent, "SquareIconButtonTemplate")
-    x:SetSize(X_SIZE, X_SIZE)
-    x:SetAtlas(atlas)
-    x.Icon:SetSize(14, 14)
-    -- the template sets the icon a pixel left of centre; this art is centred
-    x.Icon:SetPoint("CENTER")
-    x:SetScript("OnMouseDown", function(self) self.Icon:SetPoint("CENTER", 1, -1) end)
-    x:SetScript("OnMouseUp", function(self) self.Icon:SetPoint("CENTER") end)
+-- The X of a changed row: it runs the action its row sets.
+local function newX()
+    local x = BoCore.squareButton(content, "common-icon-redx", X_SIZE)
     x:SetScript("OnClick", function(self) if self.action then self.action() end end)
     return x
 end
@@ -825,7 +818,7 @@ local function build(f)
     pools.header = newPool(newHeader)
     pools.text = newPool(newText)
     pools.cell = newPool(function() return newCell(content) end)
-    pools.x = newPool(function() return newSquare(content, "common-icon-redx") end)
+    pools.x = newPool(newX)
 
     buildCapture()
 
