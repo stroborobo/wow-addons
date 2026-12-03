@@ -434,9 +434,10 @@ Test commands run from the repo root in the dev shell (see Setup);
     "Twirl"), the Bo's stuff menu entry "Twirl: button layouts" or the ring
     entry "Twirl" in "Rings: System". The window is 400 wide and looks like
     Rally's: the group finder's role band, inset and divider, with Zap's flat
-    rows. The band holds the selected controller's live state as text on the band (no frame, nothing to click):
-    its name, "Connected" or "Not connected" (dimmed), the mode and its
-    change count ("Fishing · 3 changes"), or for a config another addon set
+    rows. The band holds the selected controller's live state as text on
+    the band (no frame, nothing to click): its name, "Connected" or "Not
+    connected" (dimmed), the mode and its change count ("Fishing · 3
+    changes"), or for a config another addon set
     "Set by another addon: read-only". Under the band are two of Blizzard's
     own steppers in one row, as Rally's: the mode (its dropdown ends with
     "New mode…", which asks for a name) and the controller (every connected
@@ -467,10 +468,10 @@ Test commands run from the repo root in the dev shell (see Setup);
     the raw index from polling the controllers, out of combat only (10 s,
     Escape or combat cancels). Only buttons the game receives can be captured.
   - Data: `BoTwirlDB` = `{ modes = { names in the order made }, active = mode
-    or nil, layouts = { ["vendor/product"] = { name, defaults, changes = {
-    [mode] = { [raw] = binding } } } } }`. The older shapes (`profiles` and
-    `active` per controller, or `buttons`) are moved into modes when the
-    layout is read. A config that Twirl did not write (its name does not
+    or nil, layouts = { ["vendor/product"] = { name, vendorID, productID,
+    defaults, changes = { [mode] = { [raw] = binding } } } } }`. The older
+    shapes (`profiles` and `active` per controller, or `buttons`) are moved
+    into modes once, when the addon loads. A config that Twirl did not write (its name does not
     start with `Bo_Twirl`) is shown read-only and never changed or deleted;
     the generic config with an empty ID does not count.
   - Needs: Core.

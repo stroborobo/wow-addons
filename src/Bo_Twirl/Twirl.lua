@@ -33,9 +33,9 @@ local _, ns = ...
 
 local MARKER = "Bo_Twirl"
 local PREFIX = "|cff88ccffTwirl|r: "
-ns.MARKER = MARKER
 
 local function say(text) print(PREFIX .. text) end
+ns.say = say -- the window talks the same way
 
 local db = function()
     BoTwirlDB = type(BoTwirlDB) == "table" and BoTwirlDB or {}
@@ -58,15 +58,6 @@ local NAMES = {
     PADPADDLE1 = "Paddle 1", PADPADDLE2 = "Paddle 2", PADPADDLE3 = "Paddle 3", PADPADDLE4 = "Paddle 4",
     PADFORWARD = "Forward", PADBACK = "Back", PADSYSTEM = "System", PADSOCIAL = "Share",
 }
-
--- The game's own button picture (KEY_* globals, inline atlases) in front of
--- the name, when the client has one.
-function ns.bindingText(binding)
-    if type(binding) ~= "string" then return "?" end
-    local icon = _G["KEY_" .. binding]
-    local name = NAMES[binding] or binding
-    return (type(icon) == "string" and (icon .. " ") or "") .. name
-end
 
 -- The readable name alone, without the game's icon.
 function ns.bindingName(binding)
@@ -92,7 +83,6 @@ end
 -- Layouts
 
 local function keyOf(raw) return raw.vendorID .. "/" .. raw.productID end
-ns.keyOf = keyOf
 
 local DEFAULT = "Default"
 local MIGRATED = "Custom" -- where a layout from before profiles goes
@@ -115,13 +105,25 @@ local function findMode(name)
     end
 end
 
+-- The stored name of a mode, made if it is new.
 local function addMode(name)
-    if not findMode(name) then table.insert(db().modes, name) end
+    local stored = findMode(name)
+    if stored then return stored end
+    table.insert(db().modes, name)
+    return name
 end
 
--- Brings a stored layout into the current shape (idempotent). Older shapes:
--- `buttons` (one layout per controller), then `profiles` and `active` per
--- controller; their names become global modes.
+local function sortedKeys(t)
+    local keys = {}
+    for k in pairs(t) do keys[#keys + 1] = k end
+    table.sort(keys, function(a, b) return tostring(a):lower() < tostring(b):lower() end)
+    return keys
+end
+
+-- Brings a stored layout into the current shape. Older shapes: `buttons`
+-- (one layout per controller), then `profiles` and `active` per controller;
+-- their names become global modes. Names are stored once, whatever their
+-- case, and every lookup uses the stored name.
 local function normalise(layout)
     layout.defaults = type(layout.defaults) == "table" and layout.defaults or {}
     layout.changes = type(layout.changes) == "table" and layout.changes or {}
@@ -133,19 +135,27 @@ local function normalise(layout)
         layout.buttons = nil
     end
     if type(layout.profiles) == "table" then
-        for name, changes in pairs(layout.profiles) do
-            if layout.changes[name] == nil then layout.changes[name] = changes end
-            addMode(name)
+        for _, name in ipairs(sortedKeys(layout.profiles)) do
+            local stored = addMode(name)
+            if layout.changes[stored] == nil then layout.changes[stored] = layout.profiles[name] end
         end
-        if layout.active ~= nil and db().active == nil then db().active = layout.active end
+        if layout.active ~= nil and db().active == nil then db().active = findMode(layout.active) end
     end
     layout.profiles, layout.active, layout.seen = nil, nil, nil
-    -- every mode with changes is a mode, in a fixed order
-    local extra = {}
-    for name in pairs(layout.changes) do if not findMode(name) then extra[#extra + 1] = name end end
-    table.sort(extra, function(a, b) return a:lower() < b:lower() end)
-    for _, name in ipairs(extra) do addMode(name) end
-    return layout
+    -- every mode with changes is a mode, under its stored name
+    for _, name in ipairs(sortedKeys(layout.changes)) do
+        local stored = addMode(name)
+        if stored ~= name then
+            if layout.changes[stored] == nil then layout.changes[stored] = layout.changes[name] end
+            layout.changes[name] = nil
+        end
+    end
+end
+
+-- Once at load, in a fixed order, so the result does not depend on how the
+-- saved layouts happen to be listed.
+function ns.migrate()
+    for _, key in ipairs(sortedKeys(db().layouts)) do normalise(db().layouts[key]) end
 end
 
 -- The layout of a controller; made on request.
@@ -156,16 +166,10 @@ function ns.layout(key, make)
         layouts[key] = { vendorID = tonumber(vendor), productID = tonumber(product),
             name = names[key], defaults = {}, changes = {} }
     end
-    return layouts[key] and normalise(layouts[key])
-end
-
--- Every stored layout, in the current shape (so the modes are known).
-local function normaliseAll()
-    for _, layout in pairs(db().layouts) do normalise(layout) end
+    return layouts[key]
 end
 
 local function activeMode()
-    normaliseAll()
     local mode = db().active
     if mode ~= nil and not findMode(mode) then db().active = nil; return nil end
     return mode
@@ -334,6 +338,13 @@ function ns.activate(name)
     return true
 end
 
+-- Switches to the mode of this name if there is one, else makes it. Returns
+-- true, or nil and what is wrong with the name.
+function ns.useMode(name)
+    if findMode(tostring(name or "")) then return ns.activate(name) end
+    return ns.newMode(name)
+end
+
 -- Deletes a mode from every controller; if it was the active one everything
 -- goes back to Default.
 function ns.deleteMode(name)
@@ -360,8 +371,12 @@ function ns.setButton(key, rawIndex, binding)
     return ns.apply(key)
 end
 
--- Forget the changes of this controller, in every mode, and delete our config. A config that
--- is not ours stays, with the layouts.
+-- controllers whose reset waits for the end of combat: their layout goes
+-- once the delete has been written
+local resetting = {}
+
+-- Forget the changes of this controller, in every mode, and delete our
+-- config. A config that is not ours stays, with the layouts.
 function ns.reset(key)
     if ns.refreshForeign(key) then
         ns.status[key] = "a config of another origin is set for this controller: left alone"
@@ -370,10 +385,13 @@ function ns.reset(key)
     local layout = ns.layout(key)
     if layout then layout.changes = {} end
     local result = ns.apply(key)
-    -- queued: the layout stays, empty, until the delete has been written
-    if result ~= "queued" then
+    -- the layout goes only when our config is gone: queued or failed, it
+    -- stays (empty) so that the leftover config is still tracked
+    if result == "deleted" or result == "same" then
         db().layouts[key] = nil
         ns.pending[key] = nil
+    elseif result == "queued" then
+        resetting[key] = true
     end
     return result
 end
@@ -394,7 +412,7 @@ function ns.controllers()
         end
     end
     for key, stored in pairs(db().layouts) do
-        local layout = normalise(stored)
+        local layout = stored
         if not byKey[key] and hasChanges(layout) then
             list[#list + 1] = { key = key, name = layout.name or key, vendorID = layout.vendorID, productID = layout.productID, connected = false }
         end
@@ -437,7 +455,7 @@ local function mappedDown(mapped)
     return down
 end
 
--- The controller whose button went down last: { key, name, vendorID, productID, id, pressed }
+-- The controller whose button went down last: { key }
 ns.target = nil
 local previous = {} -- device id -> { [rawIndex] = true, ... [binding] = true }
 
@@ -463,7 +481,7 @@ function ns.poll()
             for _, n in ipairs(newRaw) do
                 local key = keyOf(raw)
                 local first = not ns.target or ns.target.key ~= key
-                ns.target = { key = key, id = id, name = plainName(raw.name), vendorID = raw.vendorID, productID = raw.productID, pressed = n }
+                ns.target = { key = key }
                 names[key] = plainName(raw.name)
                 local layout = ns.layout(key, true)
                 if not layout.name then layout.name = plainName(raw.name) end
@@ -490,15 +508,18 @@ end
 local function flush()
     for key in pairs(ns.pending) do
         ns.pending[key] = nil
-        ns.apply(key)
+        local result = ns.apply(key)
+        if resetting[key] and (result == "deleted" or result == "same") then
+            db().layouts[key] = nil
+            resetting[key] = nil
+        end
     end
 end
 
--- Puts our configs back where the client lost them.
+-- Puts our configs back where the client lost them, and takes a config away
+-- that the saved layouts say should not be there.
 local function ensureAll()
-    for key, layout in pairs(db().layouts) do
-        if next(buttonsOf(normalise(layout))) ~= nil then ns.apply(key, true) end
-    end
+    for key in pairs(db().layouts) do ns.apply(key, true) end
 end
 
 local events = CreateFrame("Frame")
@@ -507,7 +528,7 @@ events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:SetScript("OnEvent", function(_, event, arg)
     if event == "ADDON_LOADED" then
-        if arg == "Bo_Twirl" then db() end
+        if arg == "Bo_Twirl" then db(); ns.migrate() end
     elseif event == "PLAYER_LOGIN" then
         local ok, err = pcall(ensureAll)
         if not ok then say("could not put the layouts back: " .. tostring(err)) end
@@ -516,8 +537,6 @@ events:SetScript("OnEvent", function(_, event, arg)
         if not ok then say("could not write the layouts: " .. tostring(err)) end
     end
 end)
-
-ns.flush, ns.ensureAll = flush, ensureAll
 
 -- The capture frame hands over the binding its button event named.
 function ns.noteButton(binding) ns.event = { binding = binding, time = GetTime() } end
@@ -531,7 +550,7 @@ function ns.profileCommand(name)
     elseif activeMode() == wasActive then
         say("already in " .. (activeMode() or DEFAULT))
     else
-        say("mode " .. (activeMode() or DEFAULT))
+        say("mode " .. (activeMode() or DEFAULT) .. (InCombatLockdown() and " (written after combat)" or ""))
     end
     if ns.refresh then ns.refresh() end
 end

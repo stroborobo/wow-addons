@@ -3,9 +3,9 @@
 -- group finder's art) with Zap's flat rows. A mode is global (every
 -- controller is in the same one); the window shows one controller's changes
 -- in it:
---   - top band (the finder's role band): one wide card for the selected
---     controller: its name, whether it is connected, the mode and its
---     changes in it;
+--   - top band (the finder's role band): the selected controller's live
+--     state as text on the band: its name, whether it is connected, the mode
+--     and its changes in it;
 --   - under it, in the finder's inset: two of Blizzard's steppers side by
 --     side, as Rally's: the mode (its dropdown ends with "New mode...") and
 --     the controller (not there while only one is known); then a row with the
@@ -19,8 +19,9 @@
 --     frame enables the game's gamepad button events, so the press does not
 --     reach the game's bindings (as Blizzard's key binding capture does).
 --     The raw button comes from polling the controllers (ns.poll).
--- Frame, sounds, Escape and the cursor come from BoCore.panel. Every zone is
--- a button (one cursor stop each) in the same column centres on every row.
+-- Frame, sounds, Escape and the cursor come from BoCore.panel. Every zone
+-- that does something is a button (one cursor stop each) in the same column
+-- centres on every row; a change's input is a plain label.
 local _, ns = ...
 
 local WIDTH, HEIGHT = 400, 560
@@ -82,7 +83,7 @@ local GROUPS = {
     { "Menu buttons", { "PADFORWARD", "PADBACK", "PADSYSTEM", "PADSOCIAL" } },
 }
 
-local frame, scroll, content, capture, keys, art
+local frame, scroll, content, capture, art
 local modeStepper, controllerStepper, deleteButton, addButton, resetButton
 local card
 local pools, placed = {}, {}
@@ -97,7 +98,7 @@ local function current()
     for _, c in ipairs(controllers) do if c.key == selected then return c end end
 end
 
-local function say(text) print("|cff88ccffTwirl|r: " .. text) end
+local say = ns.say
 
 ------------------------------------------------------------------------
 -- Pieces
@@ -165,7 +166,7 @@ local function showBinding(g, binding)
 end
 
 -- A flat zone: optional arrow, picture or chip, text, optional check.
--- spec: text; binding (its picture) or chip (text) or atlas (a picture of
+-- spec: text; binding (its picture) or atlas (a picture of
 -- its own); arrow; rightAlign (picture and text at the right edge); active
 -- (gold bar, gold text, check); enabled; action.
 local function newCell(parent)
@@ -197,9 +198,8 @@ end
 local function fillCell(b, spec)
     local x = spec.arrow and 18 or 6
     b.arrow:SetShown(spec.arrow and true or false)
-    local picture = spec.binding or spec.chip or spec.atlas
-    if spec.chip then showChip(b.glyph, spec.chip)
-    elseif spec.binding then showBinding(b.glyph, spec.binding)
+    local picture = spec.binding or spec.atlas
+    if spec.binding then showBinding(b.glyph, spec.binding)
     elseif spec.atlas then showPicture(b.glyph, spec.atlas, 14)
     else b.glyph:Hide() end
     b.glyph:ClearAllPoints()
@@ -232,9 +232,9 @@ local function fillCell(b, spec)
     b:SetEnabled(spec.enabled ~= false)
 end
 
--- Blizzard's square icon button, as Zap's rows have (name: for tests only).
-local function newSquare(parent, name, atlas)
-    local x = CreateFrame("Button", name, parent, "SquareIconButtonTemplate")
+-- Blizzard's square icon button, as Zap's rows have.
+local function newSquare(parent, atlas)
+    local x = CreateFrame("Button", nil, parent, "SquareIconButtonTemplate")
     x:SetSize(X_SIZE, X_SIZE)
     x:SetAtlas(atlas)
     x.Icon:SetSize(14, 14)
@@ -561,6 +561,8 @@ function ns.refresh(force)
     if capture and capture.active and not force then return end
     controllers = ns.controllers()
     if not current() then
+        -- another controller: the output page was for the old one
+        view, editRaw = "main", nil
         selected = nil
         -- the controller pressed last, else the first connected one
         for _, c in ipairs(controllers) do
@@ -602,12 +604,6 @@ function ns.refresh(force)
         items = mainItems(c)
     end
     place(items)
-    keys:EnableKeyboard(view == "output")
-end
-
-local function goBack()
-    view, editRaw, message = "main", nil, nil
-    ns.refresh(true)
 end
 
 ------------------------------------------------------------------------
@@ -628,10 +624,10 @@ local function cancelCapture(text)
     message = text
     ns.refresh(true)
 end
-ns.cancelCapture = cancelCapture
 
--- spec: { mode = "new" }
-function startCapture(spec)
+-- Waits for a button press on any connected controller; it becomes the raw
+-- button of a new row.
+function startCapture()
     if InCombatLockdown() then
         message = "Not in combat."
         ns.refresh(true)
@@ -643,7 +639,10 @@ function startCapture(spec)
         return
     end
     message = nil
-    capture.active = spec
+    -- the press that opened the capture (a cursor click fires on button-down)
+    -- may still be in the last poll: look once before listening
+    ns.poll()
+    capture.active = true
     capture.deadline = GetTime() + CAPTURE_SECONDS
     capture.bar:SetValue(CAPTURE_SECONDS)
     capture.secs:SetText(CAPTURE_SECONDS .. " s")
@@ -721,10 +720,12 @@ end
 
 -- Makes the mode a popup asked for; "Add a button" on Default goes on to the capture.
 local function acceptMode(text, data)
-    local ok, err = ns.newMode(text)
+    -- the name asked for on the way to a capture may be a mode that exists: use it
+    local ok, err
+    if data and data.thenCapture then ok, err = ns.useMode(text) else ok, err = ns.newMode(text) end
     message = (not ok) and err or nil
     view = "main"
-    if ok and data and data.thenCapture then startCapture({ mode = "new" }) else ns.refresh(true) end
+    if ok and data and data.thenCapture then startCapture() else ns.refresh(true) end
 end
 
 StaticPopupDialogs["BOTWIRL_NEW_MODE"] = {
@@ -796,7 +797,7 @@ local function buildArt(f)
     line:SetAtlas("groupfinder-ScrollLine", true)
     line:SetPoint("LEFT", f, "TOPLEFT", 7, LINE_Y)
     line:SetPoint("RIGHT", f, "TOPRIGHT", -7, LINE_Y)
-    return { band = band, bg = insetBg, border = insetBorder, line = line }
+    return { line = line }
 end
 
 local function panelButton(name, template, text, width, point)
@@ -831,7 +832,7 @@ local function build(f)
         if ns.activeMode() == nil then
             StaticPopup_Show("BOTWIRL_NEW_MODE", nil, nil, { thenCapture = true })
         else
-            startCapture({ mode = "new" })
+            startCapture()
         end
     end)
     resetButton = panelButton("BoTwirlFrameReset", "UIPanelButtonGrayTemplate", "Reset controller", RESET_W,
@@ -847,18 +848,8 @@ local function build(f)
     pools.header = newPool(newHeader)
     pools.text = newPool(newText)
     pools.cell = newPool(function() return newCell(content) end)
-    pools.x = newPool(function() return newSquare(content, nil, "common-icon-redx") end)
+    pools.x = newPool(function() return newSquare(content, "common-icon-redx") end)
 
-    -- Escape leaves the output page without closing the window
-    keys = CreateFrame("Frame", nil, f)
-    keys:SetScript("OnKeyDown", function(self, key)
-        if key == "ESCAPE" and view == "output" then
-            self:SetPropagateKeyboardInput(false)
-            goBack()
-        else
-            self:SetPropagateKeyboardInput(true)
-        end
-    end)
     buildCapture()
 
     f:HookScript("OnShow", function(self)
@@ -870,7 +861,7 @@ local function build(f)
             if not ok then
                 self.ticker:Cancel()
                 self.ticker = nil
-                print("|cff88ccffTwirl|r: stopped watching the controllers: " .. tostring(err))
+                say("stopped watching the controllers: " .. tostring(err))
             end
         end)
     end)

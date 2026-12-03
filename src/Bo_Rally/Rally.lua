@@ -199,7 +199,6 @@ local function stepper(parent, col, y, defaultText, items, isSelected, select)
     return s
 end
 
-local updateStepper = BoCore.updateStepper
 
 -- A line with a check box in front; the whole line is the button.
 local function checkLine(parent, width, height)
@@ -417,7 +416,7 @@ refresh = function()
     local roles = rolesFromButtons()
     for _, b in pairs(frame.roles) do setRole(b, b.selected, b.available) end
     -- Category and play style are fixed once listed, as in Blizzard's finder.
-    for _, s in ipairs({ frame.category, frame.playstyle }) do updateStepper(s, not entry) end
+    for _, s in ipairs({ frame.category, frame.playstyle }) do BoCore.updateStepper(s, not entry) end
     setRole(frame.friendly, db.newPlayerFriendly, true)
     frame.myLevel.check:SetShown(not db.showAll)
     frame.selectAll.check:SetShown(allTicked(frame))
@@ -853,7 +852,7 @@ local function browserRefresh()
     if db.browse.pick == "custom" and not (custom and custom.category == db.browse.category) then
         db.browse.pick = "level"
     end
-    for _, s in ipairs({ b.category, b.playstyle, b.pick }) do updateStepper(s, true) end
+    for _, s in ipairs({ b.category, b.playstyle, b.pick }) do BoCore.updateStepper(s, true) end
 end
 
 -- Edit: the listing's tick list in place of the results; Search makes

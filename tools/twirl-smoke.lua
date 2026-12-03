@@ -64,7 +64,6 @@ local function fire(event, ...)
 end
 C_Timer = { After = function(_, fn) fn() end, NewTicker = function(_, fn) return { fn = fn, Cancel = function(self) self.cancelled = true end } end }
 BoStuffMenu = nil
-function BoCore_scrollListStub() end
 BoCore = {
     panel = function(spec)
         local h = {}
@@ -92,9 +91,6 @@ BoCore = {
     updateStepper = function(f, enabled) f:SetEnabled(enabled) end,
 }
 for _, font in ipairs({ "GameFontHighlightLarge", "GameFontHighlight", "GameFontNormal", "GameFontDisable" }) do _G[font] = {} end
-function PanelTemplates_SetNumTabs(f, n) f.numTabs = n end
-function PanelTemplates_SetTab(f, i) f.selectedTab = i end
-function PanelTemplates_TabResize() end
 ACCEPT, CANCEL = "Accept", "Cancel"
 StaticPopupDialogs = {}
 local popups = {}
@@ -137,7 +133,6 @@ C_GamePad = {
     DeleteConfig = function(id) calls[#calls + 1] = "DeleteConfig"; configs[cfgKey(id)] = nil end,
     ApplyConfigs = function() calls[#calls + 1] = "ApplyConfigs" end,
 }
-_G.KEY_PAD1 = "|A:Gamepad_Gen_1_64:24:24|a"
 
 local ns = {}
 for _, file in ipairs({ "Twirl.lua", "Window.lua" }) do assert(loadfile("src/Bo_Twirl/" .. file))("Bo_Twirl", ns) end
@@ -187,7 +182,7 @@ end
 
 -- learning: raw 0 pressed, nothing of ours: the default is what the mapped state says
 check("a press is reported by its 0-based raw index", press(0), 0)
-check("the target is the pressed controller, by vendor/product (not the combined device)", ns.target.key .. "|" .. ns.target.name, KEY .. "|Joy-Con (L)")
+check("the target is the pressed controller, by vendor/product (not the combined device)", ns.target.key, KEY)
 local layout = ns.layout(KEY)
 check("raw 0 (Lua key 1) default is PAD1 (binding Lua key 5)", layout.defaults[0], "PAD1")
 press(9)
@@ -217,7 +212,7 @@ check("rows: the changed button with its default", #ns.rows(KEY) .. ns.rows(KEY)
 -- the button now gives PAD2: that is not its default
 press(0)
 check("a changed button's press does not overwrite the default", layout.defaults[0], "PAD1")
-check("the device reports the config's name, Twirl shows the plain name", ns.target.name, "Joy-Con (L)")
+check("the device reports the config's name, Twirl shows the plain name", ns.controllers()[1].name, "Joy-Con (L)")
 -- an unlisted button keeps its default and is learned
 press(1)
 check("an unlisted raw index keeps its default", layout.defaults[1], "PAD2")
@@ -262,6 +257,12 @@ check("login: a config the client already has is not rewritten", #calls, 0)
 configs[KEY] = nil
 fire("PLAYER_LOGIN")
 check("login: a lost config is put back", table.concat(calls, ","), "SetConfig,ApplyConfigs")
+-- every saved layout is put back, not only the pressed one
+BoTwirlDB.layouts["1/9"] = { vendorID = 1, productID = 9, name = "Nine", defaults = {}, changes = { [ns.activeMode()] = { [0] = "PAD4" } } }
+configs[KEY], configs["1/9"], calls = nil, nil, {}
+fire("PLAYER_LOGIN")
+check("login: every layout is put back", tostring(configs[KEY] ~= nil) .. tostring(configs["1/9"] ~= nil), "truetrue")
+BoTwirlDB.layouts["1/9"], configs["1/9"] = nil, nil
 
 -- an error of the client is said, not raised
 local realSet = C_GamePad.SetConfig
@@ -272,7 +273,6 @@ check("a failing SetConfig is said in chat", saidIt("SetConfig failed"), true)
 C_GamePad.SetConfig = realSet
 ns.setButton(KEY, 3, "")
 
--- more of the client: another controller, to tell them apart
 -- modes
 check("a name is needed", select(2, ns.newMode("  ")), "Give the mode a name.")
 check("Default is taken", select(2, ns.newMode("default")), "Default is the plain controller.")
@@ -317,15 +317,20 @@ BoTwirlDB.layouts["1/2"] = nil
 local savedModes, savedActive = { unpack(BoTwirlDB.modes) }, BoTwirlDB.active
 BoTwirlDB.layouts["1/3"] = { vendorID = 1, productID = 3, name = "Old", seen = { [0] = true }, defaults = {}, buttons = { [4] = "PAD3" } }
 BoTwirlDB.layouts["1/4"] = { vendorID = 1, productID = 4, name = "Older", defaults = {}, profiles = { Raid = { [1] = "PAD2" }, Fishing = {} }, active = "Raid" }
+ns.migrate()
 local l3 = ns.layout("1/3")
 check("a layout from before profiles becomes the mode Custom", l3.changes.Custom[4] .. "|" .. table.concat(ns.modes(), ","), "PAD3|Custom,Fishing,Raid")
 local l4 = ns.layout("1/4")
 check("profiles per controller become changes per mode", l4.changes.Raid[1] .. tostring(l4.changes.Fishing ~= nil), "PAD2true")
 check("without the old fields", tostring(l3.buttons) .. tostring(l3.seen) .. tostring(l4.profiles) .. tostring(l4.active), "nilnilnilnil")
 check("the active mode stays", BoTwirlDB.active, savedActive)
-ns.layout("1/3"); ns.layout("1/4"); ns.controllers()
+ns.migrate(); ns.controllers()
 check("a second look changes nothing", table.concat(ns.modes(), ","), "Custom,Fishing,Raid")
-BoTwirlDB.layouts["1/3"], BoTwirlDB.layouts["1/4"], BoTwirlDB.modes = nil, nil, savedModes
+-- a case variant of a mode name is stored under the mode's own name
+BoTwirlDB.layouts["1/5"] = { vendorID = 1, productID = 5, name = "Five", defaults = {}, changes = { raid = { [1] = "PAD2" } } }
+ns.migrate()
+check("changes move under the stored name of the mode", BoTwirlDB.layouts["1/5"].changes.Raid[1] .. tostring(BoTwirlDB.layouts["1/5"].changes.raid), "PAD2nil")
+BoTwirlDB.layouts["1/3"], BoTwirlDB.layouts["1/4"], BoTwirlDB.layouts["1/5"], BoTwirlDB.modes = nil, nil, nil, savedModes
 -- a mode is deleted from every controller; the active one takes everything back to Default
 BoTwirlDB.layouts["1/2"] = { vendorID = 1, productID = 2, name = "Pro", defaults = {}, changes = { Fishing = { [4] = "PAD3" } } }
 check("a mode is deleted from every controller", tostring(ns.deleteMode("Fishing")) .. tostring(BoTwirlDB.layouts[KEY].changes.Fishing) .. tostring(BoTwirlDB.layouts["1/2"].changes.Fishing) .. table.concat(ns.modes(), ","), "truenilnilCustom")
@@ -352,6 +357,14 @@ check("and keeps the layout, empty, until it is written", tostring(ns.layout(KEY
 combat = false
 fire("PLAYER_REGEN_ENABLED")
 check("the queued reset deletes our config", table.concat(calls, ","), "DeleteConfig,ApplyConfigs")
+check("and then drops the layout", BoTwirlDB.layouts[KEY], nil)
+-- a reset that failed keeps the layout, so the leftover config stays tracked
+ns.setButton(KEY, 0, "PAD5")
+local realDelete = C_GamePad.DeleteConfig
+C_GamePad.DeleteConfig = function() error("refused") end
+check("a failed reset", ns.reset(KEY), "error")
+check("keeps the layout", BoTwirlDB.layouts[KEY] ~= nil, true)
+C_GamePad.DeleteConfig = realDelete
 
 -- the window
 ns.activate(nil)
@@ -444,7 +457,7 @@ calls = {}
 click("Default: Button 1")
 check("choosing the default deletes the config and the row", table.concat(calls, ",") .. #ns.rows(KEY), "DeleteConfig,ApplyConfigs0")
 
--- Back and Escape
+-- Back
 ns.activate("Custom")
 ns.refresh(true)
 press("BoTwirlFrameAdd")
@@ -453,11 +466,22 @@ cap.scripts.OnGamePadButtonDown(cap, "PAD1")
 held = 0
 W.ticker.fn(); held = nil; W.ticker.fn()
 check("the output page again", buttonWith("Back") ~= nil, true)
-local keysFrame
-for _, f in ipairs(frames) do if f.keyboard == true and f ~= cap then keysFrame = f end end
-check("the output page listens for Escape", keysFrame ~= nil, true)
-keysFrame.scripts.OnKeyDown(keysFrame, "ESCAPE")
-check("Escape goes back to the rows and keeps the window", buttonWith("Back") == nil and W.shown, true)
+click("Back")
+check("Back goes to the rows and keeps the window", buttonWith("Back") == nil and W.shown, true)
+-- the controller of the output page drops out: back to the rows
+press("BoTwirlFrameAdd")
+cap = capFrame()
+cap.scripts.OnGamePadButtonDown(cap, "PAD1")
+held = 0
+W.ticker.fn(); held = nil; W.ticker.fn()
+check("the output page, before its controller goes", buttonWith("Back") ~= nil, true)
+local allIds, savedLayout = C_GamePad.GetAllDeviceIDs, BoTwirlDB.layouts[KEY]
+C_GamePad.GetAllDeviceIDs = function() return { 5 } end
+BoTwirlDB.layouts[KEY] = nil
+ns.refresh(true)
+check("a controller that is gone: no output page", buttonWith("Back") == nil, true)
+C_GamePad.GetAllDeviceIDs, BoTwirlDB.layouts[KEY] = allIds, savedLayout
+ns.refresh(true)
 press("BoTwirlFrameAdd")
 cap = capFrame()
 cap.scripts.OnGamePadButtonDown(cap, "PAD1")
@@ -543,6 +567,34 @@ combat = false
 press("BoTwirlFrameAdd")
 W.scripts.OnHide(W)
 check("closing the window ends the capture and stops the polling", tostring(cap.shown) .. tostring(W.ticker), "falsenil")
+
+-- Add a button on Default with a mode that exists: activate it, then capture
+SlashCmdList.BOTWIRL("")
+ns.newMode("Fishing")
+ns.activate(nil)
+ns.refresh(true)
+press("BoTwirlFrameAdd")
+local box5 = { SetText = function(self, t) self.text = t end, HighlightText = function() end }
+StaticPopupDialogs.BOTWIRL_NEW_MODE.OnShow({ EditBox = box5 }, popups[#popups].data)
+StaticPopupDialogs.BOTWIRL_NEW_MODE.OnAccept({ EditBox = { GetText = function() return "fishing" end } }, popups[#popups].data)
+check("an existing mode is activated, not made twice", tostring(ns.activeMode()) .. #ns.modes() .. tostring(capFrame().shown), "Fishing" .. #ns.modes() .. "true")
+capFrame().scripts.OnKeyDown(capFrame(), "ESCAPE")
+
+-- a button held when the capture starts does not count
+held = 2
+press("BoTwirlFrameAdd")
+W.ticker.fn()
+check("the held button is not captured", buttonWith("Back") == nil, true)
+held = nil
+capFrame().scripts.OnKeyDown(capFrame(), "ESCAPE")
+
+-- /twirl profile in combat says when it is written
+combat = true
+said = {}
+SlashCmdList.BOTWIRL("profile Custom")
+check("the profile in combat is written after combat", saidIt("written after combat"), true)
+combat = false
+fire("PLAYER_REGEN_ENABLED")
 
 -- reset, with a question first
 SlashCmdList.BOTWIRL("")
