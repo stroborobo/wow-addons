@@ -38,6 +38,8 @@ local function widget(kind)
             if k == "SetPropagateKeyboardInput" then self.propagate = ... end
             if k == "SetValue" then self.value = ... end
             if k == "SetEnabled" then self.enabled = ... end
+            if k == "SetupMenu" then self.menuFn = ... end
+            if k == "SetDefaultText" then self.defaultText = ... end
             if k == "GetHeight" then return 300 end
             if k == "GetVerticalScroll" then return 0 end
             if k == "CreateFontString" or k == "CreateTexture" then return widget(k) end
@@ -49,6 +51,7 @@ function CreateFrame(kind, name, parent, template)
     local w = widget(kind)
     w.name, w.template = name, template
     if template == "SquareIconButtonTemplate" then w.Icon = widget("Icon") end
+    if template == "Metal2DropdownWithSteppersAndLabelTemplate" then w.Label = widget("Label"); w.Dropdown = widget("Dropdown") end
     if template == "ButtonFrameTemplate" then w.PortraitContainer = { portrait = widget("Texture") }; w.Inset = widget("Frame") end
     frames[#frames + 1] = w
     if name then _G[name] = w end
@@ -73,6 +76,15 @@ BoCore = {
     end,
     scrollList = function() return widget("Scroll"), widget("Content") end,
     clipRows = function() end,
+    stepper = function(parent, _, _, defaultText, items, isSelected, select)
+        local f = CreateFrame("Frame", nil, parent, "Metal2DropdownWithSteppersAndLabelTemplate")
+        f.Dropdown.defaultText = defaultText
+        f.Dropdown.menuFn = function(_, root)
+            for _, item in ipairs(items()) do root:CreateRadio(item.text, isSelected, select, item.value) end
+        end
+        return f
+    end,
+    updateStepper = function(f, enabled) f:SetEnabled(enabled) end,
 }
 for _, font in ipairs({ "GameFontHighlightLarge", "GameFontHighlight", "GameFontNormal", "GameFontDisable" }) do _G[font] = {} end
 function PanelTemplates_SetNumTabs(f, n) f.numTabs = n end
@@ -127,6 +139,29 @@ for _, file in ipairs({ "Twirl.lua", "Window.lua" }) do assert(loadfile("src/Bo_
 fire("ADDON_LOADED", "Bo_Twirl")
 check("saved variables made", type(BoTwirlDB.layouts), "table")
 check("menu entry with an icon", BoStuffMenu[1].text .. "|" .. tostring(BoStuffMenu[1].icon ~= nil), "Twirl: button layouts|true")
+
+-- the profile stepper's menu: the radios the dropdown would list
+local function stepperFrame()
+    for _, f in ipairs(frames) do
+        if f.template == "Metal2DropdownWithSteppersAndLabelTemplate" then return f end
+    end
+end
+local function stepperMenu()
+    local list = {}
+    local root = { CreateRadio = function(_, text, isSelected, select, value)
+        list[#list + 1] = { text = text, selected = isSelected(value), pick = function() select(value) end }
+    end }
+    stepperFrame().Dropdown.menuFn(nil, root)
+    return list
+end
+local function stepperNames()
+    local names, at = {}, nil
+    for i, r in ipairs(stepperMenu()) do names[i] = r.text; if r.selected then at = r.text end end
+    return table.concat(names, ",") .. "|" .. tostring(at)
+end
+local function stepperPick(text)
+    for _, r in ipairs(stepperMenu()) do if r.text == text then r.pick() end end
+end
 
 local function press(raw)
     held = raw
@@ -322,7 +357,7 @@ end
 local card1 = _G.BoTwirlFrameCard1
 check("a card for the connected controller", card1 ~= nil and card1.name.textValue, "Joy-Con (L)")
 check("a second card for the saved controller is not there yet", _G.BoTwirlFrameCard2, nil)
-check("on Default the stepper has nowhere to go", tostring(_G.BoTwirlFramePrev.enabled) .. tostring(_G.BoTwirlFrameNext.enabled) .. tostring(_G.BoTwirlFrameDelete.enabled), "falsefalsefalse")
+check("on Default the stepper offers Default only, and nothing can be deleted", stepperNames() .. tostring(_G.BoTwirlFrameDelete.enabled), "Default|Defaultfalse")
 check("no changed row yet: only the sections' rows", buttonWith("Button 1") == nil, true)
 check("no X without a change", #xButtons(), 0)
 
@@ -350,7 +385,7 @@ check("choosing applies at once, back to the rows", table.concat(calls, ","), "S
 check("the new row exists, with its input and output", buttonWith("Button 1") ~= nil and buttonWith("Left shoulder") ~= nil, true)
 check("Back is gone on the rows", buttonWith("Back"), nil)
 check("the plain controller got a profile of its own", ns.active(KEY), "Custom")
-check("the stepper shows the profile and can delete it", tostring(_G.BoTwirlFramePrev.enabled) .. tostring(_G.BoTwirlFrameDelete.enabled), "truetrue")
+check("the stepper lists Default and the profile, and can delete it", stepperNames() .. tostring(_G.BoTwirlFrameDelete.enabled), "Default,Custom|Customtrue")
 -- the right zone: output page; choosing the default removes the row
 click("Left shoulder")
 check("the output zone opens the output page", buttonWith("Back") ~= nil, true)
@@ -387,14 +422,12 @@ press("BoTwirlFrameNew")
 check("a new profile asks for its name", popups[#popups].name .. tostring(popups[#popups].data), "BOTWIRL_NEW_PROFILE" .. KEY)
 StaticPopupDialogs.BOTWIRL_NEW_PROFILE.OnAccept({ EditBox = { GetText = function() return "Raid" end } }, KEY)
 check("the name makes and activates the profile", ns.active(KEY), "Raid")
-check("the stepper can step back from the new profile", _G.BoTwirlFramePrev.enabled, true)
-press("BoTwirlFramePrev")
-check("a click on the left arrow steps to the profile before", ns.active(KEY), "Fishing")
-press("BoTwirlFrameNext")
-check("a click on the right arrow steps on", ns.active(KEY), "Raid")
-press("BoTwirlFrameNext")
-check("no step past the last profile", ns.active(KEY), "Raid")
-press("BoTwirlFramePrev")
+check("the menu lists Default and both profiles, the new one chosen", stepperNames(), "Default,Custom,Fishing,Raid|Raid")
+stepperPick("Fishing")
+check("choosing a profile in the menu activates it", ns.active(KEY), "Fishing")
+stepperPick("Raid")
+check("and another one", ns.active(KEY), "Raid")
+stepperPick("Fishing")
 -- X: ask first, then delete
 press("BoTwirlFrameDelete")
 check("the X asks first", popups[#popups].name .. popups[#popups].data.name, "BOTWIRL_DELETE_PROFILE" .. "Fishing")

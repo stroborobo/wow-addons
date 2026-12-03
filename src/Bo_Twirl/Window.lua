@@ -508,25 +508,31 @@ local function setCardsEnabled(enabled)
     for _, card in ipairs(cards) do card:SetEnabled(enabled) end
 end
 
+-- Blizzard's own stepper, as Rally's: the profile is Twirl's saved value,
+-- which no Blizzard code reads.
 local function newStepper()
-    local s = {}
-    s.prev = CreateFrame("Button", "BoTwirlFramePrev", frame, "SteppersDecrementButtonTemplate")
-    s.next = CreateFrame("Button", "BoTwirlFrameNext", frame, "SteppersIncrementButtonTemplate")
-    s.shown = CreateFrame("Frame", nil, frame) -- the value: not a button, no cursor stop
-    s.bg = s.shown:CreateTexture(nil, "BACKGROUND")
-    s.bg:SetAtlas("common-dropdown-c-button")
-    s.bg:SetAllPoints()
-    s.text = s.shown:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    s.text:SetPoint("CENTER")
-    local centre = STEP_Y - ROW_H / 2
-    s.prev:SetSize(26, 26)
-    s.prev:SetPoint("CENTER", frame, "TOPLEFT", MARGIN + 13, centre)
-    s.next:SetSize(26, 26)
-    s.shown:SetSize(STEP_W - 126, 28) -- 126: the four buttons and their gaps
-    s.shown:SetPoint("LEFT", s.prev, "RIGHT", 4, 0)
-    s.next:SetPoint("LEFT", s.shown, "RIGHT", 4, 0)
+    local s = BoCore.stepper(frame, STEP_W - 66, ROW_H, "Default", -- 66: "+", X and their gaps
+        function()
+            local c = current()
+            local items = { { text = "Default", value = "Default" } }
+            for _, name in ipairs(c and ns.profiles(c.key) or {}) do
+                items[#items + 1] = { text = name, value = name }
+            end
+            return items
+        end,
+        function(name)
+            local c = current()
+            return c ~= nil and name == (c.active or "Default")
+        end,
+        function(name)
+            local c = current()
+            if not c then return end
+            ns.activate(c.key, name ~= "Default" and name or nil)
+            ns.refresh(true)
+        end)
+    s:SetPoint("TOPLEFT", frame, "TOPLEFT", MARGIN, STEP_Y)
     newButton = newSquare(frame, "BoTwirlFrameNew", "common-button-list-plus")
-    newButton:SetPoint("LEFT", s.next, "RIGHT", 8, 0)
+    newButton:SetPoint("LEFT", s, "RIGHT", 8, 0)
     newButton:SetScript("OnClick", function()
         local c = current()
         if c then StaticPopup_Show("BOTWIRL_NEW_PROFILE", nil, nil, c.key) end
@@ -539,32 +545,13 @@ local function newStepper()
             StaticPopup_Show("BOTWIRL_DELETE_PROFILE", c.active, nil, { key = c.key, name = c.active })
         end
     end)
-    local function step(by)
-        return function()
-            local c = current()
-            if not c then return end
-            local names = ns.profiles(c.key)
-            local at = 0
-            for i, name in ipairs(names) do if name == c.active then at = i end end
-            local to = at + by
-            if to < 0 or to > #names then return end
-            ns.activate(c.key, to > 0 and names[to] or nil)
-            ns.refresh(true)
-        end
-    end
-    s.prev:SetScript("OnClick", step(-1))
-    s.next:SetScript("OnClick", step(1))
     return s
 end
 
 local function updateStepper(c)
     local locked = c == nil or c.foreign ~= nil
-    local names = c and ns.profiles(c.key) or {}
-    local at = 0
-    for i, name in ipairs(names) do if c and name == c.active then at = i end end
-    stepper.text:SetText(c and (c.active or "Default") or "")
-    stepper.prev:SetEnabled(not locked and at > 0)
-    stepper.next:SetEnabled(not locked and at < #names)
+    BoCore.updateStepper(stepper, not locked)
+    stepper.Dropdown:SetDefaultText(c and (c.active or "Default") or "")
     newButton:SetEnabled(not locked)
     deleteButton:SetEnabled(not locked and c.active ~= nil)
 end
@@ -572,7 +559,7 @@ end
 -- What of the form and the list shows: the main page without a capture.
 local function layoutPage()
     local main = view == "main" and not capture.active
-    local parts = { stepper.prev, stepper.next, stepper.shown, newButton, deleteButton, addButton, resetButton }
+    local parts = { stepper, newButton, deleteButton, addButton, resetButton }
     for _, part in ipairs(parts) do part:SetShown(main) end
     art.line:SetShown(view == "main")
     scroll:SetShown(not capture.active)

@@ -193,27 +193,13 @@ local function fakeCheck(owner, size)
     return box
 end
 
--- Blizzard's settings dropdown with arrows, without its label. items() gives { text, value } at open time.
 local function stepper(parent, col, y, defaultText, items, isSelected, select)
-    local s = CreateFrame("Frame", nil, parent, "Metal2DropdownWithSteppersAndLabelTemplate")
-    s.Label:Hide()
-    s:SetSize(PAIR_W, ROW_H)
+    local s = BoCore.stepper(parent, PAIR_W, ROW_H, defaultText, items, isSelected, select)
     s:SetPoint("TOPLEFT", colX(col), y)
-    -- Room for the arrow buttons (26 wide) and their offsets on both sides.
-    s.Dropdown:SetWidth(PAIR_W - 62)
-    s.Dropdown:SetDefaultText(defaultText)
-    s.Dropdown:SetupMenu(function(_, root)
-        for _, item in ipairs(items()) do
-            root:CreateRadio(item.text, isSelected, select, item.value)
-        end
-    end)
     return s
 end
 
-local function updateStepper(s, enabled)
-    s.Dropdown:GenerateMenu()
-    s:SetEnabled(enabled)
-end
+local updateStepper = BoCore.updateStepper
 
 -- A line with a check box in front; the whole line is the button.
 local function checkLine(parent, width, height)

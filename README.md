@@ -428,8 +428,8 @@ Test commands run from the repo root in the dev shell (see Setup);
     profile): its name and, small and grey, what it is set to ("Fishing · 3
     changes", "Default layout", "read-only", "not connected"); the selected
     card glows gold, one that is not connected is dimmed. Under the band: the
-    profile stepper (left arrow, the profile, right arrow; "Default" is the
-    first value) with "+" (new profile; asks for a name) and an X (delete the
+    profile stepper (Blizzard's own, as Rally's: arrows and a dropdown; "Default"
+    is the first value) with "+" (new profile; asks for a name) and an X (delete the
     profile; asks first; not for Default). Below it a row of two halves, the
     same widths as the stepper row: the grey "Reset controller" and the red
     "Add a button" (captures a button for a new row). On the selected card the
