@@ -349,10 +349,7 @@ local function buildTickList(list, categoryID, showAll, selected)
             local b = list.rowPool[usedRows]
             if not b then
                 b = checkLine(content, LIST_W, 22)
-                -- The profession list's gold bar behind a ticked row.
-                b.selectedTex = b:CreateTexture(nil, "BACKGROUND")
-                b.selectedTex:SetAtlas("Professions_Recipe_Active")
-                b.selectedTex:SetAllPoints()
+                b.selectedTex = BoCore.listHighlight(b, true)
                 b.level = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
                 b.level:SetPoint("RIGHT", -10, 0)
                 b:SetScript("OnClick", function(self)

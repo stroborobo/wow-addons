@@ -36,11 +36,6 @@ local LIST_TOP = PAD + CARD_H + 12
 local TILE, TILE_GAP, TRAY_PAD, EDGE = 40, 8, 10, 3
 local FOOT_H = TILE + 2 * TRAY_PAD
 local FLASH_TIME, FLOAT_TIME, FLOAT_RISE = 0.7, 1.4, 22
--- The hover of the professions window's recipe list (Blizzard_Professions-
--- RecipeList.xml: HighlightOverlay); the quest title highlight painted a
--- whole row yellow.
-local HOVER = "Professions_Recipe_Hover"
-local HOVER_ALPHA = 0.5
 local ROW_H, HEADER_H, ICON = 36, 24, 30
 local X_SIZE, X_GAP = 28, 10
 local ARM_TIME = 4 -- seconds a red row stays armed
@@ -158,8 +153,7 @@ local function createCard(f)
     local bg = c:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()
     bg:SetColorTexture(1, 1, 1, 0.06)
-    c:SetHighlightAtlas(HOVER, "BLEND") -- as there, not added
-    c:GetHighlightTexture():SetAlpha(HOVER_ALPHA)
+    BoCore.listHighlight(c)
     c.icon = itemIcon(c, CARD_ICON)
     c.icon:SetPoint("LEFT", 8, 0)
     -- Blizzard's proc glow, on a frame of its own: the action bars'
@@ -270,8 +264,7 @@ end
 local function newRow(content)
     local b = ns.newDisenchantButton(nil, content)
     b:SetHeight(ROW_H)
-    b:SetHighlightAtlas(HOVER, "BLEND") -- as there, not added
-    b:GetHighlightTexture():SetAlpha(HOVER_ALPHA)
+    BoCore.listHighlight(b)
     b.tint = b:CreateTexture(nil, "BACKGROUND")
     b.tint:SetAllPoints()
     b.icon = itemIcon(b, ICON)

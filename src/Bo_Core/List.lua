@@ -84,3 +84,20 @@ function BoCore.updateStepper(s, enabled)
     s.Dropdown:GenerateMenu()
     s:SetEnabled(enabled)
 end
+
+-- The profession list's look for a row button: the recipe hover (blended,
+-- not added, at half strength) and, with withSelectedBar, the gold bar of a
+-- chosen row behind the content, returned hidden for the caller to show.
+-- Only textures and the button's highlight are set, so it works on a secure
+-- button, but only outside combat (build time).
+function BoCore.listHighlight(button, withSelectedBar)
+    button:SetHighlightAtlas("Professions_Recipe_Hover", "BLEND")
+    local highlight = button:GetHighlightTexture()
+    if highlight then highlight:SetAlpha(0.5) end
+    if not withSelectedBar then return nil end
+    local bar = button:CreateTexture(nil, "BACKGROUND")
+    bar:SetAtlas("Professions_Recipe_Active")
+    bar:SetAllPoints()
+    bar:Hide()
+    return bar
+end

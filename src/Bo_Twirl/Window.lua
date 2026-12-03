@@ -47,7 +47,6 @@ local LIST_BOTTOM = RESET_Y + RESET_H + 8
 local LEFT_W, RIGHT_X, RIGHT_W = 140, 144, 162
 -- the output page: two columns
 local COL_W, COL_X2 = 164, 172
-local HOVER, HOVER_ALPHA = "Professions_Recipe_Hover", 0.5
 local POLL, LIST_EVERY = 0.05, 20 -- polls between two looks at the controller list
 local CAPTURE_SECONDS = 10
 local GOLD, GREY = "|cffffd100", "|cff888888"
@@ -172,12 +171,7 @@ end
 local function newCell(parent)
     local b = CreateFrame("Button", nil, parent)
     b:SetHeight(ROW_H)
-    b.bar = b:CreateTexture(nil, "BACKGROUND") -- the profession list's gold bar of the chosen row
-    b.bar:SetAtlas("Professions_Recipe_Active")
-    b.bar:SetAllPoints()
-    b:SetHighlightAtlas(HOVER, "BLEND") -- as the professions window's recipes
-    local hl = b:GetHighlightTexture()
-    if hl then hl:SetAlpha(HOVER_ALPHA) end
+    b.bar = BoCore.listHighlight(b, true)
     b.arrow = b:CreateTexture(nil, "ARTWORK")
     b.arrow:SetAtlas("common-icon-forwardarrow")
     b.arrow:SetSize(10, 10)
