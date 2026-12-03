@@ -79,6 +79,7 @@ BoCore = {
     stepper = function(parent, _, _, defaultText, items, isSelected, select)
         local f = CreateFrame("Frame", nil, parent, "Metal2DropdownWithSteppersAndLabelTemplate")
         f.Dropdown.defaultText = defaultText
+        f.Dropdown.SetSelectionTranslator = function() end
         f.Dropdown.menuFn = function(_, root)
             for _, item in ipairs(items()) do root:CreateRadio(item.text, isSelected, select, item.value) end
         end
@@ -141,22 +142,26 @@ check("saved variables made", type(BoTwirlDB.layouts), "table")
 check("menu entry with an icon", BoStuffMenu[1].text .. "|" .. tostring(BoStuffMenu[1].icon ~= nil), "Twirl: button layouts|true")
 
 -- the profile stepper's menu: the radios the dropdown would list
-local function stepperFrame()
+local function stepperFrame(n)
+    local seen = 0
     for _, f in ipairs(frames) do
-        if f.template == "Metal2DropdownWithSteppersAndLabelTemplate" then return f end
+        if f.template == "Metal2DropdownWithSteppersAndLabelTemplate" then
+            seen = seen + 1
+            if seen == (n or 2) then return f end
+        end
     end
 end
-local function stepperMenu()
+local function stepperMenu(n)
     local list = {}
     local root = { CreateRadio = function(_, text, isSelected, select, value)
         list[#list + 1] = { text = text, selected = isSelected(value), pick = function() select(value) end }
     end }
-    stepperFrame().Dropdown.menuFn(nil, root)
+    stepperFrame(n).Dropdown.menuFn(nil, root)
     return list
 end
-local function stepperNames()
+local function stepperNames(n)
     local names, at = {}, nil
-    for i, r in ipairs(stepperMenu()) do names[i] = r.text; if r.selected then at = r.text end end
+    for i, r in ipairs(stepperMenu(n)) do names[i] = r.text; if r.selected then at = r.text end end
     return table.concat(names, ",") .. "|" .. tostring(at)
 end
 local function stepperPick(text)
@@ -354,9 +359,10 @@ local function press(name)
     check("button " .. name .. " is there", b ~= nil, true)
     if b then b.scripts.OnClick(b) end
 end
-local card1 = _G.BoTwirlFrameCard1
-check("a card for the connected controller", card1 ~= nil and card1.name.textValue, "Joy-Con (L)")
-check("a second card for the saved controller is not there yet", _G.BoTwirlFrameCard2, nil)
+local card = _G.BoTwirlFrameCard
+check("the band's card names the connected controller", card ~= nil and card.name.textValue, "Joy-Con (L)")
+check("and says it is connected, on its default layout", card.note.textValue, "Connected · Default layout")
+check("the controller stepper lists it, chosen", stepperNames(1), "Joy-Con (L) · Default|Joy-Con (L) · Default")
 check("on Default the stepper offers Default only, and nothing can be deleted", stepperNames() .. tostring(_G.BoTwirlFrameDelete.enabled), "Default|Defaultfalse")
 check("no changed row yet: only the sections' rows", buttonWith("Button 1") == nil, true)
 check("no X without a change", #xButtons(), 0)
@@ -369,14 +375,13 @@ local cap = capFrame()
 check("the capture frame enables the game's gamepad button events", cap ~= nil, true)
 check("capture listens for Escape", cap.keyboard, true)
 check("capture is shown", cap.shown, true)
-check("the cards are inactive during the capture", card1.enabled, false)
+check("the steppers and buttons are hidden during the capture", _G.BoTwirlFrameNew.shown, false)
 cap.scripts.OnGamePadButtonDown(cap, "PAD1")
 held = 0
 W.ticker.fn()
 held = nil
 W.ticker.fn() -- released
 check("a press ends the capture and switches off the button events", tostring(cap.gamepad) .. tostring(cap.shown), "falsefalse")
-check("the cards are active again", card1.enabled, true)
 check("the capture's binding is the raw button's default", BoTwirlDB.layouts[KEY].defaults[0], "PAD1")
 check("the output page has a Back row and the Default row", buttonWith("Back") ~= nil and buttonWith("Default: Button 1") ~= nil, true)
 calls = {}
@@ -384,6 +389,7 @@ click("Left shoulder")
 check("choosing applies at once, back to the rows", table.concat(calls, ","), "SetConfig,ApplyConfigs")
 check("the new row exists, with its input and output", buttonWith("Button 1") ~= nil and buttonWith("Left shoulder") ~= nil, true)
 check("Back is gone on the rows", buttonWith("Back"), nil)
+check("the buttons are back on the rows", _G.BoTwirlFrameNew.shown, true)
 check("the plain controller got a profile of its own", ns.active(KEY), "Custom")
 check("the stepper lists Default and the profile, and can delete it", stepperNames() .. tostring(_G.BoTwirlFrameDelete.enabled), "Default,Custom|Customtrue")
 -- the right zone: output page; choosing the default removes the row

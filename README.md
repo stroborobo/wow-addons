@@ -424,24 +424,24 @@ Test commands run from the repo root in the dev shell (see Setup);
     "Twirl"), the Bo's stuff menu entry "Twirl: button layouts" or the ring
     entry "Twirl" in "Rings: System". The window is 400 wide and looks like
     Rally's: the group finder's role band, inset and divider, with Zap's flat
-    rows. In the band is a card per controller (connected, or with a saved
-    profile): its name and, small and grey, what it is set to ("Fishing · 3
-    changes", "Default layout", "read-only", "not connected"); the selected
-    card glows gold, one that is not connected is dimmed. Under the band: the
-    profile stepper (Blizzard's own, as Rally's: arrows and a dropdown; "Default"
-    is the first value) with "+" (new profile; asks for a name) and an X (delete the
-    profile; asks first; not for Default). Below it a row of two halves, the
-    same widths as the stepper row: the grey "Reset controller" and the red
-    "Add a button" (captures a button for a new row). On the selected card the
-    small text is white, on the others grey. The portrait is the wrench; the
-    client's controller icon `gamepad-radial-icon-controllermap-up` exists but
-    the simulator cannot draw it, so it is unverified there. The list has a header bar "Changes (3)" and a row per
+    rows. The band holds one wide card for the selected controller: its name,
+    then "Connected" or "Not connected", its profile and change count ("Fishing
+    · 3 changes"), or for a config another addon set "set by another addon:
+    read-only"; a controller that is not connected is dimmed. Under the band
+    are two of Blizzard's own steppers side by side, as Rally's: the
+    controller (every connected one and every one with a saved profile; the
+    list says each one's state, "Xbox Elite 2 · Fishing", "Pro Controller ·
+    not connected") and its profile ("Default" is the first value). Then a
+    row with the grey "New profile" (asks for a name) and "Delete profile"
+    (asks first; not for Default), and a row with the grey "Reset controller"
+    and the red "Add a button" (captures a button for a new row). The halves
+    of both rows are as wide as the steppers above. The list has a header bar "Changes (3)" and a row per
     changed button: the left zone is the input (the raw button, named by what
     the default gives for it) and re-records which button it is; the right
     zone, right-aligned after an arrow, is the binding it gives now (picture
     first, then the name, as on the left) and opens
     the output page; the X removes the change. The output page replaces the
-    form and the list (cards stay): "Back", then "<button> gives:", the
+    form and the list (the card stays): "Back", then "<button> gives:", the
     default as its own row ("Default: Paddle 1", with its picture), then every binding in two columns under header
     bars (D-pad, Face buttons, Shoulders and triggers, Sticks, Paddles, Menu
     buttons); the current one has the gold bar and a check; choosing applies at
@@ -449,7 +449,7 @@ Test commands run from the repo root in the dev shell (see Setup);
     picture where there is a clear one (face buttons, D-pad, shoulders,
     triggers, stick clicks, Menu, View, System); the others (buttons 5 and 6,
     paddles, Share, stick directions) get a small chip with short text. The
-    capture dialog covers the inset only (cards stay, but inactive). Its frame
+    capture dialog covers the inset only (the card stays). Its frame
     enables the game's gamepad button events, so the press does not reach the
     bindings; it takes the raw index from polling the controllers, out of
     combat only (10 s, Escape or combat cancels). Only buttons the game

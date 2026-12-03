@@ -1,12 +1,12 @@
 -- Twirl's window (/twirl, the key binding "Open or close Twirl" or the entry
 -- "Twirl: button layouts" in the Bo's stuff menu), in Rally's look (the
 -- group finder's art) with Zap's flat rows:
---   - top band (the finder's role band): one card per controller (connected,
---     or with a saved profile); the selected one glows gold, one that is not
---     connected is dimmed;
---   - under it, in the finder's inset: the profile stepper (< Fishing >)
---     with "+" (new profile) and an X (delete the profile); then a row with a
---     status text, the grey "Reset controller" and the red "Add a button";
+--   - top band (the finder's role band): one wide card for the selected
+--     controller: its name, whether it is connected, its profile and changes;
+--   - under it, in the finder's inset: two of Blizzard's steppers side by
+--     side, as Rally's (Controller, Profile); a row with the grey "New
+--     profile" and "Delete profile"; a row with the grey "Reset controller"
+--     and the red "Add a button";
 --   - the list: a header bar "Changes (3)", then one row per change: the
 --     input zone, an arrow, the output zone (right-aligned), an X;
 --   - the output page (the input's "gives" side) replaces the form and the
@@ -27,13 +27,14 @@ local GLYPH_W, GLYPH_H = 30, 22
 local X_SIZE = 26
 -- the finder's role band, and its inset below
 local BAND_BOTTOM, INSET_TOP = -127, -118
-local CARD_TOP, CARD_H, CARD_GAP, CARD_MAX_W = -64, 52, 8, 118
+local CARD_TOP, CARD_H = -64, 52
 local STEP_Y = INSET_TOP - 12 -- top of the stepper row
-local ACTION_Y = STEP_Y - ROW_H - 6 -- top of the row with the buttons
 local BUTTON_H = 28
-local ROW_GAP = 6 -- between the two halves of the action row, as the stepper row's buttons
-local STEP_W = LIST_W + 20 -- the stepper row from arrow to X; HALF_W: the action row's halves
+local ROW_GAP = 6 -- between the two halves of a row
+local STEP_W = LIST_W + 20 -- a row from edge to edge; HALF_W: its halves
 local HALF_W = math.floor((STEP_W - ROW_GAP) / 2)
+local PROFILE_Y = STEP_Y - ROW_H - 6 -- top of the row "New profile" / "Delete profile"
+local ACTION_Y = PROFILE_Y - BUTTON_H - ROW_GAP -- top of the row "Reset controller" / "Add a button"
 local LINE_Y = ACTION_Y - BUTTON_H - 8
 local LIST_TOP, OUTPUT_TOP = LINE_Y - 8, INSET_TOP - 14
 -- rows of the Changes list: input zone, output zone (with the arrow), X
@@ -77,8 +78,8 @@ local GROUPS = {
 }
 
 local frame, scroll, content, capture, keys, art
-local stepper, newButton, deleteButton, addButton, resetButton
-local cards = {}
+local controllerStepper, profileStepper, newButton, deleteButton, addButton, resetButton
+local card
 local pools, placed = {}, {}
 local selected                 -- key of the controller shown
 local view = "main"            -- "main" or "output"
@@ -438,80 +439,88 @@ local function outputItems(c)
     return items
 end
 
--- What a card says under the controller's name.
+-- What the card says under the controller's name.
 local function cardNote(c)
-    if not c.connected then return "not connected" end
-    if c.foreign then return "read-only" end
-    if c.active == nil then return "Default layout" end
-    return c.active .. " · " .. c.changes .. (c.changes == 1 and " change" or " changes")
+    if c.foreign then return (c.connected and "Connected" or "Not connected") .. " · set by another addon: read-only" end
+    local parts = { c.connected and "Connected" or "Not connected" }
+    if c.active == nil then
+        parts[2] = "Default layout"
+    else
+        parts[2] = c.active
+        parts[3] = c.changes .. (c.changes == 1 and " change" or " changes")
+    end
+    return table.concat(parts, " · ")
+end
+
+-- What the controller dropdown lists for a controller.
+local function controllerText(c)
+    if not c.connected then return GREY .. c.name .. " · not connected|r" end
+    if c.foreign then return c.name .. " · read-only" end
+    return c.name .. " · " .. (c.active or "Default")
 end
 
 ------------------------------------------------------------------------
--- Controller cards and the stepper
+-- The controller card and the steppers
 
-local function newCard(i)
-    local b = CreateFrame("Button", "BoTwirlFrameCard" .. i, frame, "BackdropTemplate")
-    b:SetID(i)
+-- The band's one card: the selected controller. Not a button: the choice is the stepper's.
+local function newCard()
+    local b = CreateFrame("Frame", "BoTwirlFrameCard", frame, "BackdropTemplate")
     b:SetBackdrop({
         bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
         edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
         tile = true, tileSize = 16, edgeSize = 14,
         insets = { left = 3, right = 3, top = 3, bottom = 3 },
     })
-    b.glow = b:CreateTexture(nil, "BORDER") -- the gold bar of a chosen row, lit behind the name
+    b:SetBackdropColor(0.05, 0.05, 0.05, 0.95)
+    b:SetBackdropBorderColor(1, 0.82, 0, 1)
+    b.glow = b:CreateTexture(nil, "BORDER") -- the gold bar of a chosen row
     b.glow:SetAtlas("Professions_Recipe_Active")
     b.glow:SetPoint("TOPLEFT", 3, -3)
     b.glow:SetPoint("BOTTOMRIGHT", -3, 3)
-    b:SetHighlightAtlas(HOVER, "BLEND")
-    local hl = b:GetHighlightTexture()
-    if hl then hl:SetAlpha(HOVER_ALPHA) end
-    b.name = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    b.name:SetPoint("TOPLEFT", 8, -10)
-    b.name:SetPoint("TOPRIGHT", -8, -10)
+    b.name = b:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    b.name:SetPoint("TOPLEFT", 12, -9)
+    b.name:SetPoint("TOPRIGHT", -12, -9)
     b.name:SetWordWrap(false)
-    b.note = b:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    b.note:SetPoint("BOTTOMLEFT", 8, 9)
-    b.note:SetPoint("BOTTOMRIGHT", -8, 9)
+    b.note = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    b.note:SetPoint("BOTTOMLEFT", 12, 9)
+    b.note:SetPoint("BOTTOMRIGHT", -12, 9)
     b.note:SetWordWrap(false)
-    b:SetScript("OnClick", function(self)
-        if capture.active then return end
-        selected, view, editRaw, message = self.key, "main", nil, nil
-        ns.refresh(true)
-    end)
+    b:SetSize(WIDTH - 2 * MARGIN, CARD_H)
+    b:SetPoint("TOPLEFT", frame, "TOPLEFT", MARGIN, CARD_TOP)
     return b
 end
 
-local function layoutCards()
-    local n = #controllers
-    local w = math.min(CARD_MAX_W, math.floor((WIDTH - 2 * MARGIN + CARD_GAP - n * CARD_GAP) / math.max(n, 1)))
-    local left = (WIDTH - (n * w + (n - 1) * CARD_GAP)) / 2
-    for i, entry in ipairs(controllers) do
-        local card = cards[i] or newCard(i)
-        cards[i] = card
-        card.key = entry.key
-        card:ClearAllPoints()
-        card:SetSize(w, CARD_H)
-        card:SetPoint("TOPLEFT", frame, "TOPLEFT", left + (i - 1) * (w + CARD_GAP), CARD_TOP)
-        local chosen = entry.key == selected
-        card.name:SetText(entry.name)
-        card.note:SetText((chosen and "|cffffffff" or GREY) .. cardNote(entry) .. "|r")
-        card.glow:SetShown(chosen)
-        card:SetBackdropColor(0.05, 0.05, 0.05, chosen and 0.95 or 0.8)
-        if chosen then card:SetBackdropBorderColor(1, 0.82, 0, 1) else card:SetBackdropBorderColor(0.5, 0.5, 0.5, 1) end
-        card:SetAlpha(entry.connected and 1 or 0.55)
-        card:Show()
-    end
-    for i = n + 1, #cards do cards[i]:Hide() end
+local function layoutCard()
+    local c = current()
+    card = card or newCard()
+    card.name:SetText(c and c.name or "No controller")
+    card.note:SetText(c and cardNote(c) or "Connect a controller")
+    card:SetAlpha(c and c.connected and 1 or 0.55)
 end
 
-local function setCardsEnabled(enabled)
-    for _, card in ipairs(cards) do card:SetEnabled(enabled) end
-end
-
--- Blizzard's own stepper, as Rally's: the profile is Twirl's saved value,
--- which no Blizzard code reads.
-local function newStepper()
-    local s = BoCore.stepper(frame, STEP_W - 66, ROW_H, "Default", -- 66: "+", X and their gaps
+-- Blizzard's own steppers, as Rally's: the controller and the profile are
+-- Twirl's own choice, which no Blizzard code reads.
+local function newSteppers()
+    controllerStepper = BoCore.stepper(frame, HALF_W, ROW_H, "Controller",
+        function()
+            local items = {}
+            for _, c in ipairs(controllers) do items[#items + 1] = { text = controllerText(c), value = c.key } end
+            return items
+        end,
+        function(key) return key == selected end,
+        function(key)
+            selected, view, editRaw, message = key, "main", nil, nil
+            ns.refresh(true)
+        end)
+    controllerStepper:SetPoint("TOPLEFT", frame, "TOPLEFT", MARGIN, STEP_Y)
+    -- the list says each controller's state; the closed dropdown only its name
+    controllerStepper.Dropdown:SetSelectionTranslator(function(selection)
+        for _, c in ipairs(controllers) do
+            if c.key == selection.data then return c.name end
+        end
+        return ""
+    end)
+    profileStepper = BoCore.stepper(frame, HALF_W, ROW_H, "Profile",
         function()
             local c = current()
             local items = { { text = "Default", value = "Default" } }
@@ -530,28 +539,15 @@ local function newStepper()
             ns.activate(c.key, name ~= "Default" and name or nil)
             ns.refresh(true)
         end)
-    s:SetPoint("TOPLEFT", frame, "TOPLEFT", MARGIN, STEP_Y)
-    newButton = newSquare(frame, "BoTwirlFrameNew", "common-button-list-plus")
-    newButton:SetPoint("LEFT", s, "RIGHT", 8, 0)
-    newButton:SetScript("OnClick", function()
-        local c = current()
-        if c then StaticPopup_Show("BOTWIRL_NEW_PROFILE", nil, nil, c.key) end
-    end)
-    deleteButton = newSquare(frame, "BoTwirlFrameDelete", "common-icon-redx")
-    deleteButton:SetPoint("LEFT", newButton, "RIGHT", 6, 0)
-    deleteButton:SetScript("OnClick", function()
-        local c = current()
-        if c and c.active then
-            StaticPopup_Show("BOTWIRL_DELETE_PROFILE", c.active, nil, { key = c.key, name = c.active })
-        end
-    end)
-    return s
+    profileStepper:SetPoint("LEFT", controllerStepper, "RIGHT", ROW_GAP, 0)
 end
 
-local function updateStepper(c)
+local function updateSteppers(c)
     local locked = c == nil or c.foreign ~= nil
-    BoCore.updateStepper(stepper, not locked)
-    stepper.Dropdown:SetDefaultText(c and (c.active or "Default") or "")
+    BoCore.updateStepper(controllerStepper, #controllers > 0)
+    controllerStepper.Dropdown:SetDefaultText(c and c.name or "")
+    BoCore.updateStepper(profileStepper, not locked)
+    profileStepper.Dropdown:SetDefaultText(c and (c.active or "Default") or "")
     newButton:SetEnabled(not locked)
     deleteButton:SetEnabled(not locked and c.active ~= nil)
 end
@@ -559,7 +555,7 @@ end
 -- What of the form and the list shows: the main page without a capture.
 local function layoutPage()
     local main = view == "main" and not capture.active
-    local parts = { stepper, newButton, deleteButton, addButton, resetButton }
+    local parts = { controllerStepper, profileStepper, newButton, deleteButton, addButton, resetButton }
     for _, part in ipairs(parts) do part:SetShown(main) end
     art.line:SetShown(view == "main")
     scroll:SetShown(not capture.active)
@@ -599,8 +595,8 @@ function ns.refresh(force)
     if signature == lastSignature and not force then return end
     lastSignature = signature
 
-    layoutCards()
-    updateStepper(c)
+    layoutCard()
+    updateSteppers(c)
     local locked = c == nil or c.foreign ~= nil
     addButton:SetEnabled(c ~= nil and c.connected and not locked)
     resetButton:SetEnabled(c ~= nil and not locked and (c.active ~= nil or #ns.profiles(c.key) > 0))
@@ -632,7 +628,6 @@ local function endCapture()
     capture:EnableKeyboard(false)
     capture:Hide()
     capture:UnregisterEvent("PLAYER_REGEN_DISABLED")
-    setCardsEnabled(true)
     layoutPage()
 end
 
@@ -663,8 +658,6 @@ function startCapture(spec)
     capture.secs:SetText(CAPTURE_SECONDS .. " s")
     capture:EnableKeyboard(true)
     capture:RegisterEvent("PLAYER_REGEN_DISABLED")
-    -- the page goes while the dialog waits: no cursor stop under it
-    setCardsEnabled(false)
     layoutPage()
     capture:Show()
 end
@@ -836,8 +829,21 @@ local function build(f)
         if f.SetPortraitToAsset then f:SetPortraitToAsset("Interface\\Icons\\INV_Misc_Wrench_01") end
     end
 
-    stepper = newStepper()
-    -- the two halves of the stepper row's width, with its gap
+    newSteppers()
+    newButton = panelButton("BoTwirlFrameNew", "UIPanelButtonGrayTemplate", "New profile", HALF_W,
+        { "TOPLEFT", f, "TOPLEFT", MARGIN, PROFILE_Y })
+    newButton:SetScript("OnClick", function()
+        local c = current()
+        if c then StaticPopup_Show("BOTWIRL_NEW_PROFILE", nil, nil, c.key) end
+    end)
+    deleteButton = panelButton("BoTwirlFrameDelete", "UIPanelButtonGrayTemplate", "Delete profile", HALF_W,
+        { "LEFT", newButton, "RIGHT", ROW_GAP, 0 })
+    deleteButton:SetScript("OnClick", function()
+        local c = current()
+        if c and c.active then
+            StaticPopup_Show("BOTWIRL_DELETE_PROFILE", c.active, nil, { key = c.key, name = c.active })
+        end
+    end)
     resetButton = panelButton("BoTwirlFrameReset", "UIPanelButtonGrayTemplate", "Reset controller", HALF_W,
         { "TOPLEFT", f, "TOPLEFT", MARGIN, ACTION_Y })
     addButton = panelButton("BoTwirlFrameAdd", "UIPanelButtonTemplate", "Add a button", HALF_W,
