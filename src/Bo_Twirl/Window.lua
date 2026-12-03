@@ -193,6 +193,8 @@ end
 -- Brings the window up to date; does nothing when nothing changed.
 function ns.refresh(force)
     if not frame then return end
+    -- the capture dialog covers the page; nothing changes under it
+    if capture and capture.active and not force then return end
     controllers = ns.controllers()
     if not current() then
         selected = nil
@@ -273,6 +275,8 @@ local function endCapture()
     capture:EnableKeyboard(false)
     capture:Hide()
     capture:UnregisterEvent("PLAYER_REGEN_DISABLED")
+    scroll:Show()
+    notice:Show()
 end
 
 local function cancelCapture(text)
@@ -302,6 +306,11 @@ function startCapture(spec)
     capture.secs:SetText(CAPTURE_SECONDS .. " s")
     capture:EnableKeyboard(true)
     capture:RegisterEvent("PLAYER_REGEN_DISABLED")
+    -- the page goes while the dialog waits: no cursor stop under it
+    scroll:Hide()
+    notice:Hide()
+    resetButton:Hide()
+    backButton:Hide()
     capture:Show()
 end
 
@@ -417,11 +426,7 @@ end
 
 local function build(f)
     frame = f
-    -- a gamepad on the portrait; the wrench stays where the client lacks the atlas
-    local portrait = f.GetPortrait and f:GetPortrait()
-    if not (portrait and pcall(portrait.SetAtlas, portrait, "Gamepad-Xbox1-XBlogo-Normal")) then
-        if f.SetPortraitToAsset then f:SetPortraitToAsset("Interface\\Icons\\INV_Misc_Wrench_01") end
-    end
+    if f.SetPortraitToAsset then f:SetPortraitToAsset("Interface\\Icons\\INV_Misc_Wrench_01") end
     local inset = f.Inset or f
 
     -- top band: the empty title area under the title text
