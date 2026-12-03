@@ -51,22 +51,32 @@ function BoCore.clipRows(scroll)
 end
 
 -- Blizzard's settings dropdown with arrows, without its label; the caller
--- places it. items() gives { text, value } at open time; isSelected(value)
--- and select(value) are the radio callbacks. The arrows step through the
--- items and grey out at the ends by themselves.
+-- places it. items() gives { text, value } radios at open time, or
+-- { text, action } for a button entry (not a stop of the arrows);
+-- isSelected(value) and select(value) are the radio callbacks. The arrows
+-- step through the radios and grey out at the ends by themselves.
 function BoCore.stepper(parent, width, height, defaultText, items, isSelected, select)
     local s = CreateFrame("Frame", nil, parent, "Metal2DropdownWithSteppersAndLabelTemplate")
     s.Label:Hide()
-    s:SetSize(width, height)
-    -- Room for the arrow buttons (26 wide) and their offsets on both sides.
-    s.Dropdown:SetWidth(width - 62)
+    s:SetHeight(height)
+    BoCore.stepperWidth(s, width)
     s.Dropdown:SetDefaultText(defaultText)
     s.Dropdown:SetupMenu(function(_, root)
         for _, item in ipairs(items()) do
-            root:CreateRadio(item.text, isSelected, select, item.value)
+            if item.action then
+                root:CreateButton(item.text, item.action)
+            else
+                root:CreateRadio(item.text, isSelected, select, item.value)
+            end
         end
     end)
     return s
+end
+
+-- Room for the arrow buttons (26 wide) and their offsets on both sides.
+function BoCore.stepperWidth(s, width)
+    s:SetWidth(width)
+    s.Dropdown:SetWidth(width - 62)
 end
 
 -- Rebuilds the menu (so the arrows know the selection) and sets the enabled state.

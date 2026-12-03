@@ -1,14 +1,18 @@
 -- Twirl's window (/twirl, the key binding "Open or close Twirl" or the entry
 -- "Twirl: button layouts" in the Bo's stuff menu), in Rally's look (the
--- group finder's art) with Zap's flat rows:
+-- group finder's art) with Zap's flat rows. A mode is global (every
+-- controller is in the same one); the window shows one controller's changes
+-- in it:
 --   - top band (the finder's role band): one wide card for the selected
---     controller: its name, whether it is connected, its profile and changes;
+--     controller: its name, whether it is connected, the mode and its
+--     changes in it;
 --   - under it, in the finder's inset: two of Blizzard's steppers side by
---     side, as Rally's (Controller, Profile); a row with the grey "New
---     profile" and "Delete profile"; a row with the grey "Reset controller"
---     and the red "Add a button";
+--     side, as Rally's: the mode (its dropdown ends with "New mode...") and
+--     the controller (not there while only one is known); then a row with the
+--     grey "Delete mode" and the red "Add a button";
 --   - the list: a header bar "Changes (3)", then one row per change: the
---     input zone, an arrow, the output zone (right-aligned), an X;
+--     input (a plain label), an arrow, the output zone (right-aligned), an X;
+--     under the list the small grey "Reset controller";
 --   - the output page (the input's "gives" side) replaces the form and the
 --     list: Back, then every binding under a header bar, two columns;
 --   - the capture dialog covers the inset and waits for a button press. Its
@@ -33,10 +37,11 @@ local BUTTON_H = 28
 local ROW_GAP = 6 -- between the two halves of a row
 local STEP_W = LIST_W + 20 -- a row from edge to edge; HALF_W: its halves
 local HALF_W = math.floor((STEP_W - ROW_GAP) / 2)
-local PROFILE_Y = STEP_Y - ROW_H - 6 -- top of the row "New profile" / "Delete profile"
-local ACTION_Y = PROFILE_Y - BUTTON_H - ROW_GAP -- top of the row "Reset controller" / "Add a button"
+local ACTION_Y = STEP_Y - ROW_H - 6 -- top of the row "Delete mode" / "Add a button"
 local LINE_Y = ACTION_Y - BUTTON_H - 8
 local LIST_TOP, OUTPUT_TOP = LINE_Y - 8, INSET_TOP - 14
+local RESET_W, RESET_H = 130, 24 -- the small button under the list
+local LIST_BOTTOM = 12 + RESET_H + 8
 -- rows of the Changes list: input zone, output zone (with the arrow), X
 local LEFT_W, RIGHT_X, RIGHT_W = 140, 144, 162
 -- the output page: two columns
@@ -78,7 +83,7 @@ local GROUPS = {
 }
 
 local frame, scroll, content, capture, keys, art
-local controllerStepper, profileStepper, newButton, deleteButton, addButton, resetButton
+local modeStepper, controllerStepper, deleteButton, addButton, resetButton
 local card
 local pools, placed = {}, {}
 local selected                 -- key of the controller shown
@@ -264,7 +269,7 @@ end
 local function newText()
     local t = CreateFrame("Frame", nil, content)
     t.glyph = newGlyph(t)
-    t.glyph:SetPoint("LEFT", 2, 0)
+    t.glyph:SetPoint("LEFT", 6, 0)
     t.label = t:CreateFontString(nil, "OVERLAY", "GameFontDisable")
     t.label:SetJustifyV("MIDDLE")
     return t
@@ -302,6 +307,29 @@ local function place(items)
         fillCell(b, spec)
         add(b, x, ROW_H, w)
     end
+    -- a line of text, with a picture in front when it has one, at x, y
+    local function placeText(item, x, w)
+        local t = pools.text:take()
+        local h = item.h or 24
+        t:SetHeight(h)
+        t.label:SetFontObject(item.font or GameFontDisable)
+        t.label:SetJustifyH("LEFT") -- the font object resets it
+        t.label:SetWordWrap(not item.nowrap)
+        t.label:ClearAllPoints()
+        if item.binding or item.chip then
+            if item.chip then showChip(t.glyph, item.chip) else showBinding(t.glyph, item.binding) end
+            t.label:SetPoint("LEFT", t.glyph, "RIGHT", 4, 0)
+            t.label:SetPoint("RIGHT", t, "RIGHT", -4, 0)
+        else
+            t.glyph:Hide()
+            t.label:SetPoint("TOPLEFT", t, "TOPLEFT", 4, 0)
+            t.label:SetWidth(w - 8) -- a width of its own, so the text wraps
+        end
+        t.label:SetHeight(h)
+        -- explicit colour: a reused label must not keep the last one
+        t.label:SetText(item.color and (item.color .. item.text .. "|r") or item.text)
+        add(t, x, h, w)
+    end
     for _, item in ipairs(items) do
         if item.kind == "header" then
             local h = pools.header:take()
@@ -309,32 +337,16 @@ local function place(items)
             add(h, 0, HEADER_H, LIST_W)
             y = y + HEADER_H + 4
         elseif item.kind == "text" then
-            local t = pools.text:take()
-            local h = item.h or 24
-            t:SetHeight(h)
-            t.label:SetFontObject(item.font or GameFontDisable)
-            t.label:SetJustifyH("LEFT") -- the font object resets it
-            t.label:SetWordWrap(true)
-            t.label:ClearAllPoints()
-            if item.binding or item.chip then
-                if item.chip then showChip(t.glyph, item.chip) else showBinding(t.glyph, item.binding) end
-                t.label:SetPoint("LEFT", t.glyph, "RIGHT", 4, 0)
-                t.label:SetPoint("RIGHT", t, "RIGHT", -4, 0)
-            else
-                t.glyph:Hide()
-                t.label:SetPoint("TOPLEFT", t, "TOPLEFT", 4, 0)
-                t.label:SetWidth(LIST_W - 8) -- a width of its own, so the text wraps
-            end
-            t.label:SetHeight(h)
-            t.label:SetText(item.text)
-            add(t, 0, h, LIST_W)
-            y = y + h
+            placeText(item, 0, LIST_W)
+            y = y + (item.h or 24)
         elseif item.kind == "row" then
             cell(item, 0, item.remove and (LIST_W - X_SIZE - 4) or LIST_W)
             if item.remove then addX(item.remove) end
             y = y + ROW_H
         elseif item.kind == "pair" then
-            cell(item.left, 0, LEFT_W)
+            local left = item.left
+            placeText({ text = left.text, binding = left.binding, chip = left.chip, h = ROW_H, nowrap = true,
+                font = GameFontHighlight, color = left.enabled == false and GREY or "|cffffffff" }, 0, LEFT_W)
             item.right.arrow = true
             item.right.rightAlign = true
             cell(item.right, RIGHT_X, RIGHT_W)
@@ -380,7 +392,6 @@ local function mainItems(c)
                 text = r.default and ns.bindingName(r.default) or ("Raw " .. r.rawIndex),
                 binding = r.default, chip = (not r.default) and tostring(r.rawIndex) or nil,
                 enabled = c.connected and not locked,
-                action = function() startCapture({ mode = "move", raw = r.rawIndex }) end,
             },
             right = {
                 text = ns.bindingName(r.target), binding = r.target, enabled = not locked,
@@ -441,22 +452,17 @@ end
 
 -- What the card says under the controller's name.
 local function cardNote(c)
-    if c.foreign then return (c.connected and "Connected" or "Not connected") .. " · set by another addon: read-only" end
-    local parts = { c.connected and "Connected" or "Not connected" }
-    if c.active == nil then
-        parts[2] = "Default layout"
-    else
-        parts[2] = c.active
-        parts[3] = c.changes .. (c.changes == 1 and " change" or " changes")
-    end
-    return table.concat(parts, " · ")
+    local state = c.connected and "Connected" or "Not connected"
+    if c.foreign then return state .. " · Set by another addon: read-only" end
+    local mode = ns.activeMode()
+    if mode == nil then return state .. " · Default" end
+    return state .. " · " .. mode .. " · " .. c.changes .. (c.changes == 1 and " change" or " changes")
 end
 
--- What the controller dropdown lists for a controller.
+-- A controller's name in the stepper: "(not connected)" in grey where it applies.
 local function controllerText(c)
-    if not c.connected then return GREY .. c.name .. " · not connected|r" end
-    if c.foreign then return c.name .. " · read-only" end
-    return c.name .. " · " .. (c.active or "Default")
+    if c.connected then return c.name end
+    return GREY .. c.name .. " (not connected)|r"
 end
 
 ------------------------------------------------------------------------
@@ -498,9 +504,22 @@ local function layoutCard()
     card:SetAlpha(c and c.connected and 1 or 0.55)
 end
 
--- Blizzard's own steppers, as Rally's: the controller and the profile are
+-- Blizzard's own steppers, as Rally's: the mode and the controller are
 -- Twirl's own choice, which no Blizzard code reads.
 local function newSteppers()
+    modeStepper = BoCore.stepper(frame, HALF_W, ROW_H, "Mode",
+        function()
+            local items = { { text = "Default", value = "Default" } }
+            for _, name in ipairs(ns.modes()) do items[#items + 1] = { text = name, value = name } end
+            items[#items + 1] = { text = "New mode…", action = function() StaticPopup_Show("BOTWIRL_NEW_MODE") end }
+            return items
+        end,
+        function(name) return name == (ns.activeMode() or "Default") end,
+        function(name)
+            ns.activate(name ~= "Default" and name or nil)
+            ns.refresh(true)
+        end)
+    modeStepper:SetPoint("TOPLEFT", frame, "TOPLEFT", MARGIN, STEP_Y)
     controllerStepper = BoCore.stepper(frame, HALF_W, ROW_H, "Controller",
         function()
             local items = {}
@@ -512,56 +531,37 @@ local function newSteppers()
             selected, view, editRaw, message = key, "main", nil, nil
             ns.refresh(true)
         end)
-    controllerStepper:SetPoint("TOPLEFT", frame, "TOPLEFT", MARGIN, STEP_Y)
-    -- the list says each controller's state; the closed dropdown only its name
+    controllerStepper:SetPoint("LEFT", modeStepper, "RIGHT", ROW_GAP, 0)
+    -- the list says "(not connected)"; the closed dropdown has room for the name, grey, only
     controllerStepper.Dropdown:SetSelectionTranslator(function(selection)
         for _, c in ipairs(controllers) do
-            if c.key == selection.data then return c.name end
+            if c.key == selection.data then return c.connected and c.name or (GREY .. c.name .. "|r") end
         end
         return ""
     end)
-    profileStepper = BoCore.stepper(frame, HALF_W, ROW_H, "Profile",
-        function()
-            local c = current()
-            local items = { { text = "Default", value = "Default" } }
-            for _, name in ipairs(c and ns.profiles(c.key) or {}) do
-                items[#items + 1] = { text = name, value = name }
-            end
-            return items
-        end,
-        function(name)
-            local c = current()
-            return c ~= nil and name == (c.active or "Default")
-        end,
-        function(name)
-            local c = current()
-            if not c then return end
-            ns.activate(c.key, name ~= "Default" and name or nil)
-            ns.refresh(true)
-        end)
-    profileStepper:SetPoint("LEFT", controllerStepper, "RIGHT", ROW_GAP, 0)
 end
 
 local function updateSteppers(c)
-    local locked = c == nil or c.foreign ~= nil
-    BoCore.updateStepper(controllerStepper, #controllers > 0)
+    local several = #controllers > 1
+    BoCore.stepperWidth(modeStepper, several and HALF_W or STEP_W) -- alone, the mode takes the row
+    BoCore.updateStepper(modeStepper, true)
+    modeStepper.Dropdown:SetDefaultText(ns.activeMode() or "Default")
+    BoCore.updateStepper(controllerStepper, several)
     controllerStepper.Dropdown:SetDefaultText(c and c.name or "")
-    BoCore.updateStepper(profileStepper, not locked)
-    profileStepper.Dropdown:SetDefaultText(c and (c.active or "Default") or "")
-    newButton:SetEnabled(not locked)
-    deleteButton:SetEnabled(not locked and c.active ~= nil)
+    deleteButton:SetEnabled(ns.activeMode() ~= nil)
 end
 
 -- What of the form and the list shows: the main page without a capture.
 local function layoutPage()
     local main = view == "main" and not capture.active
-    local parts = { controllerStepper, profileStepper, newButton, deleteButton, addButton, resetButton }
+    local parts = { modeStepper, deleteButton, addButton, resetButton }
     for _, part in ipairs(parts) do part:SetShown(main) end
+    controllerStepper:SetShown(main and #controllers > 1)
     art.line:SetShown(view == "main")
     scroll:SetShown(not capture.active)
     scroll:ClearAllPoints()
     scroll:SetPoint("TOPLEFT", frame, "TOPLEFT", MARGIN, view == "main" and LIST_TOP or OUTPUT_TOP)
-    scroll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -MARGIN - 24, 12)
+    scroll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -MARGIN - 24, view == "main" and LIST_BOTTOM or 12)
 end
 
 -- Brings the window up to date; does nothing when nothing changed.
@@ -572,8 +572,9 @@ function ns.refresh(force)
     controllers = ns.controllers()
     if not current() then
         selected = nil
+        -- the controller pressed last, else the first connected one
         for _, c in ipairs(controllers) do
-            if c.connected and c.active ~= nil then selected = c.key; break end
+            if ns.target and c.key == ns.target.key then selected = c.key end
         end
         for _, c in ipairs(controllers) do
             if not selected and c.connected then selected = c.key end
@@ -585,12 +586,12 @@ function ns.refresh(force)
 
     local parts = { tostring(selected), view, tostring(editRaw), tostring(message), tostring(c and ns.status[c.key]) }
     for _, other in ipairs(controllers) do
-        parts[#parts + 1] = other.key .. (other.connected and "+" or "-") .. tostring(other.active) .. other.changes .. (other.foreign and "f" or "")
+        parts[#parts + 1] = other.key .. (other.connected and "+" or "-") .. other.changes .. (other.foreign and "f" or "")
     end
     if c then
         for _, r in ipairs(ns.rows(c.key)) do parts[#parts + 1] = r.rawIndex .. "," .. tostring(r.default) .. "," .. tostring(r.target) end
-        for _, name in ipairs(ns.profiles(c.key)) do parts[#parts + 1] = name end
     end
+    parts[#parts + 1] = tostring(ns.activeMode()) .. "|" .. table.concat(ns.modes(), ",")
     local signature = table.concat(parts, ";")
     if signature == lastSignature and not force then return end
     lastSignature = signature
@@ -599,7 +600,7 @@ function ns.refresh(force)
     updateSteppers(c)
     local locked = c == nil or c.foreign ~= nil
     addButton:SetEnabled(c ~= nil and c.connected and not locked)
-    resetButton:SetEnabled(c ~= nil and not locked and (c.active ~= nil or #ns.profiles(c.key) > 0))
+    resetButton:SetEnabled(c ~= nil and not locked and ns.hasChanges(c.key))
     layoutPage()
 
     local items
@@ -639,7 +640,7 @@ local function cancelCapture(text)
 end
 ns.cancelCapture = cancelCapture
 
--- spec: { mode = "new" } or { mode = "move", raw = the row's raw button }
+-- spec: { mode = "new" }
 function startCapture(spec)
     if InCombatLockdown() then
         message = "Not in combat."
@@ -663,22 +664,13 @@ function startCapture(spec)
 end
 
 local function captureTick(pressed)
-    local spec = capture.active
     local remaining = capture.deadline - GetTime()
     if remaining <= 0 then return cancelCapture("Nothing pressed: cancelled.") end
     capture.bar:SetValue(remaining)
     capture.secs:SetText(math.ceil(remaining) .. " s")
     if not (pressed and ns.target) then return end
-    if spec.mode == "move" then
-        if ns.target.key ~= selected then return end -- another controller: keep waiting
-        endCapture()
-        local _, err = ns.moveButton(selected, spec.raw, pressed)
-        message = err
-        view, editRaw = "main", nil
-    else
-        endCapture()
-        selected, editRaw, view, message = ns.target.key, pressed, "output", nil
-    end
+    endCapture()
+    selected, editRaw, view, message = ns.target.key, pressed, "output", nil
     ns.refresh(true)
 end
 
@@ -737,41 +729,47 @@ end
 
 ------------------------------------------------------------------------
 
-StaticPopupDialogs["BOTWIRL_NEW_PROFILE"] = {
-    text = "Name of the new profile",
+-- Makes the mode a popup asked for; "Add a button" on Default goes on to the capture.
+local function acceptMode(text, data)
+    local ok, err = ns.newMode(text)
+    message = (not ok) and err or nil
+    view = "main"
+    if ok and data and data.thenCapture then startCapture({ mode = "new" }) else ns.refresh(true) end
+end
+
+StaticPopupDialogs["BOTWIRL_NEW_MODE"] = {
+    text = "Name of the new mode",
     button1 = ACCEPT, button2 = CANCEL,
     hasEditBox = 1, maxLetters = 24,
     timeout = 0, whileDead = 1, hideOnEscape = 1,
-    OnAccept = function(self, key)
+    OnShow = function(self, data)
         local box = self.EditBox or self.editBox
-        local ok, err = ns.newProfile(key, box and box:GetText())
-        message = (not ok) and err or nil
-        view = "main"
-        ns.refresh(true)
+        if box and data and data.thenCapture then box:SetText("Fishing"); box:HighlightText() end
+    end,
+    OnAccept = function(self, data)
+        local box = self.EditBox or self.editBox
+        acceptMode(box and box:GetText(), data)
     end,
     EditBoxOnEnterPressed = function(box)
         local popup = box:GetParent()
-        local ok, err = ns.newProfile(popup.data, box:GetText())
-        message = (not ok) and err or nil
-        view = "main"
-        ns.refresh(true)
+        acceptMode(box:GetText(), popup.data)
         popup:Hide()
     end,
 }
 
-StaticPopupDialogs["BOTWIRL_DELETE_PROFILE"] = {
-    text = "Delete the profile %s?",
+StaticPopupDialogs["BOTWIRL_DELETE_MODE"] = {
+    text = "Delete the mode %s? Every controller loses its changes in it.",
     button1 = ACCEPT, button2 = CANCEL,
     timeout = 0, whileDead = 1, hideOnEscape = 1,
-    OnAccept = function(_, data)
+    OnAccept = function(_, mode)
         message = nil
-        ns.deleteProfile(data.key, data.name)
+        ns.deleteMode(mode)
         ns.refresh(true)
     end,
 }
 
 StaticPopupDialogs["BOTWIRL_RESET"] = {
-    text = "Delete all profiles of %s and Twirl's config for it?",
+    text = "Delete the changes of %s in every mode, and Twirl's config for it?",
     button1 = ACCEPT, button2 = CANCEL,
     timeout = 0, whileDead = 1, hideOnEscape = 1,
     OnAccept = function(_, key)
@@ -830,25 +828,25 @@ local function build(f)
     end
 
     newSteppers()
-    newButton = panelButton("BoTwirlFrameNew", "UIPanelButtonGrayTemplate", "New profile", HALF_W,
-        { "TOPLEFT", f, "TOPLEFT", MARGIN, PROFILE_Y })
-    newButton:SetScript("OnClick", function()
-        local c = current()
-        if c then StaticPopup_Show("BOTWIRL_NEW_PROFILE", nil, nil, c.key) end
-    end)
-    deleteButton = panelButton("BoTwirlFrameDelete", "UIPanelButtonGrayTemplate", "Delete profile", HALF_W,
-        { "LEFT", newButton, "RIGHT", ROW_GAP, 0 })
+    deleteButton = panelButton("BoTwirlFrameDelete", "UIPanelButtonGrayTemplate", "Delete mode", HALF_W,
+        { "TOPLEFT", f, "TOPLEFT", MARGIN, ACTION_Y })
     deleteButton:SetScript("OnClick", function()
-        local c = current()
-        if c and c.active then
-            StaticPopup_Show("BOTWIRL_DELETE_PROFILE", c.active, nil, { key = c.key, name = c.active })
+        local mode = ns.activeMode()
+        if mode then StaticPopup_Show("BOTWIRL_DELETE_MODE", mode, nil, mode) end
+    end)
+    addButton = panelButton("BoTwirlFrameAdd", "UIPanelButtonTemplate", "Add a button", HALF_W,
+        { "LEFT", deleteButton, "RIGHT", ROW_GAP, 0 })
+    addButton:SetScript("OnClick", function()
+        -- on Default nothing can change: a mode first, then the capture
+        if ns.activeMode() == nil then
+            StaticPopup_Show("BOTWIRL_NEW_MODE", nil, nil, { thenCapture = true })
+        else
+            startCapture({ mode = "new" })
         end
     end)
-    resetButton = panelButton("BoTwirlFrameReset", "UIPanelButtonGrayTemplate", "Reset controller", HALF_W,
-        { "TOPLEFT", f, "TOPLEFT", MARGIN, ACTION_Y })
-    addButton = panelButton("BoTwirlFrameAdd", "UIPanelButtonTemplate", "Add a button", HALF_W,
-        { "LEFT", resetButton, "RIGHT", ROW_GAP, 0 })
-    addButton:SetScript("OnClick", function() startCapture({ mode = "new" }) end)
+    resetButton = panelButton("BoTwirlFrameReset", "UIPanelButtonGrayTemplate", "Reset controller", RESET_W,
+        { "BOTTOMLEFT", f, "BOTTOMLEFT", MARGIN, 12 })
+    resetButton:SetHeight(RESET_H)
     resetButton:SetScript("OnClick", function()
         local c = current()
         if c then StaticPopup_Show("BOTWIRL_RESET", c.name, nil, c.key) end
@@ -875,7 +873,7 @@ local function build(f)
 
     f:HookScript("OnShow", function(self)
         if self.ticker then self.ticker:Cancel() end
-        view, editRaw, message = "main", nil, nil
+        view, editRaw, message, selected = "main", nil, nil, nil
         ns.refresh(true)
         self.ticker = C_Timer.NewTicker(POLL, function()
             local ok, err = pcall(tick)

@@ -412,59 +412,67 @@ Test commands run from the repo root in the dev shell (see Setup);
     shift-click a chat tab to copy its text.
   - Needs: Core; no BasicChatMods (Tea stays off while it is loaded).
   - Test: `lua tools/tea-smoke.lua`
-- **Twirl**: a button layout per controller. Remap each controller's
-  buttons; the client keeps one config per vendor/product ID (`C_GamePad`
-  `SetConfig`, `ApplyConfigs`), so a Joy-Con and an Xbox controller can
-  differ. Stick rotation is open (it needs the raw axis, axis name and scale
-  of the controller's default config, which no call reports).
+- **Twirl**: a button layout per controller, in global modes. Remap each
+  controller's buttons; the client keeps one config per vendor/product ID
+  (`C_GamePad` `SetConfig`, `ApplyConfigs`), so a Joy-Con and an Xbox
+  controller can differ. Stick rotation is open (it needs the raw axis, axis
+  name and scale of the controller's default config, which no call reports).
   - Changes on its own: puts its configs back at login if the client lost
     them, and writes changes made in combat when it ends. Nothing else; no
     binding and no CVar.
+  - Modes: a mode is global, a name like "Fishing" that every controller is
+    in at once. "Default" is always there and means no changes. Each
+    controller keeps its own changes per mode; the config written for it is
+    its changes in the active mode (none: its config is deleted). A change
+    cannot be made on Default: the window asks for a mode's name first
+    (prefilled "Fishing") and then goes on. `/twirl profile NAME` switches
+    the mode (`Default`: the plain controllers); the ring entries "Twirl:
+    Fishing" and "Twirl: Default" call it. "Delete mode" (it asks first)
+    removes the mode from every controller. "Reset controller" (it asks
+    first) deletes this controller's changes in every mode, and our config.
   - Open: `/twirl`, the key binding "Open or close Twirl" (category
     "Twirl"), the Bo's stuff menu entry "Twirl: button layouts" or the ring
     entry "Twirl" in "Rings: System". The window is 400 wide and looks like
     Rally's: the group finder's role band, inset and divider, with Zap's flat
-    rows. The band holds one wide card for the selected controller: its name,
-    then "Connected" or "Not connected", its profile and change count ("Fishing
-    · 3 changes"), or for a config another addon set "set by another addon:
-    read-only"; a controller that is not connected is dimmed. Under the band
-    are two of Blizzard's own steppers side by side, as Rally's: the
-    controller (every connected one and every one with a saved profile; the
-    list says each one's state, "Xbox Elite 2 · Fishing", "Pro Controller ·
-    not connected") and its profile ("Default" is the first value). Then a
-    row with the grey "New profile" (asks for a name) and "Delete profile"
-    (asks first; not for Default), and a row with the grey "Reset controller"
-    and the red "Add a button" (captures a button for a new row). The halves
-    of both rows are as wide as the steppers above. The list has a header bar "Changes (3)" and a row per
-    changed button: the left zone is the input (the raw button, named by what
-    the default gives for it) and re-records which button it is; the right
-    zone, right-aligned after an arrow, is the binding it gives now (picture
-    first, then the name, as on the left) and opens
-    the output page; the X removes the change. The output page replaces the
-    form and the list (the card stays): "Back", then "<button> gives:", the
-    default as its own row ("Default: Paddle 1", with its picture), then every binding in two columns under header
-    bars (D-pad, Face buttons, Shoulders and triggers, Sticks, Paddles, Menu
-    buttons); the current one has the gold bar and a check; choosing applies at
-    once (the default removes the row). A binding shows the client's own
-    picture where there is a clear one (face buttons, D-pad, shoulders,
-    triggers, stick clicks, Menu, View, System); the others (buttons 5 and 6,
-    paddles, Share, stick directions) get a small chip with short text. The
-    capture dialog covers the inset only (the card stays). Its frame
-    enables the game's gamepad button events, so the press does not reach the
-    bindings; it takes the raw index from polling the controllers, out of
-    combat only (10 s, Escape or combat cancels). Only buttons the game
-    receives can be captured.
-  - Profiles: per controller, named; "Default" is the plain controller (no
-    config of ours). The active one is written with `SetConfig`. A first
-    change on Default makes the profile "Custom". `/twirl profile NAME`
-    switches every controller that has a profile of that name (`Default`: all
-    back to plain); the ring entries "Twirl: Fishing" and "Twirl: Default" call
-    it. "Reset controller" (it asks first) deletes all of its profiles and
-    our config.
-  - Data: `BoTwirlDB.layouts["vendor/product"]` = `{ name, defaults, profiles,
-    active }`. A config that Twirl did not write (its name does not start
-    with `Bo_Twirl`) is shown read-only and never changed or deleted; the
-    generic config with an empty ID does not count.
+    rows. The band holds one wide card, the selected controller's live state:
+    its name, "Connected" or "Not connected" (dimmed), the mode and its
+    change count ("Fishing · 3 changes"), or for a config another addon set
+    "Set by another addon: read-only". Under the band are two of Blizzard's
+    own steppers in one row, as Rally's: the mode (its dropdown ends with
+    "New mode…", which asks for a name) and the controller (every connected
+    one and every one with saved changes; "(not connected)" in grey). With
+    one controller known the controller stepper is gone and the mode stepper
+    takes the row. Choosing a mode switches it for every controller at once,
+    as the ring entry does, so the effect can be tried right away. At first
+    the controller pressed last is selected, else the first connected one.
+    Then a row with the grey "Delete mode" (not on Default) and the red "Add
+    a button" (captures a button for a new row), as wide as the steppers'
+    halves. The list has a header bar "Changes (3)" and a row per changed
+    button: the input (the raw button, named by what the default gives for
+    it) is a plain label with no cursor stop; the right zone, right-aligned
+    after an arrow, is the binding it gives now (picture first, then the
+    name, as on the left) and opens the output page; the X removes the change.
+    The small grey "Reset controller" sits under the list. The output page
+    replaces the form and the list (the card stays): "Back", then "<button>
+    gives:", the default as its own row ("Default: Paddle 1", with its
+    picture), then every binding in two columns under header bars (D-pad,
+    Face buttons, Shoulders and triggers, Sticks, Paddles, Menu buttons); the
+    current one has the gold bar and a check; choosing applies at once (the
+    default removes the row). A binding shows the client's own picture where
+    there is a clear one (face buttons, D-pad, shoulders, triggers, stick
+    clicks, Menu, View, System); the others (buttons 5 and 6, paddles, Share,
+    stick directions) get a small chip with short text. The capture dialog
+    covers the inset only (the card stays). Its frame enables the game's
+    gamepad button events, so the press does not reach the bindings; it takes
+    the raw index from polling the controllers, out of combat only (10 s,
+    Escape or combat cancels). Only buttons the game receives can be captured.
+  - Data: `BoTwirlDB` = `{ modes = { names in the order made }, active = mode
+    or nil, layouts = { ["vendor/product"] = { name, defaults, changes = {
+    [mode] = { [raw] = binding } } } } }`. The older shapes (`profiles` and
+    `active` per controller, or `buttons`) are moved into modes when the
+    layout is read. A config that Twirl did not write (its name does not
+    start with `Bo_Twirl`) is shown read-only and never changed or deleted;
+    the generic config with an empty ID does not count.
   - Needs: Core.
   - Test: `lua tools/twirl-smoke.lua`
 - **Zap**: disenchanting by controller. Learns every item you disenchant; a
@@ -649,8 +657,10 @@ Own windows are made for the controller and look like Blizzard's:
 - Never Blizzard dropdowns (`Blizzard_Menu`) for values Blizzard's code
   reads: ConsolePort clicks their items by running the script from addon
   code, which taints what they set. Its click on an ordinary button counts
-  as a hardware event, so use own buttons. Rally still has three
-  dropdowns; they write only Rally's own saved values.
+  as a hardware event, so use own buttons. A dropdown is fine for a value
+  only our own code reads: Rally's three dropdowns, and the two steppers
+  (`BoCore.stepper`, Blizzard's own template with arrows) of Rally and Twirl,
+  write only their own saved values.
 - The look of the nearest Blizzard window: its templates and atlases,
   picked with `tools/atlas-sheet.py` and then judged in the game; readable
   text through Glam where Blizzard's is hard to read.

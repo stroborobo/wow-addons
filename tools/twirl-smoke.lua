@@ -81,10 +81,14 @@ BoCore = {
         f.Dropdown.defaultText = defaultText
         f.Dropdown.SetSelectionTranslator = function() end
         f.Dropdown.menuFn = function(_, root)
-            for _, item in ipairs(items()) do root:CreateRadio(item.text, isSelected, select, item.value) end
+            for _, item in ipairs(items()) do
+                if item.action then root:CreateButton(item.text, item.action)
+                else root:CreateRadio(item.text, isSelected, select, item.value) end
+            end
         end
         return f
     end,
+    stepperWidth = function() end,
     updateStepper = function(f, enabled) f:SetEnabled(enabled) end,
 }
 for _, font in ipairs({ "GameFontHighlightLarge", "GameFontHighlight", "GameFontNormal", "GameFontDisable" }) do _G[font] = {} end
@@ -147,15 +151,20 @@ local function stepperFrame(n)
     for _, f in ipairs(frames) do
         if f.template == "Metal2DropdownWithSteppersAndLabelTemplate" then
             seen = seen + 1
-            if seen == (n or 2) then return f end
+            if seen == (n or 1) then return f end
         end
     end
 end
 local function stepperMenu(n)
     local list = {}
-    local root = { CreateRadio = function(_, text, isSelected, select, value)
-        list[#list + 1] = { text = text, selected = isSelected(value), pick = function() select(value) end }
-    end }
+    local root = {
+        CreateRadio = function(_, text, isSelected, select, value)
+            list[#list + 1] = { text = text, selected = isSelected(value), pick = function() select(value) end }
+        end,
+        CreateButton = function(_, text, action)
+            list[#list + 1] = { text = text, button = true, pick = action }
+        end,
+    }
     stepperFrame(n).Dropdown.menuFn(nil, root)
     return list
 end
@@ -164,8 +173,8 @@ local function stepperNames(n)
     for i, r in ipairs(stepperMenu(n)) do names[i] = r.text; if r.selected then at = r.text end end
     return table.concat(names, ",") .. "|" .. tostring(at)
 end
-local function stepperPick(text)
-    for _, r in ipairs(stepperMenu()) do if r.text == text then r.pick() end end
+local function stepperPick(text, n)
+    for _, r in ipairs(stepperMenu(n)) do if r.text == text then r.pick() end end
 end
 
 local function press(raw)
@@ -184,10 +193,15 @@ check("raw 0 (Lua key 1) default is PAD1 (binding Lua key 5)", layout.defaults[0
 press(9)
 check("raw 9 (Lua key 10) default is PADLSHOULDER (binding Lua key 13)", layout.defaults[9], "PADLSHOULDER")
 check("rows are the changed buttons only: none yet", #ns.rows(KEY), 0)
-check("the plain controller has no profile", tostring(ns.active(KEY)) .. #ns.profiles(KEY), "nil0")
-check("a button changed on the plain controller makes a profile first", ns.setButton(KEY, 9, "") , "same")
-check("(an unchanged button on Default makes none)", #ns.profiles(KEY), 0)
+check("the plain controller is on Default, with no mode", tostring(ns.activeMode()) .. #ns.modes(), "nil0")
+check("an unchanged button on Default is no change", ns.setButton(KEY, 9, ""), "same")
+check("(and makes no mode)", #ns.modes(), 0)
 
+-- a change on Default creates no mode and writes nothing
+calls = {}
+check("a change on Default needs a mode first", ns.setButton(KEY, 0, "PAD2"), "nomode")
+check("and writes and creates nothing", #calls .. #ns.modes() .. tostring(ns.activeMode()), "00nil")
+check("a mode is made and active", tostring(ns.newMode("Custom")) .. "|" .. ns.activeMode() .. "|" .. table.concat(ns.modes(), ","), "true|Custom|Custom")
 -- set
 check("setting a target writes the config", ns.setButton(KEY, 0, "PAD2"), "set")
 check("SetConfig then ApplyConfigs", table.concat(calls, ","), "SetConfig,ApplyConfigs")
@@ -196,8 +210,8 @@ check("the config is for the controller's vendor and product", set.configID.vend
 check("rawIndex is 0-based, only the changed button is listed", #set.rawButtonMappings .. ":" .. set.rawButtonMappings[1].rawIndex .. "=" .. set.rawButtonMappings[1].button, "1:0=PAD2")
 check("the config carries Twirl's name", set.name:sub(1, 8), "Bo_Twirl")
 check("no axis lists (sticks keep working)", #set.rawAxisMappings + #set.axisConfigs + #set.stickConfigs, 0)
-check("the profile is Custom and active", tostring(ns.active(KEY)) .. "|" .. table.concat(ns.profiles(KEY), ","), "Custom|Custom")
-check("the profile is in BoTwirlDB too", BoTwirlDB.layouts[KEY].profiles.Custom[0], "PAD2")
+check("the mode is Custom and active", ns.activeMode() .. "|" .. table.concat(ns.modes(), ","), "Custom|Custom")
+check("the changes are in BoTwirlDB too", BoTwirlDB.layouts[KEY].changes.Custom[0], "PAD2")
 check("rows: the changed button with its default", #ns.rows(KEY) .. ns.rows(KEY)[1].rawIndex .. ns.rows(KEY)[1].default .. ns.rows(KEY)[1].target, "10PAD1PAD2")
 
 -- the button now gives PAD2: that is not its default
@@ -259,54 +273,68 @@ C_GamePad.SetConfig = realSet
 ns.setButton(KEY, 3, "")
 
 -- more of the client: another controller, to tell them apart
--- profiles
-check("a name is needed", select(2, ns.newProfile(KEY, "  ")), "Give the profile a name.")
-check("Default is taken", select(2, ns.newProfile(KEY, "default")), "Default is the plain controller.")
-check("a name exists once, whatever its case", select(2, ns.newProfile(KEY, "custom")), "A profile with that name exists.")
-check("a name is short", select(2, ns.newProfile(KEY, ("x"):rep(25))), "Use at most 24 characters.")
+-- modes
+check("a name is needed", select(2, ns.newMode("  ")), "Give the mode a name.")
+check("Default is taken", select(2, ns.newMode("default")), "Default is the plain controller.")
+check("a name exists once, whatever its case", select(2, ns.newMode("custom")), "A mode with that name exists.")
+check("a name is short", select(2, ns.newMode(("x"):rep(25))), "Use at most 24 characters.")
 calls = {}
-check("a new profile switches to it and writes the plain controller", tostring(ns.newProfile(KEY, " Fishing ")) .. "|" .. ns.active(KEY) .. "|" .. table.concat(calls, ","), "true|Fishing|DeleteConfig,ApplyConfigs")
-check("the new profile has no rows", #ns.rows(KEY), 0)
+check("a new mode switches to it and writes the plain controller", tostring(ns.newMode(" Fishing ")) .. "|" .. ns.activeMode() .. "|" .. table.concat(calls, ","), "true|Fishing|DeleteConfig,ApplyConfigs")
+check("the new mode has no rows", #ns.rows(KEY), 0)
 ns.setButton(KEY, 1, "PAD6")
-check("a change goes into the active profile only", ns.buttonsOf(KEY)[1] .. tostring(BoTwirlDB.layouts[KEY].profiles.Custom[1]), "PAD6nil")
--- moving a change to another raw button
-check("a change moves to another raw button", tostring(ns.moveButton(KEY, 1, 3)) .. tostring(ns.buttonsOf(KEY)[1]) .. ns.buttonsOf(KEY)[3], "truenilPAD6")
-check("the config follows", configs[KEY].rawButtonMappings[1].rawIndex, 3)
-ns.setButton(KEY, 0, "PAD5")
-check("a row of its own is not taken", select(2, ns.moveButton(KEY, 3, 0)), "That button already has a row.")
-check("a change of a row that is gone", select(2, ns.moveButton(KEY, 7, 8)), "That change is gone.")
-ns.setButton(KEY, 0, "")
--- switching profiles
+check("a change goes into the active mode only", ns.buttonsOf(KEY)[1] .. tostring(BoTwirlDB.layouts[KEY].changes.Custom[1]), "PAD6nil")
+-- switching modes
 calls = {}
-check("switching to Custom writes its layout", ns.activate(KEY, "custom") .. "|" .. ns.active(KEY), "set|Custom")
-check("Default is the plain controller", ns.activate(KEY, "Default") .. "|" .. tostring(ns.active(KEY)), "deleted|nil")
--- /twirl profile NAME
+check("switching to Custom writes its layout", tostring(ns.activate("custom")) .. "|" .. ns.activeMode() .. "|" .. configs[KEY].rawButtonMappings[1].button, "true|Custom|PAD4")
+check("Default is the plain controller", tostring(ns.activate("Default")) .. "|" .. tostring(ns.activeMode()) .. tostring(configs[KEY]), "true|nilnil")
+check("an unknown mode switches nothing", tostring(ns.activate("Nope")) .. tostring(ns.activeMode()), "nilnil")
+-- /twirl profile NAME: every controller goes to the mode; a saved controller with changes in it is written too
+BoTwirlDB.layouts["1/2"] = { vendorID = 1, productID = 2, name = "Pro", defaults = {}, changes = { Fishing = { [4] = "PAD3" } } }
 said = {}
 SlashCmdList.BOTWIRL("profile Fishing")
-check("/twirl profile switches the controller that has it", ns.active(KEY), "Fishing")
-check("and says so", saidIt("Fishing on 1 controller"), true)
+check("/twirl profile switches the mode", ns.activeMode(), "Fishing")
+check("and says so", saidIt("mode Fishing"), true)
+check("the other controller's config is written for it", configs["1/2"] ~= nil and configs["1/2"].rawButtonMappings[1].button, "PAD3")
+check("this controller has its change in it too", configs[KEY].rawButtonMappings[1].button, "PAD6")
 said = {}
 SlashCmdList.BOTWIRL("profile Fishing")
-check("nothing to switch when it is on already", saidIt("nothing to switch"), true)
+check("nothing to switch when it is on already", saidIt("already in Fishing"), true)
+SlashCmdList.BOTWIRL("profile Custom")
+check("a controller with no changes in the mode loses its config", tostring(configs["1/2"]) .. configs[KEY].rawButtonMappings[1].button, "nilPAD4")
 SlashCmdList.BOTWIRL("profile Default")
-check("/twirl profile Default is the plain controller", tostring(ns.active(KEY)) .. tostring(configs[KEY]), "nilnil")
+check("/twirl profile Default is the plain controller everywhere", tostring(ns.activeMode()) .. tostring(configs[KEY]) .. tostring(configs["1/2"]), "nilnilnil")
 said = {}
 SlashCmdList.BOTWIRL("profile Nonexistent")
-check("an unknown profile switches nothing", saidIt("nothing to switch"), true)
+check("an unknown mode switches nothing", saidIt("no mode named Nonexistent"), true)
 SlashCmdList.BOTWIRL("profile Fishing")
--- an old layout (before profiles) moves to a profile
-BoTwirlDB.layouts["1/2"] = { vendorID = 1, productID = 2, name = "Old", seen = { [0] = true }, defaults = {}, buttons = { [4] = "PAD3" } }
-check("an old layout becomes the profile Custom", ns.active("1/2") .. "|" .. ns.buttonsOf("1/2")[4], "Custom|PAD3")
-check("without the old fields", tostring(BoTwirlDB.layouts["1/2"].buttons) .. tostring(BoTwirlDB.layouts["1/2"].seen), "nilnil")
 check("controllers: connected first, then saved ones", (function()
     local list = ns.controllers()
     return #list .. list[1].key .. tostring(list[1].connected) .. list[2].key .. tostring(list[2].connected)
 end)(), "21406/8198true1/2false")
-check("controller entries tell the profile and the changes", (function()
-    local c = ns.controllers()[1]
-    return c.active .. c.changes
-end)(), "Fishing1")
+check("controller entries tell the changes in the active mode", tostring(ns.controllers()[1].changes) .. tostring(ns.controllers()[2].changes), "11")
 BoTwirlDB.layouts["1/2"] = nil
+-- older shapes move to global modes (idempotent)
+local savedModes, savedActive = { unpack(BoTwirlDB.modes) }, BoTwirlDB.active
+BoTwirlDB.layouts["1/3"] = { vendorID = 1, productID = 3, name = "Old", seen = { [0] = true }, defaults = {}, buttons = { [4] = "PAD3" } }
+BoTwirlDB.layouts["1/4"] = { vendorID = 1, productID = 4, name = "Older", defaults = {}, profiles = { Raid = { [1] = "PAD2" }, Fishing = {} }, active = "Raid" }
+local l3 = ns.layout("1/3")
+check("a layout from before profiles becomes the mode Custom", l3.changes.Custom[4] .. "|" .. table.concat(ns.modes(), ","), "PAD3|Custom,Fishing,Raid")
+local l4 = ns.layout("1/4")
+check("profiles per controller become changes per mode", l4.changes.Raid[1] .. tostring(l4.changes.Fishing ~= nil), "PAD2true")
+check("without the old fields", tostring(l3.buttons) .. tostring(l3.seen) .. tostring(l4.profiles) .. tostring(l4.active), "nilnilnilnil")
+check("the active mode stays", BoTwirlDB.active, savedActive)
+ns.layout("1/3"); ns.layout("1/4"); ns.controllers()
+check("a second look changes nothing", table.concat(ns.modes(), ","), "Custom,Fishing,Raid")
+BoTwirlDB.layouts["1/3"], BoTwirlDB.layouts["1/4"], BoTwirlDB.modes = nil, nil, savedModes
+-- a mode is deleted from every controller; the active one takes everything back to Default
+BoTwirlDB.layouts["1/2"] = { vendorID = 1, productID = 2, name = "Pro", defaults = {}, changes = { Fishing = { [4] = "PAD3" } } }
+check("a mode is deleted from every controller", tostring(ns.deleteMode("Fishing")) .. tostring(BoTwirlDB.layouts[KEY].changes.Fishing) .. tostring(BoTwirlDB.layouts["1/2"].changes.Fishing) .. table.concat(ns.modes(), ","), "truenilnilCustom")
+check("it was the active one: back to Default", tostring(ns.activeMode()) .. tostring(configs[KEY]), "nilnil")
+check("an unknown mode deletes nothing", ns.deleteMode("Nope"), nil)
+BoTwirlDB.layouts["1/2"] = nil
+ns.newMode("Fishing")
+ns.setButton(KEY, 1, "PAD6")
+
 -- the default comes from the button event of the capture frame too
 BoTwirlDB.layouts[KEY].defaults[5] = nil
 ns.noteButton("PADRSTICK")
@@ -320,12 +348,13 @@ combat = true
 ns.setButton(KEY, 0, "PAD5")
 calls = {}
 check("reset in combat is queued", ns.reset(KEY), "queued")
-check("and keeps the layout, empty, until it is written", tostring(ns.layout(KEY) ~= nil) .. #ns.profiles(KEY), "true0")
+check("and keeps the layout, empty, until it is written", tostring(ns.layout(KEY) ~= nil) .. tostring(next(ns.layout(KEY).changes)), "truenil")
 combat = false
 fire("PLAYER_REGEN_ENABLED")
 check("the queued reset deletes our config", table.concat(calls, ","), "DeleteConfig,ApplyConfigs")
 
 -- the window
+ns.activate(nil)
 SlashCmdList.BOTWIRL("")
 local W = _G.BoTwirlFrame
 check("the slash command opens the window", W ~= nil and W.shown, true)
@@ -344,6 +373,11 @@ local function xButtons()
     end
     return list
 end
+local function labelWith(text)
+    for _, f in ipairs(frames) do
+        if f.kind == "Frame" and f.label and f.label.textValue and plain(f.label.textValue) == text and f.shown ~= false then return f end
+    end
+end
 local function click(text)
     local b = buttonWith(text)
     check("button '" .. text .. "' is there", b ~= nil, true)
@@ -361,21 +395,30 @@ local function press(name)
 end
 local card = _G.BoTwirlFrameCard
 check("the band's card names the connected controller", card ~= nil and card.name.textValue, "Joy-Con (L)")
-check("and says it is connected, on its default layout", card.note.textValue, "Connected · Default layout")
-check("the controller stepper lists it, chosen", stepperNames(1), "Joy-Con (L) · Default|Joy-Con (L) · Default")
-check("on Default the stepper offers Default only, and nothing can be deleted", stepperNames() .. tostring(_G.BoTwirlFrameDelete.enabled), "Default|Defaultfalse")
-check("no changed row yet: only the sections' rows", buttonWith("Button 1") == nil, true)
+check("and says it is connected, on Default", card.note.textValue, "Connected · Default")
+check("the mode stepper lists Default, the modes and New mode, Default chosen", stepperNames(1), "Default,Custom,Fishing,New mode…|Default")
+check("with one controller the controller stepper is not there", stepperFrame(2).shown, false)
+check("Delete mode is off on Default", _G.BoTwirlFrameDelete.enabled, false)
+check("no changed row yet", buttonWith("Button 1") == nil, true)
 check("no X without a change", #xButtons(), 0)
 
--- "Add a button": capture, then the output page; the change makes a profile
+-- "Add a button" on Default asks for a mode first, then captures
 local add = _G.BoTwirlFrameAdd
 check("Add a button is enabled for a connected controller", add.enabled ~= false, true)
 add.scripts.OnClick(add)
-local cap = capFrame()
-check("the capture frame enables the game's gamepad button events", cap ~= nil, true)
+check("on Default it asks for the mode's name first", popups[#popups].name .. tostring(popups[#popups].data.thenCapture), "BOTWIRL_NEW_MODEtrue")
+local cap
+for _, f in ipairs(frames) do if f.secs ~= nil then cap = f end end
+check("and does not capture yet", tostring(cap.gamepad), "nil")
+local box = { SetText = function(self, t) self.text = t end, HighlightText = function() end }
+StaticPopupDialogs.BOTWIRL_NEW_MODE.OnShow({ EditBox = box }, popups[#popups].data)
+check("the name is prefilled with Fishing", box.text, "Fishing")
+StaticPopupDialogs.BOTWIRL_NEW_MODE.OnAccept({ EditBox = { GetText = function() return "Boss" end } }, popups[#popups].data)
+check("the mode is made and active", ns.activeMode(), "Boss")
+check("the capture frame enables the game's gamepad button events", cap.gamepad, true)
 check("capture listens for Escape", cap.keyboard, true)
 check("capture is shown", cap.shown, true)
-check("the steppers and buttons are hidden during the capture", _G.BoTwirlFrameNew.shown, false)
+check("the page is hidden during the capture", _G.BoTwirlFrameDelete.shown, false)
 cap.scripts.OnGamePadButtonDown(cap, "PAD1")
 held = 0
 W.ticker.fn()
@@ -387,11 +430,12 @@ check("the output page has a Back row and the Default row", buttonWith("Back") ~
 calls = {}
 click("Left shoulder")
 check("choosing applies at once, back to the rows", table.concat(calls, ","), "SetConfig,ApplyConfigs")
-check("the new row exists, with its input and output", buttonWith("Button 1") ~= nil and buttonWith("Left shoulder") ~= nil, true)
+check("the new row exists, with its input as a plain label and its output as a button", labelWith("Button 1") ~= nil and buttonWith("Button 1") == nil and buttonWith("Left shoulder") ~= nil, true)
 check("Back is gone on the rows", buttonWith("Back"), nil)
-check("the buttons are back on the rows", _G.BoTwirlFrameNew.shown, true)
-check("the plain controller got a profile of its own", ns.active(KEY), "Custom")
-check("the stepper lists Default and the profile, and can delete it", stepperNames() .. tostring(_G.BoTwirlFrameDelete.enabled), "Default,Custom|Customtrue")
+check("the buttons are back on the rows", _G.BoTwirlFrameDelete.shown, true)
+check("the change is in the new mode", BoTwirlDB.layouts[KEY].changes.Boss[0], "PADLSHOULDER")
+check("the mode stepper lists the modes, the new one chosen, and Delete mode is on", stepperNames(1) .. tostring(_G.BoTwirlFrameDelete.enabled), "Default,Custom,Fishing,Boss,New mode…|Bosstrue")
+check("the card says mode and changes", card.note.textValue, "Connected · Boss · 1 change")
 -- the right zone: output page; choosing the default removes the row
 click("Left shoulder")
 check("the output zone opens the output page", buttonWith("Back") ~= nil, true)
@@ -401,8 +445,7 @@ click("Default: Button 1")
 check("choosing the default deletes the config and the row", table.concat(calls, ",") .. #ns.rows(KEY), "DeleteConfig,ApplyConfigs0")
 
 -- Back and Escape
-ns.newProfile(KEY, "Fishing")
-ns.activate(KEY, "Custom")
+ns.activate("Custom")
 ns.refresh(true)
 press("BoTwirlFrameAdd")
 cap = capFrame()
@@ -423,28 +466,47 @@ W.ticker.fn(); held = nil; W.ticker.fn()
 click("Back")
 check("Back leaves the page", buttonWith("Back"), nil)
 
--- profiles: new, switch, delete
-press("BoTwirlFrameNew")
-check("a new profile asks for its name", popups[#popups].name .. tostring(popups[#popups].data), "BOTWIRL_NEW_PROFILE" .. KEY)
-StaticPopupDialogs.BOTWIRL_NEW_PROFILE.OnAccept({ EditBox = { GetText = function() return "Raid" end } }, KEY)
-check("the name makes and activates the profile", ns.active(KEY), "Raid")
-check("the menu lists Default and both profiles, the new one chosen", stepperNames(), "Default,Custom,Fishing,Raid|Raid")
-stepperPick("Fishing")
-check("choosing a profile in the menu activates it", ns.active(KEY), "Fishing")
-stepperPick("Raid")
-check("and another one", ns.active(KEY), "Raid")
-stepperPick("Fishing")
--- X: ask first, then delete
+-- modes: new, switch, delete
+stepperPick("New mode…", 1)
+check("New mode… in the menu asks for a name", popups[#popups].name .. tostring(popups[#popups].data), "BOTWIRL_NEW_MODEnil")
+StaticPopupDialogs.BOTWIRL_NEW_MODE.OnAccept({ EditBox = { GetText = function() return "Raid" end } }, nil)
+check("the name makes and activates the mode", ns.activeMode(), "Raid")
+check("the menu lists all modes, the new one chosen", stepperNames(1), "Default,Custom,Fishing,Boss,Raid,New mode…|Raid")
+stepperPick("Fishing", 1)
+check("choosing a mode in the menu activates it", ns.activeMode(), "Fishing")
+stepperPick("Raid", 1)
+check("and another one", ns.activeMode(), "Raid")
+-- Delete mode: ask first, then delete
 press("BoTwirlFrameDelete")
-check("the X asks first", popups[#popups].name .. popups[#popups].data.name, "BOTWIRL_DELETE_PROFILE" .. "Fishing")
-check("nothing deleted before the answer", ns.active(KEY) .. #ns.profiles(KEY), "Fishing3")
-StaticPopupDialogs.BOTWIRL_DELETE_PROFILE.OnAccept(nil, popups[#popups].data)
-check("deleting the active profile makes Default active", tostring(ns.active(KEY)) .. #ns.profiles(KEY), "nil2")
-check("an unknown profile deletes nothing", ns.deleteProfile(KEY, "Nope"), "same")
-ns.activate(KEY, "Custom")
+check("Delete mode asks first", popups[#popups].name .. popups[#popups].data, "BOTWIRL_DELETE_MODE" .. "Raid")
+check("nothing deleted before the answer", ns.activeMode() .. #ns.modes(), "Raid4")
+StaticPopupDialogs.BOTWIRL_DELETE_MODE.OnAccept(nil, popups[#popups].data)
+check("deleting the active mode makes Default active", tostring(ns.activeMode()) .. #ns.modes(), "nil3")
+ns.deleteMode("Boss")
+ns.activate("Custom")
 ns.refresh(true)
 
--- re-record the input of a row
+-- two controllers: the controller stepper
+BoTwirlDB.layouts["1/2"] = { vendorID = 1, productID = 2, name = "Pro", defaults = {}, changes = { Custom = { [4] = "PAD3" } } }
+ns.refresh(true)
+check("with two controllers the controller stepper shows", stepperFrame(2).shown, true)
+check("it lists them, the connected one first and chosen, the other greyed", stepperNames(2), "Joy-Con (L),|cff888888Pro (not connected)|r|Joy-Con (L)")
+stepperPick("|cff888888Pro (not connected)|r", 2)
+check("choosing the other controller shows it in the card", card.name.textValue .. "|" .. card.note.textValue, "Pro|Not connected · Custom · 1 change")
+check("Add a button needs a connected controller", _G.BoTwirlFrameAdd.enabled, false)
+-- on opening, the controller pressed last is selected
+ns.target = { key = "1/2" }
+W.scripts.OnHide(W)
+SlashCmdList.BOTWIRL("")
+check("the window opens on the controller pressed last", card.name.textValue, "Pro")
+ns.target = { key = KEY }
+W.scripts.OnHide(W)
+SlashCmdList.BOTWIRL("")
+check("or, with none pressed that is listed, the first connected one", card.name.textValue, "Joy-Con (L)")
+BoTwirlDB.layouts["1/2"] = nil
+ns.refresh(true)
+
+-- a row's input is a plain label
 press("BoTwirlFrameAdd")
 cap = capFrame()
 cap.scripts.OnGamePadButtonDown(cap, "PAD2")
@@ -452,12 +514,7 @@ held = 1
 W.ticker.fn(); held = nil; W.ticker.fn()
 click("Right shoulder")
 check("a row for raw 1", ns.buttonsOf(KEY)[1], "PADRSHOULDER")
-click("Button 2")
-cap = capFrame()
-check("the input zone opens the capture again", cap ~= nil and cap.shown, true)
-held = 0
-W.ticker.fn(); held = nil; W.ticker.fn()
-check("the row's input moved to the raw button pressed", tostring(ns.buttonsOf(KEY)[1]) .. tostring(ns.buttonsOf(KEY)[0]), "nilPADRSHOULDER")
+check("its input is a label, not a stop", labelWith("Button 2") ~= nil and buttonWith("Button 2") == nil, true)
 -- the X of a row removes the change
 local before = #ns.rows(KEY)
 local rowX = xButtons()
@@ -497,3 +554,6 @@ check("Reset asks first", last.name .. tostring(last.data), "BOTWIRL_RESET" .. K
 calls = {}
 StaticPopupDialogs.BOTWIRL_RESET.OnAccept(nil, KEY)
 check("Reset deletes our config", table.concat(calls, ","), "DeleteConfig,ApplyConfigs")
+check("and the controller's changes in every mode", BoTwirlDB.layouts[KEY], nil)
+
+finish()

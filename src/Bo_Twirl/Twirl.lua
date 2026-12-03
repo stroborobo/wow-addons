@@ -13,15 +13,19 @@
 --   - GetDeviceMappedState().buttons: Lua key = binding index + 1;
 --     ButtonIndexToBinding(i) takes the 0-based binding index.
 --
--- The layouts also live in BoTwirlDB.layouts["vendor/product"] = {
---   name, vendorID, productID,
---   defaults = { [raw] = binding } (what each raw button gives by default),
---   profiles = { [profile name] = { [raw] = binding } } (the changes only),
---   active = profile name; nil is "Default", the plain controller }
--- so it can be put back if the client loses its config, and read by hand.
--- The active profile is the one written to the client with SetConfig.
--- A config that Twirl did not write (its name does not start with MARKER)
--- is never changed or deleted: it is shown read-only.
+-- The layouts also live in BoTwirlDB, so they can be put back if the client
+-- loses its config, and read by hand:
+--   modes  = { mode name, ... } in the order they were made; "Default" is
+--            implicit and always means no changes,
+--   active = the current mode; nil is "Default",
+--   layouts["vendor/product"] = {
+--     name, vendorID, productID,
+--     defaults = { [raw] = binding } (what each raw button gives by default),
+--     changes = { [mode name] = { [raw] = binding } } (the changes only) }
+-- A mode is global: every controller is in the same one, and the config
+-- written for a controller is its changes for the active mode (none: its
+-- config is deleted). A config that Twirl did not write (its name does not
+-- start with MARKER) is never changed or deleted: it is shown read-only.
 --
 -- Stick rotation is not built (open): it needs the raw axis, axis name and
 -- scale the controller's default config uses, which no call reports.
@@ -36,6 +40,7 @@ local function say(text) print(PREFIX .. text) end
 local db = function()
     BoTwirlDB = type(BoTwirlDB) == "table" and BoTwirlDB or {}
     BoTwirlDB.layouts = type(BoTwirlDB.layouts) == "table" and BoTwirlDB.layouts or {}
+    BoTwirlDB.modes = type(BoTwirlDB.modes) == "table" and BoTwirlDB.modes or {}
     return BoTwirlDB
 end
 
@@ -102,19 +107,44 @@ local function plainName(name)
     return name
 end
 
--- Brings a stored layout into the current shape (idempotent).
+-- A mode by name, ignoring case; returns its stored name.
+local function findMode(name)
+    local wanted = tostring(name):lower()
+    for _, stored in ipairs(db().modes) do
+        if stored:lower() == wanted then return stored end
+    end
+end
+
+local function addMode(name)
+    if not findMode(name) then table.insert(db().modes, name) end
+end
+
+-- Brings a stored layout into the current shape (idempotent). Older shapes:
+-- `buttons` (one layout per controller), then `profiles` and `active` per
+-- controller; their names become global modes.
 local function normalise(layout)
     layout.defaults = type(layout.defaults) == "table" and layout.defaults or {}
-    layout.profiles = type(layout.profiles) == "table" and layout.profiles or {}
+    layout.changes = type(layout.changes) == "table" and layout.changes or {}
     if type(layout.buttons) == "table" then
-        if next(layout.buttons) ~= nil and next(layout.profiles) == nil then
-            layout.profiles[MIGRATED] = layout.buttons
+        if next(layout.buttons) ~= nil and layout.profiles == nil then
+            layout.profiles = { [MIGRATED] = layout.buttons }
             layout.active = MIGRATED
         end
         layout.buttons = nil
     end
-    layout.seen = nil
-    if layout.active ~= nil and layout.profiles[layout.active] == nil then layout.active = nil end
+    if type(layout.profiles) == "table" then
+        for name, changes in pairs(layout.profiles) do
+            if layout.changes[name] == nil then layout.changes[name] = changes end
+            addMode(name)
+        end
+        if layout.active ~= nil and db().active == nil then db().active = layout.active end
+    end
+    layout.profiles, layout.active, layout.seen = nil, nil, nil
+    -- every mode with changes is a mode, in a fixed order
+    local extra = {}
+    for name in pairs(layout.changes) do if not findMode(name) then extra[#extra + 1] = name end end
+    table.sort(extra, function(a, b) return a:lower() < b:lower() end)
+    for _, name in ipairs(extra) do addMode(name) end
     return layout
 end
 
@@ -124,16 +154,36 @@ function ns.layout(key, make)
     if not layouts[key] and make then
         local vendor, product = key:match("^(%d+)/(%d+)$")
         layouts[key] = { vendorID = tonumber(vendor), productID = tonumber(product),
-            name = names[key], defaults = {}, profiles = {} }
+            name = names[key], defaults = {}, changes = {} }
     end
     return layouts[key] and normalise(layouts[key])
 end
 
--- The changes of the active profile: { [raw] = binding }. Read it only.
+-- Every stored layout, in the current shape (so the modes are known).
+local function normaliseAll()
+    for _, layout in pairs(db().layouts) do normalise(layout) end
+end
+
+local function activeMode()
+    normaliseAll()
+    local mode = db().active
+    if mode ~= nil and not findMode(mode) then db().active = nil; return nil end
+    return mode
+end
+
+-- The changes of the active mode: { [raw] = binding }. Read it only.
 local function buttonsOf(layout)
-    return layout and layout.active and layout.profiles[layout.active] or NO_CHANGES
+    local mode = activeMode()
+    return layout and mode and layout.changes[mode] or NO_CHANGES
 end
 ns.buttonsOf = function(key) return buttonsOf(ns.layout(key)) end
+
+local function hasChanges(layout)
+    for _, changes in pairs(layout.changes) do
+        if next(changes) ~= nil then return true end
+    end
+    return false
+end
 
 -- The rows of the editor: the changed buttons, by raw index.
 function ns.rows(key)
@@ -146,21 +196,18 @@ function ns.rows(key)
     return rows
 end
 
--- A profile by name, ignoring case; returns its stored name.
-local function findProfile(layout, name)
-    local wanted = tostring(name):lower()
-    for stored in pairs(layout.profiles) do
-        if stored:lower() == wanted then return stored end
-    end
+-- The modes in the order they were made; "Default" is not in the list.
+function ns.modes()
+    activeMode()
+    return { unpack(db().modes) }
 end
+function ns.activeMode() return activeMode() end
 
-function ns.profiles(key)
-    local layout, list = ns.layout(key), {}
-    for name in pairs(layout and layout.profiles or {}) do list[#list + 1] = name end
-    table.sort(list, function(a, b) return a:lower() < b:lower() end)
-    return list
+-- Whether a controller has changes in any mode.
+function ns.hasChanges(key)
+    local layout = ns.layout(key)
+    return layout ~= nil and hasChanges(layout)
 end
-function ns.active(key) local layout = ns.layout(key); return layout and layout.active end
 
 ------------------------------------------------------------------------
 -- The client's configs: ours, or someone else's
@@ -194,7 +241,7 @@ local function buildConfig(layout)
     table.sort(list, function(a, b) return a.rawIndex < b.rawIndex end)
     return {
         name = MARKER .. ": " .. tostring(layout.name or (layout.vendorID .. "/" .. layout.productID)),
-        comment = "written by Bo_Twirl, profile " .. tostring(layout.active or DEFAULT) .. "; change it in /twirl",
+        comment = "written by Bo_Twirl, mode " .. tostring(activeMode() or DEFAULT) .. "; change it in /twirl",
         configID = { vendorID = layout.vendorID, productID = layout.productID },
         rawButtonMappings = list,
         rawAxisMappings = {}, axisConfigs = {}, stickConfigs = {},
@@ -256,89 +303,64 @@ function ns.apply(key, keepIfSame)
     return "set"
 end
 
--- Makes a profile and switches to it. Returns true, or nil and what is wrong
+-- Writes every controller's layout for the active mode.
+local function applyAll()
+    for key in pairs(db().layouts) do ns.apply(key) end
+end
+
+-- Makes a mode and switches to it. Returns true, or nil and what is wrong
 -- with the name.
-function ns.newProfile(key, name)
+function ns.newMode(name)
     name = tostring(name or ""):gsub("^%s+", ""):gsub("%s+$", "")
-    if name == "" then return nil, "Give the profile a name." end
+    if name == "" then return nil, "Give the mode a name." end
     if name:lower() == DEFAULT:lower() then return nil, "Default is the plain controller." end
     if #name > 24 then return nil, "Use at most 24 characters." end
-    local layout = ns.layout(key, true)
-    if findProfile(layout, name) then return nil, "A profile with that name exists." end
-    layout.profiles[name] = {}
-    layout.active = name
-    ns.apply(key)
+    activeMode()
+    if findMode(name) then return nil, "A mode with that name exists." end
+    addMode(name)
+    ns.activate(name)
     return true
 end
 
--- Switches the controller to a profile; nil or "Default" is the plain
--- controller. Returns what ns.apply returns.
-function ns.activate(key, name)
-    local layout = ns.layout(key)
-    if not layout then return "same" end
-    layout.active = (name ~= nil and name:lower() ~= DEFAULT:lower()) and findProfile(layout, name) or nil
-    return ns.apply(key)
+-- Switches every controller to a mode; nil or "Default" is the plain
+-- controller. Returns true, or nil if there is no such mode.
+function ns.activate(name)
+    activeMode()
+    local plain = name == nil or tostring(name):lower() == DEFAULT:lower()
+    local stored = (not plain) and findMode(name) or nil
+    if not plain and not stored then return nil end
+    db().active = stored
+    applyAll()
+    return true
 end
 
--- Deletes a profile; if it was the active one the controller goes back to
--- Default. Returns what ns.apply returns.
-function ns.deleteProfile(key, name)
-    local layout = ns.layout(key)
-    local stored = layout and findProfile(layout, name)
-    if not stored then return "same" end
-    layout.profiles[stored] = nil
-    if layout.active == stored then layout.active = nil end
-    return ns.apply(key)
-end
-
--- Switches every controller that has a profile of this name (for Default:
--- every controller on a profile). Returns how many switched.
-function ns.activateAll(name)
-    local count = 0
-    for key, stored in pairs(db().layouts) do
-        local layout = normalise(stored)
-        local isDefault = name:lower() == DEFAULT:lower()
-        if (isDefault and layout.active ~= nil) or (not isDefault and findProfile(layout, name) and layout.active ~= findProfile(layout, name)) then
-            ns.activate(key, name)
-            count = count + 1
-        end
-    end
-    return count
+-- Deletes a mode from every controller; if it was the active one everything
+-- goes back to Default.
+function ns.deleteMode(name)
+    activeMode()
+    local stored = findMode(name)
+    if not stored then return nil end
+    for i, mode in ipairs(db().modes) do if mode == stored then table.remove(db().modes, i); break end end
+    for _, layout in pairs(db().layouts) do layout.changes[stored] = nil end
+    if db().active == stored then db().active = nil end
+    applyAll()
+    return true
 end
 
 -- A row's target binding: nil or the default's own name means unchanged, and
--- the row goes. Changing a button on the plain controller makes a profile
--- first. Returns what ns.apply returns.
+-- the row goes. Needs a mode: on Default nothing can change, the caller
+-- makes a mode first ("nomode"). Returns what ns.apply returns.
 function ns.setButton(key, rawIndex, binding)
     local layout = ns.layout(key, true)
     local unchanged = binding == "" or binding == nil or binding == layout.defaults[rawIndex]
-    if layout.active == nil then
-        if unchanged then return "same" end
-        local name, n = MIGRATED, 1
-        while findProfile(layout, name) do n = n + 1; name = MIGRATED .. " " .. n end
-        layout.profiles[name] = {}
-        layout.active = name
-    end
-    layout.profiles[layout.active][rawIndex] = (not unchanged) and binding or nil
+    local mode = activeMode()
+    if mode == nil then return unchanged and "same" or "nomode" end
+    layout.changes[mode] = layout.changes[mode] or {}
+    layout.changes[mode][rawIndex] = (not unchanged) and binding or nil
     return ns.apply(key)
 end
 
--- A change moves to another raw button: the row's input is recorded again.
--- Returns true, or nil and why not.
-function ns.moveButton(key, from, to)
-    local layout = ns.layout(key)
-    local buttons = layout and layout.active and layout.profiles[layout.active]
-    if not buttons or buttons[from] == nil then return nil, "That change is gone." end
-    if from == to then return true end
-    if buttons[to] ~= nil then return nil, "That button already has a row." end
-    local binding = buttons[from]
-    buttons[from] = nil
-    if binding ~= layout.defaults[to] then buttons[to] = binding end
-    ns.apply(key)
-    return true
-end
-
--- Forget the layouts of this controller and delete our config. A config that
+-- Forget the changes of this controller, in every mode, and delete our config. A config that
 -- is not ours stays, with the layouts.
 function ns.reset(key)
     if ns.refreshForeign(key) then
@@ -346,7 +368,7 @@ function ns.reset(key)
         return "foreign"
     end
     local layout = ns.layout(key)
-    if layout then layout.profiles, layout.active = {}, nil end
+    if layout then layout.changes = {} end
     local result = ns.apply(key)
     -- queued: the layout stays, empty, until the delete has been written
     if result ~= "queued" then
@@ -356,9 +378,9 @@ function ns.reset(key)
     return result
 end
 
--- The controllers to choose from: the connected ones and the ones with a
--- saved profile. { key, name, vendorID, productID, connected, active,
--- changes, foreign }, connected first, then by name.
+-- The controllers to choose from: the connected ones and the ones with saved
+-- changes. { key, name, vendorID, productID, connected, changes (in the
+-- active mode), foreign }, connected first, then by name.
 function ns.controllers()
     local list, byKey = {}, {}
     local ok, ids = pcall(C_GamePad.GetAllDeviceIDs)
@@ -373,13 +395,12 @@ function ns.controllers()
     end
     for key, stored in pairs(db().layouts) do
         local layout = normalise(stored)
-        if not byKey[key] and next(layout.profiles) ~= nil then
+        if not byKey[key] and hasChanges(layout) then
             list[#list + 1] = { key = key, name = layout.name or key, vendorID = layout.vendorID, productID = layout.productID, connected = false }
         end
     end
     for _, entry in ipairs(list) do
         local layout = ns.layout(entry.key)
-        entry.active = layout and layout.active
         entry.changes = 0
         for _ in pairs(buttonsOf(layout)) do entry.changes = entry.changes + 1 end
         entry.foreign = ns.refreshForeign(entry.key)
@@ -501,15 +522,18 @@ ns.flush, ns.ensureAll = flush, ensureAll
 -- The capture frame hands over the binding its button event named.
 function ns.noteButton(binding) ns.event = { binding = binding, time = GetTime() } end
 
--- /twirl profile NAME: switches every controller that has this profile.
+-- /twirl profile NAME: switches every controller to this mode.
 function ns.profileCommand(name)
     if name == "" then say("usage: /twirl profile <name>"); return end
-    local count = ns.activateAll(name)
-    if count == 0 then
-        say("nothing to switch to " .. name .. ": no controller has it, or all are on it already")
+    local wasActive = activeMode()
+    if not ns.activate(name) then
+        say("no mode named " .. name)
+    elseif activeMode() == wasActive then
+        say("already in " .. (activeMode() or DEFAULT))
     else
-        say(name .. " on " .. count .. (count == 1 and " controller" or " controllers"))
+        say("mode " .. (activeMode() or DEFAULT))
     end
+    if ns.refresh then ns.refresh() end
 end
 
 SLASH_BOTWIRL1 = "/twirl"
