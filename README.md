@@ -434,7 +434,7 @@ Test commands run from the repo root in the dev shell (see Setup);
     "Twirl"), the Bo's stuff menu entry "Twirl: button layouts" or the ring
     entry "Twirl" in "Rings: System". The window is 400 wide and looks like
     Rally's: the group finder's role band, inset and divider, with Zap's flat
-    rows. The band holds one wide card, the selected controller's live state:
+    rows. The band holds the selected controller's live state as text on the band (no frame, nothing to click):
     its name, "Connected" or "Not connected" (dimmed), the mode and its
     change count ("Fishing · 3 changes"), or for a config another addon set
     "Set by another addon: read-only". Under the band are two of Blizzard's

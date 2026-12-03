@@ -31,7 +31,7 @@ local GLYPH_W, GLYPH_H = 30, 22
 local X_SIZE = 26
 -- the finder's role band, and its inset below
 local BAND_BOTTOM, INSET_TOP = -127, -118
-local CARD_TOP, CARD_H = -64, 52
+local CARD_LEFT, CARD_TOP, CARD_H = 96, -52, 52 -- the band right of the portrait ring
 local STEP_Y = INSET_TOP - 12 -- top of the stepper row
 local BUTTON_H = 28
 local ROW_GAP = 6 -- between the two halves of a row
@@ -40,8 +40,8 @@ local HALF_W = math.floor((STEP_W - ROW_GAP) / 2)
 local ACTION_Y = STEP_Y - ROW_H - 6 -- top of the row "Delete mode" / "Add a button"
 local LINE_Y = ACTION_Y - BUTTON_H - 8
 local LIST_TOP, OUTPUT_TOP = LINE_Y - 8, INSET_TOP - 14
-local RESET_W, RESET_H = 130, 24 -- the small button under the list
-local LIST_BOTTOM = 12 + RESET_H + 8
+local RESET_W, RESET_H, RESET_Y = 130, 24, 22 -- the small button under the list, right-aligned, clear of the inset's border
+local LIST_BOTTOM = RESET_Y + RESET_H + 8
 -- rows of the Changes list: input zone, output zone (with the arrow), X
 local LEFT_W, RIGHT_X, RIGHT_W = 140, 144, 162
 -- the output page: two columns
@@ -468,31 +468,21 @@ end
 ------------------------------------------------------------------------
 -- The controller card and the steppers
 
--- The band's one card: the selected controller. Not a button: the choice is the stepper's.
+-- The band's one card: the selected controller's live state, as text on the
+-- band's art (nothing here is clickable, so no frame or fill), centred in the
+-- band's free space right of the portrait ring.
 local function newCard()
-    local b = CreateFrame("Frame", "BoTwirlFrameCard", frame, "BackdropTemplate")
-    b:SetBackdrop({
-        bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-        tile = true, tileSize = 16, edgeSize = 14,
-        insets = { left = 3, right = 3, top = 3, bottom = 3 },
-    })
-    b:SetBackdropColor(0.05, 0.05, 0.05, 0.95)
-    b:SetBackdropBorderColor(1, 0.82, 0, 1)
-    b.glow = b:CreateTexture(nil, "BORDER") -- the gold bar of a chosen row
-    b.glow:SetAtlas("Professions_Recipe_Active")
-    b.glow:SetPoint("TOPLEFT", 3, -3)
-    b.glow:SetPoint("BOTTOMRIGHT", -3, 3)
+    local b = CreateFrame("Frame", "BoTwirlFrameCard", frame)
     b.name = b:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    b.name:SetPoint("TOPLEFT", 12, -9)
-    b.name:SetPoint("TOPRIGHT", -12, -9)
+    b.name:SetPoint("TOPLEFT", 0, -4)
+    b.name:SetPoint("TOPRIGHT", 0, -4)
     b.name:SetWordWrap(false)
-    b.note = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    b.note:SetPoint("BOTTOMLEFT", 12, 9)
-    b.note:SetPoint("BOTTOMRIGHT", -12, 9)
+    b.note = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    b.note:SetPoint("TOPLEFT", b.name, "BOTTOMLEFT", 0, -6)
+    b.note:SetPoint("TOPRIGHT", b.name, "BOTTOMRIGHT", 0, -6)
     b.note:SetWordWrap(false)
-    b:SetSize(WIDTH - 2 * MARGIN, CARD_H)
-    b:SetPoint("TOPLEFT", frame, "TOPLEFT", MARGIN, CARD_TOP)
+    b:SetSize(WIDTH - CARD_LEFT - MARGIN, CARD_H)
+    b:SetPoint("TOPLEFT", frame, "TOPLEFT", CARD_LEFT, CARD_TOP)
     return b
 end
 
@@ -845,7 +835,7 @@ local function build(f)
         end
     end)
     resetButton = panelButton("BoTwirlFrameReset", "UIPanelButtonGrayTemplate", "Reset controller", RESET_W,
-        { "BOTTOMLEFT", f, "BOTTOMLEFT", MARGIN, 12 })
+        { "BOTTOMRIGHT", f, "BOTTOMRIGHT", -(WIDTH - MARGIN - STEP_W), RESET_Y })
     resetButton:SetHeight(RESET_H)
     resetButton:SetScript("OnClick", function()
         local c = current()
