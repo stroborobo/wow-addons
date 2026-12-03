@@ -15,8 +15,8 @@
 -- Frame, sounds, Escape and the cursor come from BoCore.panel.
 local _, ns = ...
 
-local WIDTH, HEIGHT = 760, 500
-local SIDE_W, ROW_H, GAP = 190, 40, 8
+local WIDTH, HEIGHT = 480, 500 -- about Zap's window
+local SIDE_W, ROW_H, GAP = 130, 40, 8
 local POLL, LIST_EVERY = 0.05, 20 -- polls between two looks at the controller list
 local CAPTURE_SECONDS = 10
 local GOLD = "|cffffd100"
@@ -82,18 +82,20 @@ local function pairRow(i)
 end
 
 -- items: { { text, action }, ... } placed two to a row, in the same two
--- columns as the rows page.
-local function placeItems(items)
+-- columns as the rows page; single: one wide button per row (list pages).
+local function placeItems(items, single)
     placed = {}
-    local lines = math.ceil(#items / 2)
+    local per = single and 1 or 2
+    local lines = math.ceil(#items / per)
     for i = 1, lines do
         local row = pairRow(i)
         row:Show()
         row:ClearAllPoints()
         row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -(i - 1) * ROW_H)
+        row.left:SetWidth(single and contentWidth() or (contentWidth() - GAP) / 2)
         for side, button in ipairs({ row.left, row.right }) do
-            local item = items[(i - 1) * 2 + side]
-            button:SetShown(item ~= nil)
+            local item = items[(i - 1) * per + side]
+            button:SetShown(item ~= nil and (side == 1 or not single))
             if item then
                 button:SetText(item.text)
                 button.action = item.action
@@ -228,8 +230,8 @@ function ns.refresh(force)
             b = newButton(side, SIDE_W - 4, 44)
             b:SetPoint("TOPLEFT", 0, -(i - 1) * 48)
             b.dot = b:CreateTexture(nil, "OVERLAY")
-            b.dot:SetSize(10, 10)
-            b.dot:SetPoint("RIGHT", -12, 0)
+            b.dot:SetSize(8, 8)
+            b.dot:SetPoint("TOPRIGHT", -6, -6)
             b.dot:SetColorTexture(0.25, 1, 0.25, 1)
             sideButtons[i] = b
         end
@@ -257,7 +259,7 @@ function ns.refresh(force)
     if c then
         items = (view == "bindings" and itemsForBindings(c)) or (view == "profiles" and itemsForProfiles(c)) or itemsForRows(c)
     end
-    placeItems(items)
+    placeItems(items, view ~= "rows")
     keys:EnableKeyboard(view ~= "rows")
 end
 
@@ -432,13 +434,13 @@ local function build(f)
     -- top band: the empty title area under the title text
     nameText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
     nameText:SetPoint("TOPLEFT", f, "TOPLEFT", 76, -38)
-    nameText:SetPoint("RIGHT", f, "RIGHT", -260, 0)
+    nameText:SetPoint("RIGHT", f, "RIGHT", -220, 0)
     nameText:SetJustifyH("LEFT")
     addButton = newButton(f, 36, 28)
     addButton:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -32)
     addButton:SetText("+")
     addButton.action = function() startCapture({ mode = "new" }) end
-    profileButton = newButton(f, 190, 28)
+    profileButton = newButton(f, 150, 28)
     profileButton:SetPoint("RIGHT", addButton, "LEFT", -8, 0)
     profileButton.action = function() view, editRaw, message = "profiles", nil, nil; ns.refresh(true) end
 
