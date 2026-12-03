@@ -75,6 +75,7 @@ BoCore = {
     end,
     scrollList = function() return widget("Scroll"), widget("Content") end,
     clipRows = function() end,
+    finderArt = function() return { line = widget("Line") } end,
     stepper = function(parent, _, _, defaultText, items, isSelected, select)
         local f = CreateFrame("Frame", nil, parent, "Metal2DropdownWithSteppersAndLabelTemplate")
         f.Dropdown.defaultText = defaultText

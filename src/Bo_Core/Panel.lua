@@ -100,6 +100,41 @@ function BoCore.panel(spec)
     return handle
 end
 
+-- Blizzard's group finder art on a panel itself (not on a child frame), so
+-- the panel's border stays on top: an inset with the finder's background
+-- from opts.insetTop down (a negative offset from the panel's top), and its
+-- scroll line at opts.lineY above the list. With opts.bandBottom, also the
+-- role band from just under the title bar down to that offset. Same atlases
+-- and places as the finder. Returns { insetBg, insetBorder, line[, band] }
+-- as a list, to show or hide together, with the fields insetBg,
+-- insetBorder, line and band as well.
+function BoCore.finderArt(f, opts)
+    local art = {}
+    if opts.bandBottom then
+        art.band = f:CreateTexture(nil, "BACKGROUND", nil, 2)
+        art.band:SetAtlas("groupfinder-roles-background")
+        art.band:SetPoint("TOPLEFT", 2, -25)
+        art.band:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -2, opts.bandBottom)
+    end
+    art.insetBg = f:CreateTexture(nil, "BACKGROUND", nil, 3)
+    art.insetBg:SetAtlas("groupfinder-background")
+    art.insetBg:SetPoint("TOPLEFT", 6, opts.insetTop - 3)
+    art.insetBg:SetPoint("BOTTOMRIGHT", -5, 6)
+    art.insetBorder = f:CreateTexture(nil, "BORDER")
+    art.insetBorder:SetAtlas("common-insideframe")
+    art.insetBorder:SetPoint("TOPLEFT", 4, opts.insetTop - 1)
+    art.insetBorder:SetPoint("BOTTOMRIGHT", -4, 3)
+    -- the line between form and list, at the atlas's own height
+    art.line = f:CreateTexture(nil, "OVERLAY")
+    art.line:SetAtlas("groupfinder-ScrollLine", true)
+    art.line:SetPoint("LEFT", f, "TOPLEFT", 7, opts.lineY)
+    art.line:SetPoint("RIGHT", f, "TOPRIGHT", -7, opts.lineY)
+    for _, key in ipairs({ "band", "insetBg", "insetBorder", "line" }) do
+        if art[key] then art[#art + 1] = art[key] end
+    end
+    return art
+end
+
 -- Combat locks secure buttons: close before the lock sets in.
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_REGEN_DISABLED")

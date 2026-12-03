@@ -1006,27 +1006,6 @@ end
 local ROLE_ID = { tank = "TANK", healer = "HEALER", dps = "DAMAGER" }
 local ROLE_ATLAS = { tank = "UI-LFG-RoleIcon-Tank", healer = "UI-LFG-RoleIcon-Healer", dps = "UI-LFG-RoleIcon-DPS" }
 
--- Blizzard's finder art on the window itself, so the window's border
--- stays on top: an inset with the finder's background from insetTop down,
--- and its scroll line above the list. Returns the textures, shown per tab.
-local function finderArt(f, insetTop, lineY)
-    local insetBg = f:CreateTexture(nil, "BACKGROUND", nil, 3)
-    insetBg:SetAtlas("groupfinder-background")
-    insetBg:SetPoint("TOPLEFT", 6, insetTop - 3)
-    insetBg:SetPoint("BOTTOMRIGHT", -5, 6)
-    local insetBorder = f:CreateTexture(nil, "BORDER")
-    insetBorder:SetAtlas("common-insideframe")
-    insetBorder:SetPoint("TOPLEFT", 4, insetTop - 1)
-    insetBorder:SetPoint("BOTTOMRIGHT", -4, 3)
-    -- The line between form and list, as above the activity list in
-    -- Blizzard's finder (its ScrollLine, at the atlas's own height).
-    local line = f:CreateTexture(nil, "OVERLAY")
-    line:SetAtlas("groupfinder-ScrollLine", true)
-    line:SetPoint("LEFT", f, "TOPLEFT", 7, lineY)
-    line:SetPoint("RIGHT", f, "TOPRIGHT", -7, lineY)
-    return { insetBg, insetBorder, line }
-end
-
 -- Blizzard's side tabs, as on its finder: icon tabs right of the window.
 -- A Button with the tab's art, so a click is an ordinary button click for
 -- ConsolePort too.
@@ -1161,13 +1140,8 @@ local function build(f)
     frame = f
     -- Listing: Blizzard's role band, then the inset (same atlases and
     -- places as its finder). Browser: the inset right below the eye.
-    local band = f:CreateTexture(nil, "BACKGROUND", nil, 2)
-    band:SetAtlas("groupfinder-roles-background")
-    band:SetPoint("TOPLEFT", 2, -25)
-    band:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -2, ROLES_BOTTOM)
-    f.listingArt = finderArt(f, INSET_TOP, LINE_Y)
-    table.insert(f.listingArt, band)
-    f.browserArt = finderArt(f, B_INSET_TOP, B_LINE_Y)
+    f.listingArt = BoCore.finderArt(f, { insetTop = INSET_TOP, lineY = LINE_Y, bandBottom = ROLES_BOTTOM })
+    f.browserArt = BoCore.finderArt(f, { insetTop = B_INSET_TOP, lineY = B_LINE_Y })
     -- Blizzard's finder eye as portrait: still while not listed, it looks
     -- around once listed. Same size and place as in its finder.
     f:SetPortraitShown(false)

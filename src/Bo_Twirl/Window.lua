@@ -777,29 +777,6 @@ local function tick()
     if ticks % LIST_EVERY == 0 then ns.refresh(false) end
 end
 
--- Blizzard's finder art on the window itself, so the window's border stays
--- on top (as Rally does): the role band, an inset with the finder's
--- background, and its scroll line above the list.
-local function buildArt(f)
-    local band = f:CreateTexture(nil, "BACKGROUND", nil, 2)
-    band:SetAtlas("groupfinder-roles-background")
-    band:SetPoint("TOPLEFT", 2, -25)
-    band:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -2, BAND_BOTTOM)
-    local insetBg = f:CreateTexture(nil, "BACKGROUND", nil, 3)
-    insetBg:SetAtlas("groupfinder-background")
-    insetBg:SetPoint("TOPLEFT", 6, INSET_TOP - 3)
-    insetBg:SetPoint("BOTTOMRIGHT", -5, 6)
-    local insetBorder = f:CreateTexture(nil, "BORDER")
-    insetBorder:SetAtlas("common-insideframe")
-    insetBorder:SetPoint("TOPLEFT", 4, INSET_TOP - 1)
-    insetBorder:SetPoint("BOTTOMRIGHT", -4, 3)
-    local line = f:CreateTexture(nil, "OVERLAY")
-    line:SetAtlas("groupfinder-ScrollLine", true)
-    line:SetPoint("LEFT", f, "TOPLEFT", 7, LINE_Y)
-    line:SetPoint("RIGHT", f, "TOPRIGHT", -7, LINE_Y)
-    return { line = line }
-end
-
 local function panelButton(name, template, text, width, point)
     local b = CreateFrame("Button", name, frame, template)
     b:SetSize(width, BUTTON_H)
@@ -810,7 +787,7 @@ end
 
 local function build(f)
     frame = f
-    art = buildArt(f)
+    art = BoCore.finderArt(f, { insetTop = INSET_TOP, lineY = LINE_Y, bandBottom = BAND_BOTTOM })
     -- the client's controller picture (an Xbox gamepad, in the radial menu's art); the wrench where it is missing
     local container = f.PortraitContainer
     local portrait = type(container) == "table" and container.portrait
