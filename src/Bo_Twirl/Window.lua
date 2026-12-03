@@ -1,5 +1,5 @@
 -- Twirl's window (/twirl, the key binding "Open or close Twirl" or the entry
--- "Twirl: button layouts" in the Bo's stuff menu), in Rally's look (the
+-- "Twirl: controller mappings" in the Bo's stuff menu), in Rally's look (the
 -- group finder's art) with Zap's flat rows. A mode is global (every
 -- controller is in the same one); the window shows one controller's mappings
 -- in it:
@@ -7,9 +7,9 @@
 --     (Twirl's own drawings, by vendor and product) and, as text on the
 --     band, its name and whether it is connected;
 --   - under it, in the finder's inset: the mode's stepper (it lists only
---     modes), a gear button with the menu "New mode...", "Rename...",
---     "Delete...", and the controller's stepper (not there while only one is
---     known); then the red "Add a button" over the whole row;
+--     modes), a gear button with the menu "Rename...", "Delete..." (off on
+--     Default), and the controller's stepper (not there while only one is
+--     known); then a row with the red "New mode" and "Add mapping";
 --   - the list: one row per mapping: the input (a plain label), an arrow,
 --     the output zone (right-aligned), an X; under the list the small red
 --     "Reset controller";
@@ -22,7 +22,7 @@
 --     The raw button comes from polling the controllers (ns.poll).
 -- Frame, sounds, Escape and the cursor come from BoCore.panel. Every zone
 -- that does something is a button (one cursor stop each) in the same column
--- centres on every row; a change's input is a plain label.
+-- centres on every row; a mapping's input is a plain label.
 local _, ns = ...
 
 local WIDTH, HEIGHT = 400, 560
@@ -39,9 +39,10 @@ local STEP_Y = INSET_TOP - 12 -- top of the stepper row
 local BUTTON_H = 28
 local ROW_GAP = 6 -- between the two halves of a row
 local STEP_W = LIST_W + 20 -- a row from edge to edge
+local HALF_W = math.floor((STEP_W - ROW_GAP) / 2) -- its halves
 local GEAR = 28 -- the mode menu's button, between the two steppers
 local STEPPER_W = math.floor((STEP_W - GEAR - 2 * ROW_GAP) / 2) -- the mode's and the controller's
-local ACTION_Y = STEP_Y - ROW_H - 6 -- top of the row "Add a button"
+local ACTION_Y = STEP_Y - ROW_H - 6 -- top of the row "New mode" / "Add mapping"
 local LINE_Y = ACTION_Y - BUTTON_H - 8
 local BACK_Y, BACK_W, BACK_H = INSET_TOP - 10, 70, 24 -- the output page's Back button
 local LIST_TOP, OUTPUT_TOP = LINE_Y - 8, BACK_Y - BACK_H - 6
@@ -87,7 +88,7 @@ local GROUPS = {
 }
 
 local frame, scroll, content, capture, art, picture, gearButton, backButton
-local modeStepper, controllerStepper, addButton, resetButton
+local modeStepper, controllerStepper, newModeButton, addButton, resetButton
 local card
 local pools, placed = {}, {}
 local selected                 -- key of the controller shown
@@ -373,13 +374,13 @@ local function mainItems(c)
     local note = message or ns.status[c.key]
     if note then items[#items + 1] = { kind = "text", text = note, h = 34, font = GameFontHighlight } end
     if #rows == 0 then
-        items[#items + 1] = { kind = "text", text = "Nothing changed yet. Add a button to give it another binding.", h = 36 }
+        items[#items + 1] = { kind = "text", text = "No mappings yet. Every button works as usual.", h = 36 }
     end
     for _, r in ipairs(rows) do
         items[#items + 1] = {
             kind = "pair",
             left = {
-                text = r.default and ns.bindingName(r.default) or ("Raw " .. r.rawIndex),
+                text = r.default and ns.bindingName(r.default) or ("Button " .. r.rawIndex .. " (raw)"),
                 binding = r.default, chip = (not r.default) and tostring(r.rawIndex) or nil,
                 enabled = c.connected and not locked,
             },
@@ -408,12 +409,12 @@ local function outputItems(c)
         {
             kind = "text", h = 28, font = GameFontNormal,
             binding = default, chip = (not default) and tostring(editRaw) or nil,
-            text = (default and ns.bindingName(default) or ("Raw " .. tostring(editRaw))) .. " gives:",
+            text = (default and ns.bindingName(default) or ("Button " .. tostring(editRaw) .. " (raw)")) .. " acts as",
         },
     }
     if default then
         items[#items + 1] = {
-            kind = "row", text = "Default: " .. ns.bindingName(default), binding = default,
+            kind = "row", text = ns.bindingName(default) .. " (default)", binding = default,
             active = now == nil, action = choose(default), after = 4,
         }
     end
@@ -519,13 +520,8 @@ local function newSteppers()
     gearButton:SetScript("OnClick", function()
         MenuUtil.CreateContextMenu(gearButton, function(_, root)
             local mode = ns.activeMode()
-            root:CreateButton("New mode…", function() StaticPopup_Show("BOTWIRL_NEW_MODE") end)
-            local rename = root:CreateButton("Rename…", function() StaticPopup_Show("BOTWIRL_RENAME_MODE", nil, nil, mode) end)
-            local delete = root:CreateButton("Delete…", function() StaticPopup_Show("BOTWIRL_DELETE_MODE", mode, nil, mode) end)
-            if not mode then -- Default is the plain controller: it has no name and nothing to delete
-                rename:SetEnabled(false)
-                delete:SetEnabled(false)
-            end
+            root:CreateButton("Rename…", function() StaticPopup_Show("BOTWIRL_RENAME_MODE", nil, nil, mode) end)
+            root:CreateButton("Delete…", function() StaticPopup_Show("BOTWIRL_DELETE_MODE", mode, nil, mode) end)
         end)
     end)
     gearButton:SetScript("OnEnter", function(self)
@@ -548,6 +544,7 @@ local function updateSteppers(c)
     local several = #controllers > 1
     BoCore.stepperWidth(modeStepper, several and STEPPER_W or (STEP_W - GEAR - ROW_GAP)) -- alone, the mode takes the row
     BoCore.updateStepper(modeStepper, true)
+    gearButton:SetEnabled(ns.activeMode() ~= nil) -- Default has no name and nothing to delete
     modeStepper.Dropdown:SetDefaultText(ns.activeMode() or "Default")
     BoCore.updateStepper(controllerStepper, several)
     controllerStepper.Dropdown:SetDefaultText(c and c.name or "")
@@ -556,7 +553,7 @@ end
 -- What of the form and the list shows: the main page without a capture.
 local function layoutPage()
     local main = view == "main" and not capture.active
-    local parts = { modeStepper, gearButton, addButton, resetButton }
+    local parts = { modeStepper, gearButton, newModeButton, addButton, resetButton }
     for _, part in ipairs(parts) do part:SetShown(main) end
     controllerStepper:SetShown(main and #controllers > 1)
     art.line:SetShown(view == "main")
@@ -698,7 +695,7 @@ local function buildCapture()
     capture.hint = capture:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     capture.hint:SetPoint("TOPLEFT", capture.title, "BOTTOMLEFT", 0, -130)
     capture.hint:SetPoint("TOPRIGHT", capture.title, "BOTTOMRIGHT", 0, -130)
-    capture.hint:SetText("On any connected controller. Until then, its buttons do nothing in the game.")
+    capture.hint:SetText("Any connected controller. Until you press, controller buttons do nothing in the game.")
     capture.bar = CreateFrame("StatusBar", nil, capture)
     capture.bar:SetPoint("BOTTOMLEFT", 30, 70)
     capture.bar:SetPoint("BOTTOMRIGHT", -30, 70)
@@ -711,7 +708,7 @@ local function buildCapture()
     barBg:SetColorTexture(0.2, 0.2, 0.2, 1)
     capture.foot = capture:CreateFontString(nil, "OVERLAY", "GameFontDisable")
     capture.foot:SetPoint("BOTTOMLEFT", 30, 40)
-    capture.foot:SetText("Escape or wait: cancel")
+    capture.foot:SetText("Escape: cancel")
     capture.secs = capture:CreateFontString(nil, "OVERLAY", "GameFontDisable")
     capture.secs:SetPoint("BOTTOMRIGHT", -30, 40)
     -- The game's own button event: handling it keeps the press from the
@@ -731,7 +728,7 @@ end
 
 ------------------------------------------------------------------------
 
--- Makes the mode a popup asked for; "Add a button" on Default goes on to the capture.
+-- Makes the mode a popup asked for; "Add mapping" on Default goes on to the capture.
 local function acceptMode(text, data)
     -- the name asked for on the way to a capture may be a mode that exists: use it
     local ok, err
@@ -742,14 +739,10 @@ local function acceptMode(text, data)
 end
 
 StaticPopupDialogs["BOTWIRL_NEW_MODE"] = {
-    text = "Name of the new mode",
+    text = "%s",
     button1 = ACCEPT, button2 = CANCEL,
     hasEditBox = 1, maxLetters = 24,
     timeout = 0, whileDead = 1, hideOnEscape = 1,
-    OnShow = function(self, data)
-        local box = self.EditBox or self.editBox
-        if box and data and data.thenCapture then box:SetText("Fishing"); box:HighlightText() end
-    end,
     OnAccept = function(self, data)
         local box = self.EditBox or self.editBox
         acceptMode(box and box:GetText(), data)
@@ -789,7 +782,7 @@ StaticPopupDialogs["BOTWIRL_RENAME_MODE"] = {
 }
 
 StaticPopupDialogs["BOTWIRL_DELETE_MODE"] = {
-    text = "Delete the mode %s? Every controller loses its mappings in it.",
+    text = "Delete the mode %s and its mappings on every controller?",
     button1 = ACCEPT, button2 = CANCEL,
     timeout = 0, whileDead = 1, hideOnEscape = 1,
     OnAccept = function(_, mode)
@@ -800,7 +793,7 @@ StaticPopupDialogs["BOTWIRL_DELETE_MODE"] = {
 }
 
 StaticPopupDialogs["BOTWIRL_RESET"] = {
-    text = "Delete the mappings of %s in every mode, and Twirl's config for it?",
+    text = "Reset %s? This removes its mappings in every mode.",
     button1 = ACCEPT, button2 = CANCEL,
     timeout = 0, whileDead = 1, hideOnEscape = 1,
     OnAccept = function(_, key)
@@ -833,12 +826,17 @@ local function build(f)
     f:SetPortraitToAsset(ns.picture())
 
     newSteppers()
-    addButton = panelButton("BoTwirlFrameAdd", "UIPanelButtonTemplate", "Add a button", STEP_W,
+    newModeButton = panelButton("BoTwirlFrameNewMode", "UIPanelButtonTemplate", "New mode", HALF_W,
         { "TOPLEFT", f, "TOPLEFT", MARGIN, ACTION_Y })
+    newModeButton:SetScript("OnClick", function()
+        StaticPopup_Show("BOTWIRL_NEW_MODE", "Name the new mode:")
+    end)
+    addButton = panelButton("BoTwirlFrameAdd", "UIPanelButtonTemplate", "Add mapping", HALF_W,
+        { "LEFT", newModeButton, "RIGHT", ROW_GAP, 0 })
     addButton:SetScript("OnClick", function()
         -- on Default nothing can change: a mode first, then the capture
         if ns.activeMode() == nil then
-            StaticPopup_Show("BOTWIRL_NEW_MODE", nil, nil, { thenCapture = true })
+            StaticPopup_Show("BOTWIRL_NEW_MODE", "Mappings live in a mode. Name the new mode:", nil, { thenCapture = true })
         else
             startCapture()
         end
@@ -893,6 +891,6 @@ BINDING_NAME_BOTWIRL_TOGGLE = "Open or close Twirl"
 
 BoStuffMenu = BoStuffMenu or {}
 table.insert(BoStuffMenu, {
-    text = "Twirl: button layouts", func = function() ns.window:toggle() end,
+    text = "Twirl: controller mappings", func = function() ns.window:toggle() end,
     icon = "Interface\\Icons\\INV_Misc_Wrench_01",
 })

@@ -165,7 +165,7 @@ local ns = {}
 for _, file in ipairs({ "Twirl.lua", "Window.lua" }) do assert(loadfile("src/Bo_Twirl/" .. file))("Bo_Twirl", ns) end
 fire("ADDON_LOADED", "Bo_Twirl")
 check("saved variables made", type(BoTwirlDB.layouts), "table")
-check("menu entry with an icon", BoStuffMenu[1].text .. "|" .. tostring(BoStuffMenu[1].icon ~= nil), "Twirl: button layouts|true")
+check("menu entry with an icon", BoStuffMenu[1].text .. "|" .. tostring(BoStuffMenu[1].icon ~= nil), "Twirl: controller mappings|true")
 
 -- the profile stepper's menu: the radios the dropdown would list
 local function stepperFrame(n)
@@ -302,8 +302,8 @@ ns.setButton(KEY, 3, "")
 
 -- modes
 check("a name is needed", select(2, ns.newMode("  ")), "Give the mode a name.")
-check("Default is taken", select(2, ns.newMode("default")), "Default is the plain controller.")
-check("a name exists once, whatever its case", select(2, ns.newMode("custom")), "A mode with that name exists.")
+check("Default is taken", select(2, ns.newMode("default")), "\"Default\" is taken: it means no mappings.")
+check("a name exists once, whatever its case", select(2, ns.newMode("custom")), "There is already a mode with that name.")
 check("a name is short", select(2, ns.newMode(("x"):rep(25))), "Use at most 24 characters.")
 calls = {}
 check("a new mode switches to it and writes the plain controller", tostring(ns.newMode(" Fishing ")) .. "|" .. ns.activeMode() .. "|" .. table.concat(calls, ","), "true|Fishing|DeleteConfig,ApplyConfigs")
@@ -439,13 +439,15 @@ check("the band's card names the connected controller", card ~= nil and card.nam
 check("and says only that it is connected", card.note.textValue, "Connected")
 check("the mode stepper lists Default and the modes only, Default chosen", stepperNames(1), "Default,Custom,Fishing|Default")
 check("with one controller the controller stepper is not there", stepperFrame(2).shown, false)
-check("the gear menu: New mode, Rename, Delete", (function()
+check("the gear menu: Rename, Delete", (function()
     local names = {}
     for i, e in ipairs(gearMenu()) do names[i] = e.text end
     return table.concat(names, ",")
-end)(), "New mode…,Rename…,Delete…")
-check("Rename and Delete are off on Default", tostring(menuEntry("Rename…").enabled) .. tostring(menuEntry("Delete…").enabled) .. tostring(menuEntry("New mode…").enabled), "falsefalsetrue")
-check("Add a button takes the whole row", _G.BoTwirlFrameAdd.width, 356)
+end)(), "Rename…,Delete…")
+check("the gear is off on Default", _G.BoTwirlFrameModes.enabled, false)
+check("New mode and Add mapping share the row", _G.BoTwirlFrameNewMode.width .. "|" .. _G.BoTwirlFrameAdd.width, "175|175")
+press("BoTwirlFrameNewMode")
+check("New mode asks for a name", popups[#popups].name .. popups[#popups].text, "BOTWIRL_NEW_MODEName the new mode:")
 check("no changed row yet", buttonWith("Button 1") == nil, true)
 check("no X without a change", #xButtons(), 0)
 check("the list has no Changes header bar", (function()
@@ -461,17 +463,16 @@ check("the band shows the controller's picture", (function()
     return false
 end)(), true)
 
--- "Add a button" on Default asks for a mode first, then captures
+-- "Add mapping" on Default asks for a mode first, then captures
 local add = _G.BoTwirlFrameAdd
-check("Add a button is enabled for a connected controller", add.enabled ~= false, true)
+check("Add mapping is enabled for a connected controller", add.enabled ~= false, true)
 add.scripts.OnClick(add)
-check("on Default it asks for the mode's name first", popups[#popups].name .. tostring(popups[#popups].data.thenCapture), "BOTWIRL_NEW_MODEtrue")
+check("on Default it asks for the mode's name first", popups[#popups].name .. tostring(popups[#popups].data.thenCapture) .. popups[#popups].text, "BOTWIRL_NEW_MODEtrueMappings live in a mode. Name the new mode:")
 local cap
 for _, f in ipairs(frames) do if f.secs ~= nil then cap = f end end
 check("and does not capture yet", tostring(cap.gamepad), "nil")
 local box = { SetText = function(self, t) self.text = t end, HighlightText = function() end }
-StaticPopupDialogs.BOTWIRL_NEW_MODE.OnShow({ EditBox = box }, popups[#popups].data)
-check("the name is prefilled with Fishing", box.text, "Fishing")
+check("the name box starts empty: no prefill", StaticPopupDialogs.BOTWIRL_NEW_MODE.OnShow, nil)
 StaticPopupDialogs.BOTWIRL_NEW_MODE.OnAccept({ EditBox = { GetText = function() return "Boss" end } }, popups[#popups].data)
 check("the mode is made and active", ns.activeMode(), "Boss")
 check("the capture frame enables the game's gamepad button events", cap.gamepad, true)
@@ -485,7 +486,7 @@ held = nil
 W.ticker.fn() -- released
 check("a press ends the capture and switches off the button events", tostring(cap.gamepad) .. tostring(cap.shown), "falsefalse")
 check("the capture's binding is the raw button's default", BoTwirlDB.layouts[KEY].defaults[0], "PAD1")
-check("the output page has the Back button and the Default row", buttonWith("Back") ~= nil and buttonWith("Default: Button 1") ~= nil, true)
+check("the output page has the Back button and the Default row", buttonWith("Back") ~= nil and buttonWith("Button 1 (default)") ~= nil, true)
 calls = {}
 click("Left shoulder")
 check("choosing applies at once, back to the rows", table.concat(calls, ","), "SetConfig,ApplyConfigs")
@@ -500,7 +501,7 @@ click("Left shoulder")
 check("the output zone opens the output page", buttonWith("Back") ~= nil, true)
 check("the current target has the check", buttonWith("Left shoulder").check.shown, true)
 calls = {}
-click("Default: Button 1")
+click("Button 1 (default)")
 check("choosing the default deletes the config and the row", table.concat(calls, ",") .. #ns.rows(KEY), "DeleteConfig,ApplyConfigs0")
 
 -- Back
@@ -537,8 +538,8 @@ click("Back")
 check("Back leaves the page", buttonWith("Back"), nil)
 
 -- modes: new, switch, delete
-menuEntry("New mode…").fn()
-check("New mode… in the gear menu asks for a name", popups[#popups].name .. tostring(popups[#popups].data), "BOTWIRL_NEW_MODEnil")
+press("BoTwirlFrameNewMode")
+check("New mode asks for a name", popups[#popups].name .. tostring(popups[#popups].data), "BOTWIRL_NEW_MODEnil")
 StaticPopupDialogs.BOTWIRL_NEW_MODE.OnAccept({ EditBox = { GetText = function() return "Raid" end } }, nil)
 check("the name makes and activates the mode", ns.activeMode(), "Raid")
 check("the menu lists all modes, the new one chosen", stepperNames(1), "Default,Custom,Fishing,Boss,Raid|Raid")
@@ -563,7 +564,7 @@ check("with two controllers the controller stepper shows", stepperFrame(2).shown
 check("it lists them, the connected one first and chosen, the other greyed", stepperNames(2), "Joy-Con (L),|cff888888Pro (not connected)|r|Joy-Con (L)")
 stepperPick("|cff888888Pro (not connected)|r", 2)
 check("choosing the other controller shows it in the card", card.name.textValue .. "|" .. card.note.textValue, "Pro|Not connected")
-check("Add a button needs a connected controller", _G.BoTwirlFrameAdd.enabled, false)
+check("Add mapping needs a connected controller", _G.BoTwirlFrameAdd.enabled, false)
 -- on opening, the controller pressed last is selected
 ns.target = { key = "1/2" }
 W.scripts.OnHide(W)
@@ -614,14 +615,12 @@ press("BoTwirlFrameAdd")
 W.scripts.OnHide(W)
 check("closing the window ends the capture and stops the polling", tostring(cap.shown) .. tostring(W.ticker), "falsenil")
 
--- Add a button on Default with a mode that exists: activate it, then capture
+-- Add mapping on Default with a mode that exists: activate it, then capture
 SlashCmdList.BOTWIRL("")
 ns.newMode("Fishing")
 ns.activate(nil)
 ns.refresh(true)
 press("BoTwirlFrameAdd")
-local box5 = { SetText = function(self, t) self.text = t end, HighlightText = function() end }
-StaticPopupDialogs.BOTWIRL_NEW_MODE.OnShow({ EditBox = box5 }, popups[#popups].data)
 StaticPopupDialogs.BOTWIRL_NEW_MODE.OnAccept({ EditBox = { GetText = function() return "fishing" end } }, popups[#popups].data)
 check("an existing mode is activated, not made twice", tostring(ns.activeMode()) .. #ns.modes() .. tostring(capFrame().shown), "Fishing" .. #ns.modes() .. "true")
 capFrame().scripts.OnKeyDown(capFrame(), "ESCAPE")
@@ -661,8 +660,8 @@ local order = table.concat(ns.modes(), ",")
 check("a rename works", tostring(ns.renameMode("Fishing", "Angling")), "true")
 check("the changes, the place and the active state stay", BoTwirlDB.layouts[KEY].changes.Angling[3] .. tostring(BoTwirlDB.layouts[KEY].changes.Fishing) .. ns.activeMode() .. table.concat(ns.modes(), ","), "PAD2nilAngling" .. order:gsub("Fishing", "Angling"))
 check("only the case may change", tostring(ns.renameMode("Angling", "ANGLING")) .. ns.activeMode() .. BoTwirlDB.layouts[KEY].changes.ANGLING[3], "trueANGLINGPAD2")
-check("a name in use is refused", select(2, ns.renameMode("ANGLING", "custom")), "A mode with that name exists.")
-check("so is Default", select(2, ns.renameMode("ANGLING", "default")), "Default is the plain controller.")
+check("a name in use is refused", select(2, ns.renameMode("ANGLING", "custom")), "There is already a mode with that name.")
+check("so is Default", select(2, ns.renameMode("ANGLING", "default")), "\"Default\" is taken: it means no mappings.")
 check("an unknown mode too", select(2, ns.renameMode("Nope", "X")), "There is no such mode.")
 StaticPopupDialogs.BOTWIRL_RENAME_MODE.OnAccept({ EditBox = { GetText = function() return "Fishing" end } }, "ANGLING")
 check("the rename popup renames", ns.activeMode(), "Fishing")
@@ -709,5 +708,10 @@ check("pictures: Joy-Con L and R, Xbox, PlayStation, any other", (function()
     return table.concat(names, ",")
 end)(), "joycon-l,joycon-r,xbox,playstation,generic,generic")
 check("no controller: the generic one", ns.picture():match("[^\\]+$"), "generic")
+
+-- the wording
+check("the delete popup", StaticPopupDialogs.BOTWIRL_DELETE_MODE.text, "Delete the mode %s and its mappings on every controller?")
+check("the reset popup", StaticPopupDialogs.BOTWIRL_RESET.text, "Reset %s? This removes its mappings in every mode.")
+check("the plain new-mode popup text comes from the caller", StaticPopupDialogs.BOTWIRL_NEW_MODE.text, "%s")
 
 finish()

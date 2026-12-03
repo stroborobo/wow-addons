@@ -424,13 +424,13 @@ Test commands run from the repo root in the dev shell (see Setup);
     in at once. "Default" is always there and means no mappings. Each
     controller keeps its own mappings per mode; the config written for it is
     its mappings in the active mode (none: its config is deleted). A mapping
-    cannot be made on Default: the window asks for a mode's name first
-    (prefilled "Fishing"; a mode of that name that exists is just switched
+    cannot be made on Default: "Add mapping" there asks for a mode's name
+    first (an empty box; a mode of that name that exists is just switched
     to) and then goes on. `/twirl profile NAME` switches the mode (`Default`:
-    the plain controllers). The gear button's menu has "New mode…", "Rename…"
-    (keeps the mappings and the active state) and "Delete…" (it asks first;
-    removes the mode from every controller); Rename and Delete are off on
-    Default. "Reset controller" (it asks first) deletes this controller's
+    the plain controllers). The red "New mode" button asks for a name. The gear
+    button's menu has "Rename…" (keeps the mappings and the active state) and
+    "Delete…" (it asks first; removes the mode from every controller); the
+    gear is off on Default. "Reset controller" (it asks first) deletes this controller's
     mappings in every mode, and our config.
   - OPie ring: Twirl sets an external ring "Twirl" after the login (OPie
     refuses a second set of a ring that was set before it): the window
@@ -446,7 +446,7 @@ Test commands run from the repo root in the dev shell (see Setup);
     game. Joy-Con (L) and (R) (Nintendo 1406, product 8198 and 8199), Xbox
     (Microsoft 1118), PlayStation (Sony 1356) and a generic one for any other.
   - Open: `/twirl`, the key binding "Open or close Twirl" (category
-    "Twirl"), the Bo's stuff menu entry "Twirl: button layouts" or the ring
+    "Twirl"), the Bo's stuff menu entry "Twirl: controller mappings" or the ring
     "Twirl" in "Rings: System". The window is 400 wide and looks like Rally's:
     the group finder's role band, inset and divider, with Zap's flat rows.
     The band holds the selected controller's picture and, as text, its name
@@ -459,16 +459,16 @@ Test commands run from the repo root in the dev shell (see Setup);
     takes the row. Choosing a mode switches it for every controller at once,
     as the ring does, so the effect can be tried right away. At first the
     controller pressed last is selected, else the first connected one. Then
-    the red "Add a button" over the whole row (captures a button for a new
-    row). Every enabled button is the red template; the grey one reads as
+    a row with the red "New mode" and "Add mapping" (captures a button for
+    a new row). Every enabled button is the red template; the grey one reads as
     disabled. The list has a row per mapped button: the input (the raw button,
     named by what the default gives for it) is a plain label with no cursor
     stop; the right zone, right-aligned after an arrow, is the binding it
     gives now (picture first, then the name, as on the left) and opens the
     output page; the X removes the mapping. The small red "Reset controller"
     sits under the list. The output page replaces the form and the list (the
-    band stays): a red "Back" button, then "<button> gives:", the default as
-    its own row ("Default: Paddle 1", with its picture), then every binding in
+    band stays): a red "Back" button, then "<button> acts as", the default as
+    its own row ("Paddle 1 (default)", with its picture), then every binding in
     two columns under header bars (D-pad, Face buttons, Shoulders and
     triggers, Sticks, Paddles, Menu buttons); the current one has the gold bar
     and a check; choosing applies at once (the default removes the row). A

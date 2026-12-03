@@ -316,7 +316,7 @@ end
 local function checkedName(name)
     name = tostring(name or ""):gsub("^%s+", ""):gsub("%s+$", "")
     if name == "" then return nil, "Give the mode a name." end
-    if name:lower() == DEFAULT:lower() then return nil, "Default is the plain controller." end
+    if name:lower() == DEFAULT:lower() then return nil, "\"Default\" is taken: it means no mappings." end
     if #name > 24 then return nil, "Use at most 24 characters." end
     return name
 end
@@ -328,7 +328,7 @@ function ns.newMode(name)
     name, why = checkedName(name)
     if not name then return nil, why end
     activeMode()
-    if findMode(name) then return nil, "A mode with that name exists." end
+    if findMode(name) then return nil, "There is already a mode with that name." end
     addMode(name)
     ns.activate(name)
     ns.syncRing()
@@ -346,7 +346,7 @@ function ns.renameMode(old, name)
     name, why = checkedName(name)
     if not name then return nil, why end
     local other = findMode(name)
-    if other and other ~= stored then return nil, "A mode with that name exists." end
+    if other and other ~= stored then return nil, "There is already a mode with that name." end
     for i, mode in ipairs(db().modes) do if mode == stored then db().modes[i] = name; break end end
     for _, layout in pairs(db().layouts) do
         if stored ~= name then layout.changes[name], layout.changes[stored] = layout.changes[stored], nil end
