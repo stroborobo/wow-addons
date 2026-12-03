@@ -340,3 +340,29 @@ read" say what that leaves open.
   switched on; the buff frame starts expanded on every load
   (`self.isExpanded = true`, `:523`). Setting the CVar is no way to a
   collapsed buff frame in Forever.
+
+## `/reload` loads a newly linked addon and changed textures
+
+- Source: Bo's observation in the game, several times (December 2026): an
+  addon folder linked with `./link.sh` after the client started loads on
+  `/reload`, and a changed `.tga` shows after `/reload`. No client restart is
+  needed.
+- Not measured by a probe. Ask for a restart only with a measured reason.
+
+## Gamepad configs per controller can be written by an addon
+
+- Source: the gamepads probe (`src/Bo_Probe/Probes.lua`), run by Bo on
+  2026-12-03, client 1.60.1.71139: `C_GamePad.SetConfig` with a
+  `configID` of `vendorID`/`productID`, then `ApplyConfigs`, worked from addon
+  code without a blocked action, stayed across `/reload`, and the device then
+  reported the config's `name`. `DeleteConfig` plus `ApplyConfigs` restored
+  the default. Raw buttons the config leaves out keep their default; sticks
+  kept working with empty axis lists.
+- Index conventions seen in the same run: `GetDeviceRawState().rawButtons`
+  has Lua key = config `rawIndex` + 1 (`rawIndex` is 0-based);
+  `GetDeviceMappedState().buttons` has Lua key = `ButtonIndexToBinding`
+  index + 1 (that index is 0-based, order as in
+  `Blizzard_SharedXML/SharedConstants.lua`).
+- With CVar `GamePadSingleActiveID` = 0, `GetActiveDeviceID` returns the
+  "Combined GamePad", which has no raw state; device IDs change between
+  sessions, so a controller is identified by `vendorID`/`productID`.
